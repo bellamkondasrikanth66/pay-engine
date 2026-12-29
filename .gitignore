@@ -56,8 +56,9 @@ coverage/
 *.swo
 *~
 
-# Claude Code personal settings
-.claude/settings.local.json
+# Personal development tool configuration
+.claude/
+CLAUDE.md
 CLAUDE.local.md
 
 # Operating system files
