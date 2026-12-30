@@ -108,7 +108,7 @@ class FraudScreeningIT {
         assertThat(payments.history(id)).containsExactly("INITIATED", "VALIDATING", "REJECTED");
         assertThat(database.attempts(id)).containsExactly("ACCOUNT_VALIDATION SUCCEEDED",
                 "FRAUD_ASSESSMENT SUCCEEDED");
-        assertThat(assessmentOf(id)).isEqualTo("BLOCK 100 HIGH {HIGH_TRANSACTION_AMOUNT,TRANSACTION_AMOUNT_LIMIT}");
+        assertThat(assessmentOf(id)).isEqualTo("BLOCK 100 HIGH {HIGH_TRANSACTION_AMOUNT,HARD_TRANSACTION_LIMIT}");
         assertThat(database.events(id)).containsExactly("PAYMENT_INITIATED", "PAYMENT_REJECTED");
         payments.refund(id).assertProblem(422, "REFUND_NOT_ALLOWED");
     }
@@ -146,7 +146,7 @@ class FraudScreeningIT {
         assertThat(body + payments.read("/api/v1/payments/{id}/history", id).body())
                 .doesNotContainIgnoringCase("risk").doesNotContainIgnoringCase("rule")
                 .doesNotContainIgnoringCase("score").doesNotContainIgnoringCase("assessment")
-                .doesNotContain("HIGH_TRANSACTION_AMOUNT", "TRANSACTION_AMOUNT_LIMIT");
+                .doesNotContain("HIGH_TRANSACTION_AMOUNT", "HARD_TRANSACTION_LIMIT");
     }
 
     @ParameterizedTest

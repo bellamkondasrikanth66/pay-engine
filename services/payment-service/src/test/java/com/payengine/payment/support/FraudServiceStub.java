@@ -130,7 +130,7 @@ public class FraudServiceStub {
                     {"ruleCode": "HIGH_TRANSACTION_AMOUNT", "riskPoints": 50, "ruleVersion": 1}""");
             case BLOCK -> answer(paymentId, 100, "HIGH", """
                     {"ruleCode": "HIGH_TRANSACTION_AMOUNT", "riskPoints": 50, "ruleVersion": 1},
-                    {"ruleCode": "TRANSACTION_AMOUNT_LIMIT", "riskPoints": 100, "ruleVersion": 1}""");
+                    {"ruleCode": "HARD_TRANSACTION_LIMIT", "riskPoints": 100, "ruleVersion": 1}""");
         });
     }
 
