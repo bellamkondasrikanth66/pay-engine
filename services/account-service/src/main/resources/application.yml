@@ -20,6 +20,11 @@ spring:
         # Otherwise a number such as 0 would be accepted as the first enum value.
         fail-on-numbers-for-enums: true
 
+springdoc:
+  # Error responses are described explicitly in OpenApiConfiguration.
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+
 server:
   port: ${ACCOUNT_SERVICE_PORT:8081}
 

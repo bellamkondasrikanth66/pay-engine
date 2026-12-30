@@ -3,11 +3,13 @@ package com.payengine.account.customer;
 import java.time.Instant;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 public record CustomerResponse(
         UUID id,
-        String firstName,
-        String lastName,
-        String email,
+        @Schema(example = "John") String firstName,
+        @Schema(example = "Smith") String lastName,
+        @Schema(example = "john.smith@example.com") String email,
         Instant createdAt,
         Instant updatedAt) {
 

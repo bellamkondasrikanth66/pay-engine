@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
@@ -18,10 +19,11 @@ public record AccountSearchRequest(
         UUID customerId,
         AccountStatus status,
         AccountType accountType,
-        @Min(0) @Max(1_000_000) Integer page,
-        @Min(1) @Max(100) Integer size,
+        @Min(0) @Max(1_000_000) @Schema(defaultValue = "0") Integer page,
+        @Min(1) @Max(100) @Schema(defaultValue = "20") Integer size,
         @Pattern(regexp = SORT_PATTERN, message = "must be one of createdAt, updatedAt, accountNumber, accountType "
                 + "or status, optionally followed by ,asc or ,desc")
+        @Schema(defaultValue = "createdAt,desc", description = "Field to sort by and an optional direction")
         String sort) {
 
     private static final String SORT_PATTERN = "(createdAt|updatedAt|accountNumber|accountType|status)(,(asc|desc))?";
