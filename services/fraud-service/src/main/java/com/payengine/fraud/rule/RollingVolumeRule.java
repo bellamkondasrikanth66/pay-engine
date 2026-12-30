@@ -36,8 +36,8 @@ class RollingVolumeRule implements FraudRule<VolumeLimit> {
         BigDecimal volume = context.valueOf(query(configuration)).add(context.amount());
         BigDecimal maximum = configuration.maximumVolume();
         return new Finding(volume.compareTo(maximum) > 0, volume, maximum,
-                "The account attempted to send $" + volume.toPlainString() + " of at most $"
-                        + maximum.toPlainString() + " within "
+                "The account attempted to send " + AmountComparison.dollars(volume) + " of at most "
+                        + AmountComparison.dollars(maximum) + " within "
                         + configuration.windowSeconds() + " seconds.");
     }
 

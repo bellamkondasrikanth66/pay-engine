@@ -16,6 +16,7 @@ import com.payengine.fraud.rule.FraudRuleConfiguration.VolumeLimit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static com.payengine.fraud.rule.FraudRuleType.EXCESSIVE_PAYMENT_VELOCITY;
 import static com.payengine.fraud.rule.FraudRuleType.HARD_TRANSACTION_LIMIT;
@@ -105,6 +106,16 @@ class FraudRuleEngineTest {
         assertThat(results).extracting(FraudRuleResult::riskPoints).containsExactly(50, 0, 0);
         assertThat(results).extracting(FraudRuleResult::ruleVersion).containsExactly(7, 1, 1);
         assertThat(results.getFirst().explanation()).isEqualTo("The amount of $6000.00 reaches $5000.00.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"5000", "5000.0", "5E+3"})
+    void showsAmountsInTheSameWayHoweverTheThresholdWasWritten(String threshold) {
+        ConfiguredRule rule = new ConfiguredRule(HIGH_TRANSACTION_AMOUNT, 1,
+                new AmountThreshold(new BigDecimal(threshold)), 50, false);
+
+        assertThat(evaluateAll("6000.00", 0, rule).getFirst().explanation())
+                .isEqualTo("The amount of $6000.00 reaches $5000.00.");
     }
 
     @Test
