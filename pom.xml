@@ -20,6 +20,7 @@
     <description>Event-driven distributed payment processing platform</description>
 
     <modules>
+        <module>libs/operator-access</module>
         <module>libs/transactional-outbox</module>
         <module>services/api-gateway</module>
         <module>services/account-service</module>
@@ -47,6 +48,11 @@
                 <version>${spring-cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.payengine</groupId>
+                <artifactId>operator-access</artifactId>
+                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.payengine</groupId>
