@@ -1,0 +1,121 @@
+package com.payengine.notification.event;
+
+import java.nio.charset.StandardCharsets;
+
+import com.payengine.notification.support.TestEvent;
+import jakarta.validation.Validation;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+class PaymentEventReaderTest {
+
+    private final PaymentEventReader reader = new PaymentEventReader(
+            Validation.buildDefaultValidatorFactory().getValidator());
+
+    /** The examples are checked against the schema and the payment service's real events. */
+    @ParameterizedTest
+    @EnumSource(PaymentEventType.class)
+    void readsEveryPublishedExample(PaymentEventType type) {
+        TestEvent example = TestEvent.of(type.name());
+
+        PaymentEvent event = reader.read(example.bytes());
+
+        assertThat(event.type()).isEqualTo(type);
+        assertThat(event.envelope().eventId()).isEqualTo(example.id());
+        assertThat(event.envelope().occurredAt()).isEqualTo(example.occurredAt());
+        assertThat(event.details().paymentId()).isEqualTo(example.paymentId());
+        assertThat(event.details().amountAsDecimal()).isEqualByComparingTo("200.00");
+        assertThat(event.details().refundId() != null).isEqualTo(type.isAboutRefund());
+    }
+
+    @Test
+    void ignoresNewFields() {
+        TestEvent event = TestEvent.of("PAYMENT_COMPLETED").set("region", "new").setPayload("fee", "0.10");
+
+        assertThat(reader.read(event.bytes()).type()).isEqualTo(PaymentEventType.PAYMENT_COMPLETED);
+    }
+
+    @Test
+    void acceptsNewEventTypesWithoutLookingAtTheirPayload() {
+        TestEvent event = TestEvent.of("PAYMENT_COMPLETED").set("eventType", "PAYMENT_DISPUTED")
+                .withoutPayload("amount");
+
+        PaymentEvent read = reader.read(event.bytes());
+
+        assertThat(read.type()).isNull();
+        assertThat(read.envelope().eventType()).isEqualTo("PAYMENT_DISPUTED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{", "not json", "[]", "42", "null", "{\"eventId\": }", "{} trailing"})
+    void rejectsWhatIsNotAJsonObject(String value) {
+        assertInvalid(value.getBytes(StandardCharsets.UTF_8), FailureReason.MALFORMED_JSON);
+    }
+
+    @Test
+    void rejectsRecordsWithoutValueAndInvalidBytes() {
+        assertInvalid(null, FailureReason.MALFORMED_JSON);
+        assertInvalid(new byte[] {(byte) 0xC3, (byte) 0x28, 0}, FailureReason.MALFORMED_JSON);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "2", "99999999999"})
+    void rejectsOtherVersionsWhateverTheyContain(String version) {
+        assertInvalid(("{\"schemaVersion\": " + version + "}").getBytes(StandardCharsets.UTF_8),
+                FailureReason.UNSUPPORTED_SCHEMA_VERSION);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"eventId", "eventType", "schemaVersion", "aggregateId", "aggregateSequence",
+            "correlationId", "occurredAt", "payload"})
+    void requiresFieldsOfTheEnvelope(String field) {
+        assertInvalid(TestEvent.of("PAYMENT_COMPLETED").without(field).bytes(), FailureReason.INVALID_EVENT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"paymentId", "paymentReference", "sourceAccountId", "destinationAccountId", "amount",
+            "currency", "refundId"})
+    void requiresFieldsOfThePayload(String field) {
+        assertInvalid(TestEvent.of("REFUND_COMPLETED").withoutPayload(field).bytes(), FailureReason.INVALID_EVENT);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"eventId,no-uuid", "aggregateSequence,0", "aggregateSequence,first", "occurredAt,yesterday",
+            "correlationId,a b", "payload,text", "schemaVersion,one"})
+    void rejectsInvalidValuesWithoutRepeatingThem(String field, String value) {
+        InvalidEventException failure = assertInvalid(
+                TestEvent.of("PAYMENT_COMPLETED").set(field, value).bytes(), FailureReason.INVALID_EVENT);
+
+        assertThat(failure).hasMessageContaining(field).hasMessageNotContaining(value + "\"").hasNoCause();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"200", "-1.00", "1e3", "200.001", "$200.00"})
+    void rejectsInvalidAmounts(String amount) {
+        assertInvalid(TestEvent.of("PAYMENT_COMPLETED").setPayload("amount", amount).bytes(),
+                FailureReason.INVALID_EVENT);
+    }
+
+    @Test
+    void findsTheIdOfAnInvalidEvent() {
+        TestEvent event = TestEvent.of("PAYMENT_COMPLETED").without("payload");
+
+        assertThat(reader.findEventId(event.bytes())).contains(event.id().toString());
+        assertThat(reader.findEventId(event.without("eventId").bytes())).isEmpty();
+        assertThat(reader.findEventId(new byte[] {'{'})).isEmpty();
+        assertThat(reader.findEventId(null)).isEmpty();
+    }
+
+    private InvalidEventException assertInvalid(byte[] value, FailureReason reason) {
+        return assertThatExceptionOfType(InvalidEventException.class)
+                .isThrownBy(() -> reader.read(value))
+                .satisfies(failure -> assertThat(FailureReason.of(new RuntimeException(failure))).isEqualTo(reason))
+                .actual();
+    }
+}

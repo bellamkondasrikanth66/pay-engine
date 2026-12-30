@@ -1,0 +1,53 @@
+package com.payengine.notification.event;
+
+import com.payengine.notification.notification.NotificationType;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
+import org.springframework.stereotype.Component;
+
+/** Counts since the start of this instance. Labels have few values and never contain IDs. */
+@Component
+class ConsumerMetrics {
+
+    private final MeterRegistry registry;
+
+    ConsumerMetrics(MeterRegistry registry) {
+        this.registry = registry;
+        // Registered at once, so that all of them are visible before the first event.
+        for (PaymentEventType type : PaymentEventType.values()) {
+            consumed(type);
+        }
+        consumed(null);
+        duplicates();
+        for (NotificationType type : NotificationType.values()) {
+            created(type);
+        }
+        for (FailureReason reason : FailureReason.values()) {
+            deadLettered(reason);
+        }
+    }
+
+    /** @param type null for a type that this service does not know */
+    Counter consumed(PaymentEventType type) {
+        return Counter.builder("payengine.notifications.events.consumed")
+                .description("Payment events handled, without duplicates")
+                .tag("type", type == null ? "UNKNOWN" : type.name()).register(registry);
+    }
+
+    Counter duplicates() {
+        return Counter.builder("payengine.notifications.events.duplicates")
+                .description("Payment events that had already been handled").register(registry);
+    }
+
+    Counter created(NotificationType type) {
+        return Counter.builder("payengine.notifications.created")
+                .description("Stored notifications").tag("type", type.name()).register(registry);
+    }
+
+    Counter deadLettered(FailureReason reason) {
+        return Counter.builder("payengine.notifications.events.dead.lettered")
+                .description("Payment events moved to the dead-letter topic")
+                .tag("reason", reason.name()).register(registry);
+    }
+}
