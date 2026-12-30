@@ -83,6 +83,8 @@ class PaymentEventConsumptionIT {
             "PAYMENT_FAILED, PAYMENT_FAILED",
             "PAYMENT_MANUAL_REVIEW, PAYMENT_UNDER_REVIEW",
             "PAYMENT_FRAUD_REVIEW, PAYMENT_HELD_FOR_REVIEW",
+            "PAYMENT_REVIEW_APPROVED, PAYMENT_REVIEW_APPROVED",
+            "PAYMENT_REVIEW_REJECTED, PAYMENT_REVIEW_REJECTED",
             "REFUND_REJECTED, REFUND_REJECTED",
             "REFUND_FAILED, REFUND_FAILED",
             "REFUND_MANUAL_REVIEW, REFUND_UNDER_REVIEW"
@@ -208,7 +210,7 @@ class PaymentEventConsumptionIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"PAYMENT_MANUAL_REVIEW", "PAYMENT_FRAUD_REVIEW"})
+    @ValueSource(strings = {"PAYMENT_MANUAL_REVIEW", "PAYMENT_FRAUD_REVIEW", "PAYMENT_REVIEW_APPROVED"})
     void lateReviewNoticeIsOutdated(String eventType) {
         TestEvent review = TestEvent.of(eventType);
         TestEvent outcome = review.then("PAYMENT_COMPLETED");
@@ -219,6 +221,66 @@ class PaymentEventConsumptionIT {
         assertThat(database.notificationsFor(outcome.id())).hasSize(2);
         assertThat(database.isProcessed(review.id())).isTrue();
         assertThat(database.notificationsFor(review.id())).isEmpty();
+    }
+
+    @Test
+    void approvalIsNotReportedAsMovedMoney() {
+        TestEvent approved = TestEvent.of("PAYMENT_REVIEW_APPROVED");
+
+        stream.publishAndAwait(approved);
+
+        assertThat(onlyNotificationOf(approved.payer()).<String>get("$.content[0].message"))
+                .contains("will now be processed").contains("does not confirm that it was completed");
+        assertThat(api.read("/api/v1/notifications/accounts/" + approved.recipient()).assertOk()
+                .<Integer>get("$.totalElements")).isZero();
+    }
+
+    @Test
+    void approvedPaymentIsFollowedByItsActualOutcome() {
+        TestEvent held = TestEvent.of("PAYMENT_FRAUD_REVIEW");
+        TestEvent approved = held.then("PAYMENT_REVIEW_APPROVED");
+        TestEvent refused = approved.then("PAYMENT_REJECTED");
+
+        stream.publish(held);
+        stream.publish(approved);
+        stream.publishAndAwait(refused);
+
+        assertThat(database.notificationsFor(refused.id()))
+                .containsExactly(held.payer() + " PAYMENT_REJECTED IN_APP");
+        assertThat(api.read("/api/v1/notifications/accounts/" + held.payer()).<Integer>get("$.totalElements"))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void operatorsRejectionIsReportedOnce() {
+        TestEvent decision = TestEvent.of("PAYMENT_REVIEW_REJECTED");
+        TestEvent rejection = decision.then("PAYMENT_REJECTED").setPayload("reasonCode", "REVIEW_REJECTED");
+
+        stream.publish(decision);
+        stream.publishAndAwait(rejection);
+
+        assertThat(database.isProcessed(rejection.id())).isTrue();
+        assertThat(onlyNotificationOf(decision.payer()).<String>get("$.content[0].type"))
+                .isEqualTo("PAYMENT_REVIEW_REJECTED");
+    }
+
+    /** The first time the payment could not be screened, and the second time it needs a review. */
+    @Test
+    void paymentThatIsHeldAgainDirectlyIsReportedOnce() {
+        TestEvent unscreened = TestEvent.of("PAYMENT_FRAUD_REVIEW")
+                .setPayload("reasonCode", "FRAUD_SCREENING_UNAVAILABLE");
+        TestEvent review = unscreened.then("PAYMENT_FRAUD_REVIEW");
+        TestEvent approved = review.then("PAYMENT_REVIEW_APPROVED");
+        TestEvent expired = approved.then("PAYMENT_FRAUD_REVIEW").setPayload("reasonCode", "REVIEW_APPROVAL_EXPIRED");
+
+        for (TestEvent event : List.of(unscreened, review, approved, expired)) {
+            stream.publishAndAwait(event);
+        }
+
+        assertThat(database.notificationsFor(unscreened.id())).hasSize(1);
+        assertThat(database.notificationsFor(review.id())).isEmpty();
+        // This is news: the payer had been told that the payment would be processed.
+        assertThat(database.notificationsFor(expired.id())).hasSize(1);
     }
 
     private NotificationTestClient.Response onlyNotificationOf(UUID account) {

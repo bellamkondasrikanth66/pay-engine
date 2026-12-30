@@ -36,7 +36,7 @@ class PaymentEventHandler {
         if (!processedEvents.add(event.envelope())) {
             return new Result(true, List.of());
         }
-        if (event.type() == null || isOutdated(event)) {
+        if (event.type() == null || isOutdated(event) || isAlreadyKnown(event)) {
             return new Result(false, List.of());
         }
         List<NotificationType> created = new ArrayList<>();
@@ -60,6 +60,20 @@ class PaymentEventHandler {
                     .log("Event arrived after a later event of the same payment");
         }
         return late && event.type().isProvisional();
+    }
+
+    /**
+     * Two events that would tell the payer the same thing again: the rejection that follows an
+     * operator's decision, and a payment that is held directly after it was held, because its
+     * repeated screening ended in a review.
+     */
+    private boolean isAlreadyKnown(PaymentEvent event) {
+        return switch (event.type()) {
+            case PAYMENT_REJECTED -> "REVIEW_REJECTED".equals(event.details().reasonCode());
+            case PAYMENT_FRAUD_REVIEW -> processedEvents.directlyFollows(event.envelope(),
+                    PaymentEventType.PAYMENT_FRAUD_REVIEW.name());
+            default -> false;
+        };
     }
 
     private void create(NotificationType type, PaymentEvent event, UUID accountId, List<NotificationType> created) {

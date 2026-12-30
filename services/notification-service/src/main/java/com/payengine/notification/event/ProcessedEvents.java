@@ -43,6 +43,22 @@ class ProcessedEvents {
                 .update() == 1;
     }
 
+    /** Whether the previous event of the same payment had this type. */
+    boolean directlyFollows(PaymentEvent.Envelope event, String eventType) {
+        return jdbc.sql("""
+                SELECT EXISTS (
+                    SELECT FROM processed_events
+                    WHERE consumer_name = :consumer AND aggregate_id = :aggregateId
+                      AND aggregate_sequence = :sequence - 1 AND event_type = :eventType)
+                """)
+                .param("consumer", CONSUMER)
+                .param("aggregateId", event.aggregateId())
+                .param("sequence", event.aggregateSequence())
+                .param("eventType", eventType)
+                .query(Boolean.class)
+                .single();
+    }
+
     boolean hasLaterThan(PaymentEvent.Envelope event) {
         return jdbc.sql("""
                 SELECT EXISTS (

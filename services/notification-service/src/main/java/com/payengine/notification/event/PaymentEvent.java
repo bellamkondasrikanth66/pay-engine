@@ -37,7 +37,8 @@ record PaymentEvent(Envelope envelope, PaymentEventType type, Details details) {
             @NotNull UUID sourceAccountId,
             @NotNull UUID destinationAccountId,
             @NotNull @Pattern(regexp = "[0-9]{1,17}\\.[0-9]{2}") String amount,
-            @NotNull @Pattern(regexp = "[A-Z]{3}") String currency) {
+            @NotNull @Pattern(regexp = "[A-Z]{3}") String currency,
+            @Size(max = 50) String reasonCode) {
 
         BigDecimal amountAsDecimal() {
             return new BigDecimal(amount);

@@ -15,6 +15,12 @@ public enum NotificationType {
     /** Says neither which check stopped the payment nor what would have passed it. */
     PAYMENT_HELD_FOR_REVIEW("Payment held for review",
             "Your payment of %s is being reviewed before it is sent. No money was moved. Reference: %s."),
+    /** Does not say that money moved, because an approved payment can still be refused. */
+    PAYMENT_REVIEW_APPROVED("Payment review passed",
+            "Your payment of %s passed its review and will now be processed. This does not confirm that it was "
+                    + "completed. Reference: %s."),
+    PAYMENT_REVIEW_REJECTED("Payment declined",
+            "Your payment of %s was declined after a review and no money was moved. Reference: %s."),
     REFUND_RECEIVED("Refund received", "Your payment of %s was refunded to your account. Reference: %s."),
     REFUND_ISSUED("Refund issued", "A payment of %s that you received was refunded to the payer. Reference: %s."),
     REFUND_REJECTED("Refund rejected",
