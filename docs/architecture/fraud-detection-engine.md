@@ -224,9 +224,9 @@ from `MANUAL_REVIEW`, where the ledger's outcome is unknown.
 | `FRAUD_SCREENING_UNAVAILABLE` | No                | No           |
 | `FRAUD_SCREENING_FAILED`      | No                | No           |
 
-Held payments stay held. **Approving or rejecting them is planned for the next phase**, and
-until then nothing can release them. Find them with
-`GET /api/v1/payments?status=FRAUD_REVIEW`.
+Held payments stay held until an operator [decides about them](manual-review.md#held-payments).
+Approving does not change the assessment, and a `BLOCK` can never be approved. A payment without an
+assessment is assessed again first. Nothing releases a payment automatically.
 
 Every `REVIEW` and `BLOCK` creates one alert with the status `OPEN`, in the transaction of the
 assessment.
@@ -262,5 +262,5 @@ No metric has a label with an ID or an amount.
 - `payment_activity`, `account_locks` and `processed_events` grow without a limit.
 - An attempt counts even if the payment later fails for a technical reason.
 - Every payment needs the fraud service, so an outage delays all new payments.
-- An approval does not expire. A payment that waits a long time for the ledger is not assessed
+- An `ALLOW` does not expire. A payment that waits a long time for the ledger is not assessed
   again.

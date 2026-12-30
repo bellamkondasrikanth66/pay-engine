@@ -8,13 +8,14 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 6 are implemented.** The account service manages customers and
+**Phases 1 to 7 are implemented.** The account service manages customers and
 accounts, the ledger service holds their balances in a double-entry ledger, and the
 payment service pays and refunds by coordinating the two. The fraud service assesses every
 payment with configurable demonstration rules before any money moves. The payment and ledger
 services announce what happened in Apache Kafka, and the notification service turns payment
-events into simulated notifications. The API gateway and the reconciliation service start and
-report their health but contain no business functionality yet.
+events into simulated notifications. The reconciliation service independently checks that payments
+and the ledger agree, and operators decide about held and unclear payments. The API gateway
+starts and reports its health but contains no business functionality yet.
 
 | Area                                                      | Status      |
 | --------------------------------------------------------- | ----------- |
@@ -22,7 +23,7 @@ report their health but contain no business functionality yet.
 | Local PostgreSQL with Docker Compose                      | Implemented |
 | Customer creation and retrieval                           | Implemented |
 | Account creation, retrieval, search, freeze and reactivate | Implemented |
-| OpenAPI documentation for these five services             | Implemented |
+| OpenAPI documentation for these six services              | Implemented |
 | Double-entry ledger, balances and simulated deposits      | Implemented |
 | Atomic transfers and full reversals                       | Implemented |
 | Idempotent ledger postings                                | Implemented |
@@ -37,13 +38,18 @@ report their health but contain no business functionality yet.
 | Rule-based fraud screening before each payment            | Implemented |
 | Configurable, versioned rules and explained risk scores   | Implemented |
 | Fraud alerts and statistics                               | Implemented |
-| Approving or rejecting held payments                      | Planned     |
-| Reconciliation                                            | Planned     |
+| Approving or rejecting held payments                      | Implemented |
+| Settling unknown outcomes with evidence from the ledger   | Implemented |
+| Reconciliation through events and complete scans          | Implemented |
+| Findings, investigation cases and permanent audit         | Implemented |
+| Local protection of operator functions                    | Implemented |
 | Gateway routing and rate limiting                         | Planned     |
 | Financial dashboard and Simulation Lab                    | Planned     |
 | Dashboards, tracing, CI/CD and deployment                 | Planned     |
 
-There is no authentication. Run the services on your own machine only.
+There is no authentication for customers. Operator functions are off by default and protected by
+[local credentials](docs/architecture/manual-review.md#operator-protection), which are no replacement
+for it. Run the services on your own machine only.
 
 ## Engineering objectives
 
@@ -56,9 +62,11 @@ There is no authentication. Run the services on your own machine only.
   financial state.
 - **Reliable events:** state changes and the events that describe them cannot
   diverge.
+- **Independent verification:** what services claim is compared with each other, and a
+  problem is reported instead of hidden or repaired silently.
 - **Observability:** a payment can be traced across every service it touches.
 
-The first five are implemented for the services that exist today. Complete tracing is a
+All except the last are implemented for the services that exist today. Complete tracing is a
 goal for a later phase.
 
 ## Architecture
@@ -82,10 +90,14 @@ flowchart TB
     LED -.->|"ledger events"| K
     K -.->|"payment events"| NOT["notification-service"]
     K -.->|"payment events"| FRA
-    K -.-> REC["reconciliation-service"]
+    K -.->|"payment and ledger events"| REC["reconciliation-service"]
+    REC -->|"verify, read only"| PAY
+    REC -->|"verify, read only"| LED
+    OP["Operator"] -->|"review payments"| PAY
+    OP -->|"investigate"| REC
 
     classDef planned stroke-dasharray: 5 5
-    class UI,GW,REC planned
+    class UI,GW planned
 ```
 
 Solid arrows are synchronous HTTP calls and dotted arrows are asynchronous
@@ -104,6 +116,8 @@ Further reading:
 - [Payment recovery](docs/architecture/payment-recovery.md)
 - [Fraud detection engine](docs/architecture/fraud-detection-engine.md)
 - [Risk scoring](docs/architecture/risk-scoring.md)
+- [Financial reconciliation](docs/architecture/financial-reconciliation.md)
+- [Manual review](docs/architecture/manual-review.md)
 - [Event-driven architecture](docs/architecture/event-driven-architecture.md)
 - [Transactional outbox](docs/architecture/transactional-outbox.md)
 - [Kafka event contracts](docs/architecture/kafka-event-contracts.md)
@@ -113,11 +127,14 @@ Further reading:
 - [Payment service API](docs/api/payment-service.md)
 - [Notification service API](docs/api/notification-service.md)
 - [Fraud service API](docs/api/fraud-service.md)
+- [Operator review API](docs/api/operator-review.md)
+- [Reconciliation service API](docs/api/reconciliation-service.md)
 - [Account service database](docs/database/account-service.md)
 - [Ledger service database](docs/database/ledger-service.md)
 - [Payment service database](docs/database/payment-service.md)
 - [Notification service database](docs/database/notification-service.md)
 - [Fraud service database](docs/database/fraud-service.md)
+- [Reconciliation service database](docs/database/reconciliation-service.md)
 - [ADR 001: Microservices architecture](docs/adr/001-microservices-architecture.md)
 - [ADR 002: Ledger as the financial source of truth](docs/adr/002-ledger-as-financial-source-of-truth.md)
 - [ADR 003: Service database ownership](docs/adr/003-service-database-ownership.md)
@@ -133,6 +150,9 @@ Further reading:
 - [ADR 013: Rule-based fraud detection](docs/adr/013-rule-based-fraud-detection.md)
 - [ADR 014: Synchronous risk assessment](docs/adr/014-synchronous-risk-assessment.md)
 - [ADR 015: Fraud assessment concurrency](docs/adr/015-fraud-assessment-concurrency.md)
+- [ADR 016: Independent financial reconciliation](docs/adr/016-independent-financial-reconciliation.md)
+- [ADR 017: Manual payment authorization](docs/adr/017-manual-payment-authorization.md)
+- [ADR 018: Historical reconciliation](docs/adr/018-historical-reconciliation.md)
 
 ## Services
 
@@ -146,8 +166,7 @@ Further reading:
 | `notification-service`   | 8085 | Asynchronous simulated notifications                         |
 | `reconciliation-service` | 8086 | Payment and ledger consistency verification                  |
 
-The gateway and the reconciliation service do not implement their responsibilities yet. All
-others do. The frontend will use port 5173.
+The gateway does not implement its responsibility yet. All others do. The frontend will use port 5173.
 
 ## Technology stack
 
@@ -251,7 +270,14 @@ set -a; source .env; set +a
 ./mvnw -pl services/notification-service spring-boot:run
 ```
 
-`-am` also builds the shared outbox library, which the ledger and payment services need.
+The reconciliation service, if you want one, in a sixth:
+
+```bash
+set -a; source .env; set +a
+./mvnw -pl services/reconciliation-service -am spring-boot:run
+```
+
+`-am` also builds the shared libraries, which the ledger, payment and reconciliation services need.
 Flyway creates or updates each service's tables during startup. In another terminal:
 
 ```bash
@@ -260,6 +286,7 @@ curl http://localhost:8082/actuator/health
 curl http://localhost:8083/actuator/health
 curl http://localhost:8084/actuator/health
 curl http://localhost:8085/actuator/health
+curl http://localhost:8086/actuator/health
 ```
 
 | Service | Swagger UI                              | API guide                                |
@@ -269,11 +296,13 @@ curl http://localhost:8085/actuator/health
 | Ledger  | <http://localhost:8083/swagger-ui.html> | [Examples](docs/api/ledger-service.md)   |
 | Fraud   | <http://localhost:8084/swagger-ui.html> | [Examples](docs/api/fraud-service.md)    |
 | Notification | <http://localhost:8085/swagger-ui.html> | [Examples](docs/api/notification-service.md) |
+| Reconciliation | <http://localhost:8086/swagger-ui.html> | [Examples](docs/api/reconciliation-service.md) |
 
 The [payment guide](docs/api/payment-service.md#try-it) walks through a complete payment
 and refund. The [fraud guide](docs/api/fraud-service.md#try-it) holds and blocks payments, and
 the [notification guide](docs/api/notification-service.md#try-it) shows what the customers are
-told. To see recovery at work, stop the ledger service, make a payment and
+told. The [review guide](docs/api/operator-review.md#try-it) approves a held payment, and the
+[reconciliation guide](docs/api/reconciliation-service.md#try-it) investigates a difference. To see recovery at work, stop the ledger service, make a payment and
 start the ledger service again. To see the outbox at work, do the same with Kafka:
 
 ```bash
@@ -300,9 +329,13 @@ java -Xmx256m -jar services/payment-service/target/payment-service-0.1.0-SNAPSHO
 Payments need only the account, ledger, payment and fraud services. Kafka and the notification
 service can stay off, and events wait in the database until they run.
 
-### Run another service
+The reconciliation service needs only the payment and ledger services, and Kafka for quick
+results. It can run from time to time instead of always. After a start, it reads the events that
+Kafka kept and requests the runs that are due.
 
-The other services need no database or configuration:
+### Run the gateway
+
+The gateway needs no database or configuration yet:
 
 ```bash
 ./mvnw -pl services/api-gateway spring-boot:run
@@ -320,14 +353,15 @@ Kafka containers and never use the local development databases or topics.
 | Command                                                     | Runs                                 |
 | ----------------------------------------------------------- | ------------------------------------ |
 | `./mvnw clean verify`                                       | Every test in every service          |
-| `./mvnw -pl services/payment-service -am verify`            | All tests of one service and the shared library |
+| `./mvnw -pl services/payment-service -am verify`            | All tests of one service and the shared libraries |
 | `./mvnw -pl services/payment-service -am test`              | The unit tests only                  |
-| `./mvnw -pl services/notification-service verify`           | All tests of a service that does not use the library |
+| `./mvnw -pl services/notification-service verify`           | All tests of a service that uses no library |
 
 The payment service's integration tests replace the account, fraud and ledger services with
 local stubs, which can lose responses, refuse connections and answer slowly. They also
 cover crashes, restarts and several service instances sharing one database. Tests of events
-use a real broker, which they pause and make refuse messages.
+use a real broker, which they pause and make refuse messages. The reconciliation service's
+tests create differences between a stub of both services and their own temporary database.
 
 ### Troubleshooting
 
@@ -335,11 +369,14 @@ use a real broker, which they pause and make refuse messages.
 | --------------------------------------------- | --------------------------------------------------------------------------- |
 | `password authentication failed` at startup   | `.env` was not loaded into this shell. Repeat step 3.                       |
 | `password authentication failed` for one service only | Its database does not exist yet. Repeat step 2.                     |
-| A payment stays in `FRAUD_REVIEW`             | It is held on purpose. Releasing held payments is [not possible yet](docs/architecture/fraud-detection-engine.md#held-payments). |
+| A payment stays in `FRAUD_REVIEW`             | It is held on purpose. An operator can [decide about it](docs/api/operator-review.md). |
+| `403 OPERATOR_MODE_DISABLED`                  | Operator functions are off. [Enable them](docs/api/operator-review.md#enable-operator-mode). |
+| `payengine.operator.password must be ...` at startup | Operator mode is on without a strong password. Run `./scripts/init-env.sh`. |
+| A reconciliation run is `PARTIAL`             | A service was unavailable for too long. Start it. The next run covers the same period again. |
 | `405` when changing a fraud rule              | The fraud service runs without the [`local` profile](docs/api/fraud-service.md#change-a-rule). |
 | `503 ACCOUNT_SERVICE_UNAVAILABLE`             | The account service cannot be reached. Start it on port 8081.               |
 | A payment stays in `RETRY_SCHEDULED`          | The account, fraud or ledger service cannot be reached. Start it and wait.         |
-| `Could not find artifact ... transactional-outbox` | Add `-am` to the Maven command.                                        |
+| `Could not find artifact ... transactional-outbox` or `operator-access` | Add `-am` to the Maven command.                                        |
 | Payments succeed but no notifications appear  | Kafka or the notification service is not running. Start it and wait.        |
 | `UNKNOWN_TOPIC_OR_PARTITION` in a log         | The topics do not exist yet. Run `./scripts/provision-kafka.sh`.            |
 | Notifications are missing for one payment     | [Look for a dead letter](docs/architecture/event-delivery-guarantees.md#replaying-a-dead-letter). |
@@ -358,7 +395,7 @@ pay-engine/
 │   ├── architecture/   System and service documentation
 │   └── database/       Database documentation
 ├── infrastructure/     Database and topic initialization scripts
-├── libs/               Shared technical code: the transactional outbox
+├── libs/               Shared technical code: transactional outbox, operator access
 ├── scripts/            Local setup, provisioning and dead-letter replay
 ├── services/           One Maven module per service
 ├── docker-compose.yml  Local PostgreSQL and Kafka
@@ -377,7 +414,7 @@ pay-engine/
 | 4     | Payment service and idempotency                     | Complete |
 | 5     | Kafka, transactional outbox and notifications       | Complete |
 | 6     | Fraud detection engine                              | Complete |
-| 7     | Failure recovery and reconciliation                 | Planned  |
+| 7     | Failure recovery and reconciliation                 | Complete |
 | 8     | API gateway, Redis and rate limiting                | Planned  |
 | 9     | React financial dashboard                           | Planned  |
 | 10    | Interactive Simulation Lab                          | Planned  |

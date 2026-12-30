@@ -11,10 +11,12 @@ The contract is a JSON Schema for each topic, with an example of every event typ
 
 | Topic                                              | Producer             | Consumer             | Partitions | Retention |
 | -------------------------------------------------- | -------------------- | -------------------- | ---------- | --------- |
-| `payengine.payment.events.v1`                      | payment-service      | notification-service, fraud-service | 3 | 7 days    |
-| `payengine.ledger.events.v1`                       | ledger-service       | None yet             | 3          | 7 days    |
+| `payengine.payment.events.v1`                      | payment-service      | notification-service, fraud-service, reconciliation-service | 3 | 7 days    |
+| `payengine.ledger.events.v1`                       | ledger-service       | reconciliation-service | 3          | 7 days    |
 | `payengine.payment.events.v1.notification.dlt`     | notification-service | An operator          | 1          | 30 days   |
 | `payengine.payment.events.v1.fraud.dlt`            | fraud-service        | An operator          | 1          | 30 days   |
+| `payengine.payment.events.v1.reconciliation.dlt`   | reconciliation-service | An operator        | 1          | 30 days   |
+| `payengine.ledger.events.v1.reconciliation.dlt`    | reconciliation-service | An operator        | 1          | 30 days   |
 
 The replication factor is 1, because there is only one broker locally. A dead-letter topic
 names its consumer, since each consumer can fail for its own reasons.
@@ -55,6 +57,7 @@ keys to other partitions and break the order around the change.
     "destinationAccountId": "63064dd2-07e5-4cdf-99d8-3dfbcc1c5740",
     "amount": "200.00",
     "currency": "USD",
+    "ledgerReferenceId": "3f2b8c1e-6a0d-4f57-9c3e-5d1a7b9e2c40",
     "ledgerTransactionId": "8dd29b21-1668-4615-b106-e0e725277a7e"
   }
 }
@@ -64,6 +67,9 @@ keys to other partitions and break the order around the change.
   duplicates.
 - `aggregateSequence` shows the order of events about the same payment or transaction.
 - Amounts are decimal strings, so that no JSON reader can round them.
+- `ledgerReferenceId` is the reference that the ledger gets for this payment or refund. It connects
+  both services' records even if a payment never learned the transaction's ID. Events from before
+  it was introduced do not have it.
 - Events contain no names, email addresses or texts written by customers. A payment's
   description and a refund's reason are left out on purpose.
 
@@ -78,6 +84,8 @@ keys to other partitions and break the order around the change.
 | `PAYMENT_PENDING_CONFIRMATION`  | The outcome is unknown. This is **not** a failure                    |
 | `PAYMENT_MANUAL_REVIEW`         | The outcome could not be determined automatically                    |
 | `PAYMENT_FRAUD_REVIEW`          | The payment is held for review. No money has moved                   |
+| `PAYMENT_REVIEW_APPROVED`       | An operator let a held payment continue. No money has moved yet      |
+| `PAYMENT_REVIEW_REJECTED`       | An operator declined a held payment. `PAYMENT_REJECTED` follows      |
 | `REFUND_INITIATED`              | The refund was stored                                                |
 | `REFUND_COMPLETED`              | The ledger confirmed the reversal                                    |
 | `REFUND_REJECTED`               | A business rule refused the refund                                   |
@@ -110,14 +118,14 @@ ledger service may state.
 | Rename or remove a field            | No         | New `schemaVersion` and a new topic, such as `.v2` |
 | Change a field's type or meaning    | No         | The same                                           |
 
-`PAYMENT_FRAUD_REVIEW` was added in this way. Services that did not know it yet would have
-ignored it.
+`PAYMENT_FRAUD_REVIEW`, the two review decisions and `ledgerReferenceId` were added in this way.
+Services that did not know them yet would have ignored them.
 
 Tests check these promises on both sides:
 
 - The payment and ledger services compare every type of event they really produce with the
   schema, and its fields with those of the published example.
-- The notification and fraud services read the published payment examples, and their tests build
-  their events from them.
+- The notification, fraud and reconciliation services read the published examples, and their tests
+  build their events from them.
 
 A change that breaks the other side therefore fails the build.

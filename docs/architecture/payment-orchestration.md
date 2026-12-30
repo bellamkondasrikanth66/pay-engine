@@ -37,6 +37,10 @@ stateDiagram-v2
     REFUND_PENDING --> REFUNDED: Reversal confirmed
     REFUND_PENDING --> COMPLETED: Refund refused
     REFUND_PENDING --> MANUAL_REVIEW: Reversal unclear
+    FRAUD_REVIEW --> VALIDATING: Operator approves or has it assessed
+    FRAUD_REVIEW --> REJECTED: Operator rejects
+    MANUAL_REVIEW --> COMPLETED: Transfer found in the ledger
+    MANUAL_REVIEW --> REFUNDED: Reversal found in the ledger
 ```
 
 Less common changes are not drawn:
@@ -51,8 +55,8 @@ Less common changes are not drawn:
 
 `FRAUD_REVIEW` and `MANUAL_REVIEW` both wait for a person, but they mean different things. In
 `FRAUD_REVIEW`, nothing was sent to the ledger, so no money moved. In `MANUAL_REVIEW`, that is
-not known, or the ledger's records contradict the payment. See
-[Held payments](fraud-detection-engine.md#held-payments).
+not known, or the ledger's records contradict the payment. [Manual review](manual-review.md)
+describes what an operator can do in each case.
 
 ### Four kinds of bad news
 
@@ -63,8 +67,8 @@ not known, or the ledger's records contradict the payment. See
 | Definite technical failure, certainly without effect | Retries used up | `FAILED`          |
 | Unknown outcome           | No response after sending the transfer | `PENDING_CONFIRMATION` |
 
-`FAILED` is a promise that no money moved. A payment with an unknown outcome can only
-end in `MANUAL_REVIEW`, never in `FAILED`.
+`FAILED` is a promise that no money moved. A payment with an unknown outcome is either
+confirmed later or stays in `MANUAL_REVIEW`. It never becomes `FAILED`.
 
 ## Successful payment
 
@@ -100,8 +104,8 @@ while another service is called.
 `PROCESSING` is stored **before** the transfer is sent. A payment that is found in an
 earlier status was certainly never sent, and one in `PROCESSING` may have been.
 
-The payment service sends nothing to the ledger without a stored approval of the fraud
-service. If there is no answer, the payment waits.
+The payment service sends nothing to the ledger without a stored `ALLOW` of the fraud
+service, or a `REVIEW` that an [operator has approved](manual-review.md#approving). If there is no answer, the payment waits.
 [Fraud detection engine](fraud-detection-engine.md) describes the screening and its outcomes.
 
 ## Refund

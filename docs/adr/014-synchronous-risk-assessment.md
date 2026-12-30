@@ -58,4 +58,5 @@ Customers would be refused although nothing is wrong with their payments.
 
 - New payments depend on one more service. Each needs one more HTTP call.
 - If a service accepts connections and does not answer, one attempt can take up to 23 seconds.
-- Long outages leave held payments, which nobody can release until review tools exist.
+- Long outages leave held payments. An operator has to have each of them assessed again, see
+  [ADR 017](017-manual-payment-authorization.md).

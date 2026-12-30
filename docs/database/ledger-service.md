@@ -137,7 +137,8 @@ engine is the only code that updates it, and the
 
 Primary keys and unique constraints create their own indexes. In addition,
 `ux_ledger_entries_account_entry_number` supports listing an account's history from newest to
-oldest, and two partial indexes on `outbox_events` support the publisher and its metrics.
+oldest, two partial indexes on `outbox_events` support the publisher and its metrics, and
+`ix_journal_transactions_created_at` supports reading the whole journal in pages for reconciliation.
 
 ## Verify the ledger
 

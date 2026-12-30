@@ -15,6 +15,9 @@ model behind it.
 | `POST` | `/internal/v1/ledger/transfers`                  | Transfer between two accounts        |
 | `POST` | `/internal/v1/ledger/transactions/{id}/reverse`  | Reverse a deposit or transfer        |
 | `GET`  | `/internal/v1/ledger/postings/{referenceId}`     | Find a transaction by its reference  |
+| `GET`  | `/internal/v1/ledger/verification/transactions`  | Read all transactions in pages, for reconciliation |
+| `GET`  | `/internal/v1/ledger/verification/transactions/related` | Find a payment's transactions, for reconciliation |
+| `GET`  | `/internal/v1/ledger/verification/integrity`     | Recalculate balances, journal and funding |
 | `GET`  | `/api/v1/ledger/accounts/{id}/balance`           | Get an account's balance             |
 | `GET`  | `/api/v1/ledger/accounts/{id}/entries`           | List an account's entries            |
 | `GET`  | `/api/v1/ledger/transactions/{id}`               | Get a transaction with its entries   |

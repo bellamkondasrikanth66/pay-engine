@@ -162,21 +162,18 @@ An integration test covers each of these.
 ## Manual review
 
 A payment ends in `MANUAL_REVIEW` if no attempt could prove the outcome, or if the ledger's
-records contradict the payment. Recovery does not touch it again. There is no tool for
-resolving these cases yet. To investigate, compare the payment's `ledger_reference_id`
-with the ledger:
-
-```bash
-curl -s "http://localhost:8083/internal/v1/ledger/postings/{ledger_reference_id}"
-```
+records contradict the payment. Recovery does not touch it again. An operator can
+[have the ledger asked again](manual-review.md#unknown-outcomes), and only the expected
+transaction settles the payment.
 
 ## Known limits
 
 - **No proof of absence:** the ledger cannot cancel a reference or confirm that a request
   will never commit. A payment that lost a request and is then refused every time needs
   manual review, even though it most likely never moved money. A posting that arrives after
-  the last attempt is not noticed automatically. Comparing both services is planned for the
-  reconciliation phase.
+  the last attempt does not complete the payment by itself. The
+  [reconciliation service](financial-reconciliation.md) finds and reports it, and an operator can
+  then complete the payment with it.
 - **Account status:** an account can be frozen between the check and the posting. The
   ledger checks again, which shortens the gap but does not close it. See
   [Consistency limits](financial-transaction-flow.md#account-status).

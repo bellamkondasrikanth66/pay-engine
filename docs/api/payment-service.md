@@ -20,6 +20,10 @@ track of the outcome. It never calculates balances.
 
 The API has no authentication yet and is intended for local use only.
 
+Two more groups are not for clients. [Operator review](operator-review.md) decides about held and
+unclear payments. `/internal/v1/payments/verification` returns payments page by page for the
+[reconciliation service](../architecture/financial-reconciliation.md) and cannot change anything.
+
 ## Try it
 
 Start the account, ledger, payment and fraud services as described in the
@@ -245,6 +249,7 @@ These describe a stored payment or refund that was rejected or failed:
 | 404    | `ACCOUNT_NOT_FOUND`           | The account service does not know the account          |
 | 404    | `LEDGER_ACCOUNT_NOT_FOUND`    | The account has no ledger wallet                       |
 | 422    | `PAYMENT_DECLINED`            | The fraud screening declined the payment               |
+| 422    | `REVIEW_REJECTED`             | An operator declined the held payment                  |
 | 422    | `ACCOUNT_FROZEN`              | An account is not active                               |
 | 422    | `CURRENCY_MISMATCH`           | An account uses another currency                       |
 | 422    | `INSUFFICIENT_FUNDS`          | The payer, or for a refund the recipient, has too little money |
@@ -254,7 +259,8 @@ These describe a stored payment or refund that was rejected or failed:
 | 503    | `LEDGER_SERVICE_UNAVAILABLE`, `LEDGER_BUSY` | The ledger could not process it in time  |
 
 A payment in `MANUAL_REVIEW` has the `failureCode` `LEDGER_OUTCOME_UNKNOWN`,
-`LEDGER_MISMATCH` or the ledger's own conflict code.
+`LEDGER_MISMATCH` or the ledger's own conflict code. An operator can
+[have the ledger asked again](operator-review.md#actions).
 
 A payment in `FRAUD_REVIEW` was never sent to the ledger and cannot be refunded. It has one of
 these codes as `failureCode`:
@@ -265,7 +271,8 @@ these codes as `failureCode`:
 | `FRAUD_SCREENING_UNAVAILABLE` | The fraud service did not answer in time, after several attempts     |
 | `FRAUD_SCREENING_FAILED`      | The fraud service refused to assess it                               |
 
-There is no way to release a held payment yet.
+An operator can [approve or reject it](operator-review.md). A payment that was rejected in a review has
+the status `REJECTED` and the code `REVIEW_REJECTED`.
 
 ## Events and notifications
 

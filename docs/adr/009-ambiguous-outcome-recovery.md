@@ -71,7 +71,8 @@ state that must be correct, so a second system could only disagree with it.
 - A crash is noticed only when the lease expires, after at most a minute.
 - More payments need manual review, because a lost request followed by refusals can never be
   settled automatically. See [Known limits](../architecture/payment-recovery.md#known-limits).
-- Payments in `MANUAL_REVIEW` need a person, and there is no tool for this yet.
+- Payments in `MANUAL_REVIEW` need a person.
+  [ADR 017](017-manual-payment-authorization.md) describes what that person can do.
 
 ## Correction
 

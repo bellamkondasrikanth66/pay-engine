@@ -1,8 +1,8 @@
 # Service boundaries
 
 This document defines what each service is responsible for and which data it
-owns. The API gateway and the reconciliation service have no business functionality yet, so
-their boundaries are the target design. All other services follow theirs today.
+owns. The API gateway has no business functionality yet, so its boundary is the target design.
+All other services follow theirs today.
 
 ## Rules
 
@@ -22,11 +22,11 @@ ownership is enforced.
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------- |
 | `api-gateway`            | Routing and rate-limit configuration                         | Business data or business rules       |
 | `account-service`        | Customers, account metadata and account lifecycle            | Account balances                      |
-| `payment-service`        | Payments, refunds, payment status and idempotency records    | Balances or ledger entries            |
+| `payment-service`        | Payments, refunds, payment status, idempotency records, and operators' decisions about payments | Balances or ledger entries            |
 | `ledger-service`         | Balances, immutable ledger entries and its idempotency records | Customer details or payment lifecycle |
 | `fraud-service`          | Fraud rules, risk assessments, alerts and its record of payment attempts | The decision to complete a payment    |
 | `notification-service`   | Notification records, read status and processed event IDs    | The events that trigger notifications |
-| `reconciliation-service` | Reconciliation runs and detected mismatches                  | Correction of financial records       |
+| `reconciliation-service` | Reconciliation runs, findings, investigation cases and copies for comparison | Correction of financial records       |
 
 ## Boundaries that are easy to blur
 
@@ -88,7 +88,14 @@ such a copy is never authoritative. See [Kafka event contracts](kafka-event-cont
 
 The reconciliation service obtains payment and ledger information through events
 and APIs, never by querying the other services' databases. It reports mismatches
-but does not repair them.
+but does not repair them. A case is closed by new evidence from the owners of the data. See
+[Financial reconciliation](financial-reconciliation.md).
+
+### Operators' decisions
+
+A decision about a held or unclear payment belongs to the payment service, because it changes a
+payment. It never goes directly to the ledger. The reconciliation service owns the investigation of
+differences and cannot decide about payments. See [Manual review](manual-review.md).
 
 ## Dependencies
 
@@ -100,14 +107,16 @@ but does not repair them.
 | `ledger-service`         | Account                          | None                 |
 | `fraud-service`          | None                             | Payment              |
 | `notification-service`   | None                             | Payment              |
-| `reconciliation-service` | Payment and ledger, when needed  | Payment and ledger   |
+| `reconciliation-service` | Payment and ledger, read only    | Payment and ledger   |
 
-The reconciliation service does not consume events yet. The payment and ledger services publish through a
+The payment and ledger services publish through a
 [transactional outbox](transactional-outbox.md), and consumers tolerate duplicate events.
 
-The services share no business code. The only shared module is
-[`libs/transactional-outbox`](../../libs/transactional-outbox), which is purely technical. See
-[ADR 011](../adr/011-transactional-outbox.md#a-shared-library).
+The services share no business code. The shared modules are purely technical:
+[`libs/transactional-outbox`](../../libs/transactional-outbox), which
+[ADR 011](../adr/011-transactional-outbox.md#a-shared-library) explains, and
+[`libs/operator-access`](../../libs/operator-access), which
+[protects operator functions](manual-review.md#operator-protection).
 
 The ledger service depends on the account service only to check accounts before it
 posts. Financial rules are enforced entirely within its own database, and reads and

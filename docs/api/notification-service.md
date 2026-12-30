@@ -110,6 +110,8 @@ account exists, because it does not ask the account service.
 | `PAYMENT_FAILED`        | Payer     | `PAYMENT_FAILED`         |
 | `PAYMENT_UNDER_REVIEW`  | Payer     | `PAYMENT_MANUAL_REVIEW`  |
 | `PAYMENT_HELD_FOR_REVIEW` | Payer   | `PAYMENT_FRAUD_REVIEW`   |
+| `PAYMENT_REVIEW_APPROVED` | Payer   | `PAYMENT_REVIEW_APPROVED` |
+| `PAYMENT_REVIEW_REJECTED` | Payer   | `PAYMENT_REVIEW_REJECTED` |
 | `REFUND_RECEIVED`       | Payer     | `REFUND_COMPLETED`       |
 | `REFUND_ISSUED`         | Recipient | `REFUND_COMPLETED`       |
 | `REFUND_REJECTED`       | Payer     | `REFUND_REJECTED`        |
@@ -120,6 +122,10 @@ account exists, because it does not ask the account service.
 that arrived or was returned. A payment that the fraud screening declined leads to an ordinary
 `PAYMENT_REJECTED`. Messages contain the amount and the payment reference but not
 the reason for a rejection, because it could reveal something about the other account.
+
+`PAYMENT_REVIEW_APPROVED` says only that the payment passed its review. That it was completed is a
+separate notification, which follows once the ledger has confirmed the transfer. A payment that was
+rejected in a review leads to one notification and not also to a `PAYMENT_REJECTED`.
 
 Other events, such as `PAYMENT_INITIATED`, lead to no notification.
 

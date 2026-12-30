@@ -25,11 +25,18 @@ flowchart LR
     NOT --> NDB[("notification_db")]
     NOT -.->|"events it cannot process"| DLT[["…notification.dlt"]]
     FRA -.->|"events it cannot process"| FDLT[["…fraud.dlt"]]
+    PT -.-> REC["reconciliation-service"]
+    LT -.-> REC
+    REC --> RDB[("reconciliation_db")]
+    REC -.->|"events it cannot process"| RDLT[["…reconciliation.dlt<br/>one for each topic"]]
 ```
 
-Nothing consumes the ledger's events yet. They are meant for reconciliation, which is
-planned. Notifications come from payment events only. Creating them from both topics would
-tell customers everything twice.
+Notifications come from payment events only. Creating them from both topics would tell
+customers everything twice.
+
+The reconciliation service reads both topics and compares them. Events only tell it where to
+look. Whether something is really wrong is decided by asking the services. See
+[Financial reconciliation](financial-reconciliation.md).
 
 The fraud service learns from payment events how payments ended. Its decision about a payment
 is an HTTP answer and never waits for an event. See
@@ -109,5 +116,5 @@ Open <http://localhost:8090>. Stop it with `docker compose stop kafka-ui`.
 
 A correlation ID connects the steps. It is accepted or created by the payment service,
 forwarded to the account, fraud and ledger services, and stored in the events of the payment and
-ledger services. The payment, fraud, ledger and notification services write it to every log line that belongs to the request. The
+ledger services. The payment, fraud, ledger, notification and reconciliation services write it to every log line that belongs to the request. The
 account service does not log it yet.

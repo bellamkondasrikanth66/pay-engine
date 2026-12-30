@@ -10,6 +10,7 @@ transaction, so a crash at the wrong moment always leads to a repetition.
 | Outbox to Kafka                         | At least once, in order for each aggregate                           |
 | Kafka to the notification service       | At least once, in order for each partition                           |
 | Kafka to the fraud service              | At least once, in order for each partition                           |
+| Kafka to the reconciliation service     | At least once, in order for each partition. No order between the two topics |
 | Event to its notifications or payment outcome | Stored once, because the database refuses a second time        |
 
 This applies while Kafka keeps its data. An event is lost to a consumer if the only broker's
@@ -48,7 +49,7 @@ The notification service checks `aggregateSequence` against the events it alread
 | Late event                         | Behaviour                                                              |
 | ---------------------------------- | ---------------------------------------------------------------------- |
 | An outcome, such as `PAYMENT_COMPLETED` | It is still true, so the notification is created with its original time |
-| `..._MANUAL_REVIEW`, `PAYMENT_FRAUD_REVIEW` | No notification, because something later is already known              |
+| `..._MANUAL_REVIEW`, `PAYMENT_FRAUD_REVIEW`, `PAYMENT_REVIEW_APPROVED` | No notification, because something later is already known              |
 
 Lists are sorted by creation time. Use `sort=occurredAt,desc` for the order in which things
 happened. There is no order between different payments.
@@ -133,6 +134,27 @@ with these differences:
 | Late outcome     | Counts for the time at which the payment ended. The first outcome stays          |
 | Settings         | `FRAUD_CONSUMER_MAX_ATTEMPTS`, `FRAUD_CONSUMER_INITIAL_DELAY`, `FRAUD_CONSUMER_MAX_DELAY` and `FRAUD_CONSUMER_GROUP`, with the same defaults |
 
+## The reconciliation service
+
+The reconciliation service reads the payment and the ledger topic, each with its own consumer
+group and dead-letter topic:
+
+| Aspect           | Reconciliation service                                                           |
+| ---------------- | -------------------------------------------------------------------------------- |
+| Consumer groups  | `reconciliation-service-payments` and `reconciliation-service-ledger`            |
+| Dead letters     | `payengine.payment.events.v1.reconciliation.dlt` and `payengine.ledger.events.v1.reconciliation.dlt` |
+| Effect           | Updates its copy and plans a verification, in one transaction with the event ID  |
+| Late event       | Never replaces a newer state                                                     |
+| Lost event       | A [reconciliation run](financial-reconciliation.md#runs) closes the gap, because it does not need events |
+| Settings         | `RECONCILIATION_CONSUMER_MAX_ATTEMPTS`, `RECONCILIATION_CONSUMER_INITIAL_DELAY` and `RECONCILIATION_CONSUMER_MAX_DELAY`, with the same defaults |
+
+List its dead letters with:
+
+```bash
+./scripts/replay-dead-letter.sh reconciliation
+./scripts/replay-dead-letter.sh reconciliation-ledger
+```
+
 ## Outages
 
 | Unavailable          | Effect                                                                               |
@@ -140,6 +162,7 @@ with these differences:
 | Kafka                | Payments continue. Events wait in the outbox, also across restarts of the service     |
 | Notification service | Payments continue. Events wait in Kafka for up to 7 days                              |
 | Fraud service        | New payments wait, because they [need its decision](fraud-detection-engine.md#when-the-fraud-service-is-unavailable). Events wait in Kafka for up to 7 days |
+| Reconciliation service | Nothing waits for it. Events wait in Kafka for up to 7 days, and a run finds everything older |
 | `notification_db`    | The consumer waits and continues by itself                                            |
 | Payment service      | Its events wait in its database until it runs again                                   |
 
