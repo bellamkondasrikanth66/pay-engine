@@ -1,0 +1,114 @@
+package com.payengine.payment.payment;
+
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.payengine.payment.exception.ConstraintViolations;
+import com.payengine.payment.exception.ErrorCode;
+import com.payengine.payment.exception.PaymentException;
+import com.payengine.payment.idempotency.ClientOperation;
+import com.payengine.payment.idempotency.IdempotencyKey;
+import com.payengine.payment.idempotency.IdempotencyRecord;
+import com.payengine.payment.idempotency.IdempotencyRecordRepository;
+import com.payengine.payment.idempotency.RequestFingerprint;
+import com.payengine.payment.money.Currency;
+import com.payengine.payment.money.Money;
+import com.payengine.payment.workflow.Cause;
+import com.payengine.payment.workflow.Lease;
+import com.payengine.payment.workflow.Leases;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Service
+public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
+
+    private final PaymentRepository payments;
+
+    private final IdempotencyRecordRepository idempotencyRecords;
+
+    private final PaymentWorkflow workflow;
+
+    private final Leases leases;
+
+    private final TransactionTemplate transaction;
+
+    private final Clock clock;
+
+    PaymentService(PaymentRepository payments, IdempotencyRecordRepository idempotencyRecords,
+            PaymentWorkflow workflow, Leases leases, PlatformTransactionManager transactionManager, Clock clock) {
+        this.payments = payments;
+        this.idempotencyRecords = idempotencyRecords;
+        this.workflow = workflow;
+        this.leases = leases;
+        this.transaction = new TransactionTemplate(transactionManager);
+        this.clock = clock;
+    }
+
+    /**
+     * Stores the payment and the client's key together, and only then contacts other
+     * services. If this process stops at any later point, recovery finishes the payment.
+     */
+    SubmittedPayment create(IdempotencyKey key, CreatePaymentRequest request) {
+        Money amount = Money.ofPayment(request.amount());
+        Currency currency = Currency.parse(request.currency());
+        if (request.sourceAccountId().equals(request.destinationAccountId())) {
+            throw new PaymentException(ErrorCode.SAME_ACCOUNT_TRANSFER,
+                    "The source and destination accounts must be different.");
+        }
+        String fingerprint = RequestFingerprint.of(ClientOperation.PAYMENT, request.sourceAccountId(),
+                request.destinationAccountId(), amount.amount(), currency, request.description());
+
+        Optional<UUID> existing = idempotencyRecords.findResource(key, fingerprint);
+        if (existing.isPresent()) {
+            return new SubmittedPayment(get(existing.get()), true);
+        }
+        Lease lease = leases.newLease();
+        Payment payment = new Payment(request.sourceAccountId(), request.destinationAccountId(), amount, currency,
+                request.description(), lease,
+                Cause.of(clock.instant().truncatedTo(ChronoUnit.MICROS), "The payment was requested."));
+        try {
+            transaction.executeWithoutResult(status -> {
+                payments.save(payment);
+                idempotencyRecords.saveAndFlush(
+                        IdempotencyRecord.forPayment(key, fingerprint, payment.getId(), payment.getCreatedAt()));
+            });
+        }
+        catch (DataIntegrityViolationException ex) {
+            if (!ConstraintViolations.isViolationOf(ex, IdempotencyRecord.UNIQUE_KEY)) {
+                throw ex;
+            }
+            // An identical request was stored first, and is being processed by its own thread.
+            return new SubmittedPayment(get(idempotencyRecords.findResource(key, fingerprint).orElseThrow()), true);
+        }
+        log.atInfo().addKeyValue("reference", payment.getReference()).log("Payment created");
+        try {
+            workflow.run(payment.getId(), lease);
+        }
+        catch (RuntimeException ex) {
+            // The payment exists, so the client must learn about it instead of getting an error.
+            log.atError().addKeyValue("reference", payment.getReference()).setCause(ex)
+                    .log("Processing was interrupted and will be recovered");
+        }
+        return new SubmittedPayment(get(payment.getId()), false);
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentResponse get(UUID id) {
+        return PaymentResponse.from(find(id));
+    }
+
+    private Payment find(UUID id) {
+        return payments.findById(id).orElseThrow(() -> new PaymentException(ErrorCode.PAYMENT_NOT_FOUND,
+                "Payment " + id + " was not found."));
+    }
+}

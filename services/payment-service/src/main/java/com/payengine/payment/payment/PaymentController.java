@@ -1,0 +1,82 @@
+package com.payengine.payment.payment;
+
+import java.net.URI;
+import java.util.UUID;
+
+import com.payengine.payment.exception.UnsuccessfulOutcomeException;
+import com.payengine.payment.idempotency.IdempotencyKey;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+@Tag(name = "Payments")
+@RestController
+@RequestMapping("/api/v1/payments")
+class PaymentController {
+
+    private final PaymentService paymentService;
+
+    PaymentController(PaymentService paymentService) {
+        this.paymentService = paymentService;
+    }
+
+    @Operation(summary = "Pay from one account to another",
+            description = "Repeating the request with the same key returns the same payment in its current state.")
+    @ApiResponse(responseCode = "201", description = "The payment is complete")
+    @ApiResponse(responseCode = "200", description = "An earlier request with this key completed the payment")
+    @ApiResponse(responseCode = "202", description = "The payment is stored and not finished yet. Follow the "
+            + "Location header, and do not send the payment again with another key")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "404", ref = "AccountNotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
+    @ApiResponse(responseCode = "422", ref = "Rejected")
+    @ApiResponse(responseCode = "500", ref = "InternalError")
+    @ApiResponse(responseCode = "502", ref = "Failed")
+    @ApiResponse(responseCode = "503", ref = "Failed")
+    @PostMapping
+    ResponseEntity<PaymentResponse> create(
+            @Parameter(schema = @Schema(type = "string", maxLength = 255))
+            @RequestHeader(IdempotencyKey.HEADER) IdempotencyKey key,
+            @Valid @RequestBody CreatePaymentRequest request) {
+        SubmittedPayment submitted = paymentService.create(key, request);
+        PaymentResponse payment = submitted.payment();
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/v1/payments/{id}").build(payment.id());
+        if (payment.status() == PaymentStatus.REJECTED || payment.status() == PaymentStatus.FAILED) {
+            throw new UnsuccessfulOutcomeException(payment.failureCode(), payment.failureReason(), "payment", payment,
+                    location, submitted.replayed());
+        }
+        HttpStatus status = HttpStatus.ACCEPTED;
+        if (payment.completedAt() != null) {
+            status = submitted.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
+        }
+        return ResponseEntity.status(status)
+                .location(location)
+                .header(IdempotencyKey.REPLAYED_HEADER, Boolean.toString(submitted.replayed()))
+                .body(payment);
+    }
+
+    @Operation(summary = "Get a payment")
+    @ApiResponse(responseCode = "200", description = "The payment")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "500", ref = "InternalError")
+    @GetMapping("/{id}")
+    PaymentResponse get(@PathVariable UUID id) {
+        return paymentService.get(id);
+    }
+}
