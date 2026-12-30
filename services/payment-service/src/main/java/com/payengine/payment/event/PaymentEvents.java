@@ -1,0 +1,56 @@
+package com.payengine.payment.event;
+
+import java.util.UUID;
+
+import com.payengine.outbox.NewEvent;
+import com.payengine.outbox.Outbox;
+import com.payengine.payment.correlation.CorrelationId;
+import com.payengine.payment.payment.Payment;
+import com.payengine.payment.refund.Refund;
+import com.payengine.payment.workflow.LedgerOperation;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Turns committed status changes into events. Call it in the transaction of the change, after
+ * the change was flushed. Every such change also updates the payment's version, so two events
+ * of one payment can never be stored at the same time.
+ */
+@Component
+public class PaymentEvents {
+
+    public static final String TOPIC = "payengine.payment.events.v1";
+
+    private static final int SCHEMA_VERSION = 1;
+
+    private final Outbox outbox;
+
+    PaymentEvents(Outbox outbox) {
+        this.outbox = outbox;
+    }
+
+    public void statusChanged(Payment payment) {
+        PaymentEventType.of(payment.getStatus()).ifPresent(type -> append(type, payment, payment, null));
+    }
+
+    /** Refund events belong to the payment's sequence, so consumers get them in order. */
+    public void statusChanged(Refund refund) {
+        PaymentEventType.of(refund.getStatus()).ifPresent(type -> append(type, refund.getPayment(), refund, refund));
+    }
+
+    private void append(PaymentEventType type, Payment payment, LedgerOperation changed, Refund refund) {
+        UUID transaction = refund == null ? payment.getLedgerTransactionId() : refund.getLedgerReversalId();
+        outbox.append(new NewEvent(TOPIC, "PAYMENT", payment.getId(), type.name(), SCHEMA_VERSION,
+                CorrelationId.current(), changed.getUpdatedAt(), new PaymentEventPayload(
+                        payment.getId(),
+                        payment.getReference(),
+                        refund == null ? null : refund.getId(),
+                        refund == null ? null : refund.getReference(),
+                        payment.getSourceAccountId(),
+                        payment.getDestinationAccountId(),
+                        changed.getAmount().amount().toPlainString(),
+                        changed.getCurrency().name(),
+                        changed.getFailureCode(),
+                        transaction)));
+    }
+}

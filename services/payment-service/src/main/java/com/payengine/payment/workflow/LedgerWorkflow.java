@@ -100,6 +100,9 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
     /** Whether the ledger's transaction is the one that this work asked for. */
     protected abstract boolean matches(T work, LedgerTransaction transaction);
 
+    /** Runs in the transaction that stored the new status. */
+    protected abstract void statusChanged(T work);
+
     /** Asks the ledger what became of an earlier request, before considering another one. */
     private void confirm(T work, Lease lease) {
         if (!work.isAwaitingConfirmation()) {
@@ -220,6 +223,9 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
                 change.accept(current);
                 record(current, calls);
                 repository.flush();
+                if (current.getStatus() != previous[0]) {
+                    statusChanged(current);
+                }
                 return current;
             });
         }

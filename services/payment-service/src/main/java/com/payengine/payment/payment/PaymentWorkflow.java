@@ -11,6 +11,7 @@ import com.payengine.payment.client.LedgerClient;
 import com.payengine.payment.client.LedgerTransaction;
 import com.payengine.payment.client.ServiceResult;
 import com.payengine.payment.client.TransferCommand;
+import com.payengine.payment.event.PaymentEvents;
 import com.payengine.payment.workflow.Lease;
 import com.payengine.payment.workflow.LedgerWorkflow;
 import com.payengine.payment.workflow.ServiceCall;
@@ -25,10 +26,13 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
 
     private final AccountClient accounts;
 
+    private final PaymentEvents events;
+
     PaymentWorkflow(PaymentRepository payments, AccountClient accounts, LedgerClient ledger,
-            WorkflowSupport support) {
+            PaymentEvents events, WorkflowSupport support) {
         super(payments, ledger, support);
         this.accounts = accounts;
+        this.events = events;
     }
 
     /** Runs again on every retry, because an account may have been frozen in the meantime. */
@@ -75,6 +79,11 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
                     "Account " + accountId + " does not use " + payment.getCurrency() + ".");
         }
         return result;
+    }
+
+    @Override
+    protected void statusChanged(Payment payment) {
+        events.statusChanged(payment);
     }
 
     @Override

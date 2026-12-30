@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.payengine.payment.event.PaymentEvents;
 import com.payengine.payment.exception.ConstraintViolations;
 import com.payengine.payment.exception.ErrorCode;
 import com.payengine.payment.exception.PaymentException;
@@ -41,6 +42,8 @@ class RefundService {
 
     private final RefundWorkflow workflow;
 
+    private final PaymentEvents events;
+
     private final Leases leases;
 
     private final TransactionTemplate transaction;
@@ -48,12 +51,13 @@ class RefundService {
     private final Clock clock;
 
     RefundService(RefundRepository refunds, PaymentRepository payments,
-            IdempotencyRecordRepository idempotencyRecords, RefundWorkflow workflow, Leases leases,
-            PlatformTransactionManager transactionManager, Clock clock) {
+            IdempotencyRecordRepository idempotencyRecords, RefundWorkflow workflow, PaymentEvents events,
+            Leases leases, PlatformTransactionManager transactionManager, Clock clock) {
         this.refunds = refunds;
         this.payments = payments;
         this.idempotencyRecords = idempotencyRecords;
         this.workflow = workflow;
+        this.events = events;
         this.leases = leases;
         this.transaction = new TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -99,6 +103,7 @@ class RefundService {
                 Cause.of(clock.instant().truncatedTo(ChronoUnit.MICROS), "A refund was requested.")));
         idempotencyRecords.saveAndFlush(
                 IdempotencyRecord.forRefund(key, fingerprint, refund.getId(), refund.getCreatedAt()));
+        events.statusChanged(refund);
         log.atInfo()
                 .addKeyValue("reference", refund.getReference())
                 .addKeyValue("paymentReference", payment.getReference())

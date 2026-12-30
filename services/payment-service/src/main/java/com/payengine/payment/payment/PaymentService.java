@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.payengine.payment.event.PaymentEvents;
 import com.payengine.payment.exception.ConstraintViolations;
 import com.payengine.payment.exception.ErrorCode;
 import com.payengine.payment.exception.PaymentException;
@@ -39,6 +40,8 @@ public class PaymentService {
 
     private final PaymentWorkflow workflow;
 
+    private final PaymentEvents events;
+
     private final Leases leases;
 
     private final TransactionTemplate transaction;
@@ -46,10 +49,12 @@ public class PaymentService {
     private final Clock clock;
 
     PaymentService(PaymentRepository payments, IdempotencyRecordRepository idempotencyRecords,
-            PaymentWorkflow workflow, Leases leases, PlatformTransactionManager transactionManager, Clock clock) {
+            PaymentWorkflow workflow, PaymentEvents events, Leases leases,
+            PlatformTransactionManager transactionManager, Clock clock) {
         this.payments = payments;
         this.idempotencyRecords = idempotencyRecords;
         this.workflow = workflow;
+        this.events = events;
         this.leases = leases;
         this.transaction = new TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -82,6 +87,7 @@ public class PaymentService {
                 payments.save(payment);
                 idempotencyRecords.saveAndFlush(
                         IdempotencyRecord.forPayment(key, fingerprint, payment.getId(), payment.getCreatedAt()));
+                events.statusChanged(payment);
             });
         }
         catch (DataIntegrityViolationException ex) {

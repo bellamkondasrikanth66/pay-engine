@@ -21,6 +21,13 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  task:
+    scheduling:
+      pool:
+        # Recovery can wait for other services, and must not hold up the outbox.
+        size: 2
   jackson:
     datatype:
       enum:
@@ -52,6 +59,16 @@ payengine:
     # Must be longer than the calls of one attempt, which take at most 22 seconds.
     lease-duration: ${PAYMENT_RECOVERY_LEASE_DURATION:60s}
 
+  # Reliability settings of the outbox are fixed in the transactional-outbox module.
+  outbox:
+    enabled: ${PAYMENT_OUTBOX_ENABLED:true}
+    poll-interval: ${PAYMENT_OUTBOX_POLL_INTERVAL:1s}
+    batch-size: ${PAYMENT_OUTBOX_BATCH_SIZE:100}
+    max-attempts: ${PAYMENT_OUTBOX_MAX_ATTEMPTS:10}
+    initial-delay: ${PAYMENT_OUTBOX_INITIAL_DELAY:1s}
+    max-delay: ${PAYMENT_OUTBOX_MAX_DELAY:30s}
+    lease-duration: ${PAYMENT_OUTBOX_LEASE_DURATION:60s}
+
 springdoc:
   # Error responses are described explicitly in OpenApiConfiguration.
   override-with-generic-response: false
@@ -64,7 +81,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
 
 logging:
   structured:

@@ -139,12 +139,16 @@ public class Refund extends LedgerOperation {
         return refundReference;
     }
 
-    Payment getPayment() {
+    public Payment getPayment() {
         return payment;
     }
 
     UUID getOriginalLedgerTransactionId() {
         return originalLedgerTransactionId;
+    }
+
+    public UUID getLedgerReversalId() {
+        return ledgerReversalId;
     }
 
     String getReason() {

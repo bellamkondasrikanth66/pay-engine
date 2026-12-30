@@ -133,7 +133,7 @@ class RestartIT {
             application.properties(name + "=" + environment.getRequiredProperty(name));
         }
         return application.run("--server.port=0", "--payengine.recovery.poll-interval=100ms",
-                "--payengine.recovery.enabled=" + recoveryEnabled);
+                "--payengine.recovery.enabled=" + recoveryEnabled, "--payengine.outbox.enabled=false");
     }
 
     private static ResponseEntity<String> post(ConfigurableApplicationContext instance, String path, String key,

@@ -4,6 +4,7 @@ import com.payengine.payment.client.LedgerClient;
 import com.payengine.payment.client.LedgerTransaction;
 import com.payengine.payment.client.ReversalCommand;
 import com.payengine.payment.client.ServiceResult;
+import com.payengine.payment.event.PaymentEvents;
 import com.payengine.payment.payment.Payment;
 import com.payengine.payment.workflow.LedgerWorkflow;
 import com.payengine.payment.workflow.ServiceCall.OperationType;
@@ -18,8 +19,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class RefundWorkflow extends LedgerWorkflow<Refund> {
 
-    RefundWorkflow(RefundRepository refunds, LedgerClient ledger, WorkflowSupport support) {
+    private final PaymentEvents events;
+
+    RefundWorkflow(RefundRepository refunds, LedgerClient ledger, PaymentEvents events, WorkflowSupport support) {
         super(refunds, ledger, support);
+        this.events = events;
+    }
+
+    @Override
+    protected void statusChanged(Refund refund) {
+        events.statusChanged(refund);
     }
 
     @Override
