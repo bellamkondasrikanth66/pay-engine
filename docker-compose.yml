@@ -32,6 +32,11 @@ services:
       FRAUD_DB_OWNER_PASSWORD: ${FRAUD_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
       FRAUD_DB_USER: ${FRAUD_DB_USER:-fraud_service}
       FRAUD_DB_PASSWORD: ${FRAUD_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      RECONCILIATION_DB_NAME: ${RECONCILIATION_DB_NAME:-reconciliation_db}
+      RECONCILIATION_DB_OWNER_USER: ${RECONCILIATION_DB_OWNER_USER:-reconciliation_owner}
+      RECONCILIATION_DB_OWNER_PASSWORD: ${RECONCILIATION_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      RECONCILIATION_DB_USER: ${RECONCILIATION_DB_USER:-reconciliation_service}
+      RECONCILIATION_DB_PASSWORD: ${RECONCILIATION_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:

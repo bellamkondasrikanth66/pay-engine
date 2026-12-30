@@ -22,7 +22,8 @@ class TestInfrastructure {
         postgres.withEnv("ACCOUNT_DB_NAME", "account_db")
                 .withEnv("ACCOUNT_DB_USER", "account_service")
                 .withEnv("ACCOUNT_DB_PASSWORD", "test");
-        for (String service : new String[] {"ledger", "payment", "notification", "fraud"}) {
+        for (String service : new String[] {"ledger", "payment", "notification", "fraud",
+                "reconciliation"}) {
             String prefix = service.toUpperCase() + "_DB_";
             postgres.withEnv(prefix + "NAME", service + "_db")
                     .withEnv(prefix + "OWNER_USER", service + "_owner")

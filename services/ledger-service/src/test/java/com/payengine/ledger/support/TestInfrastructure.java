@@ -43,6 +43,11 @@ class TestInfrastructure {
                 .withEnv("FRAUD_DB_OWNER_PASSWORD", "test")
                 .withEnv("FRAUD_DB_USER", "fraud_service")
                 .withEnv("FRAUD_DB_PASSWORD", "test")
+                .withEnv("RECONCILIATION_DB_NAME", "reconciliation_db")
+                .withEnv("RECONCILIATION_DB_OWNER_USER", "reconciliation_owner")
+                .withEnv("RECONCILIATION_DB_OWNER_PASSWORD", "test")
+                .withEnv("RECONCILIATION_DB_USER", "reconciliation_service")
+                .withEnv("RECONCILIATION_DB_PASSWORD", "test")
                 .withCopyFileToContainer(
                         MountableFile.forHostPath(
                                 Path.of("../../infrastructure/postgres/init/01-create-service-databases.sh"), 0755),

@@ -26,3 +26,5 @@ create_topic payengine.ledger.events.v1 3 "$EVENT_RETENTION_MS"
 # expected here, and keeps them in the order in which they failed.
 create_topic payengine.payment.events.v1.notification.dlt 1 "$DEAD_LETTER_RETENTION_MS"
 create_topic payengine.payment.events.v1.fraud.dlt 1 "$DEAD_LETTER_RETENTION_MS"
+create_topic payengine.payment.events.v1.reconciliation.dlt 1 "$DEAD_LETTER_RETENTION_MS"
+create_topic payengine.ledger.events.v1.reconciliation.dlt 1 "$DEAD_LETTER_RETENTION_MS"

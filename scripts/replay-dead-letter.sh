@@ -5,7 +5,8 @@
 #   ./scripts/replay-dead-letter.sh [consumer]             lists the dead letters
 #   ./scripts/replay-dead-letter.sh [consumer] <offset>    publishes the dead letter with this offset
 #
-# The consumer is "notification", which is the default, or "fraud".
+# The consumer is "notification", which is the default, "fraud", "reconciliation" for payment
+# events, or "reconciliation-ledger" for ledger events.
 #
 # Every consumer receives a replayed event again. That is harmless, because consumers
 # recognise an event by its ID. The dead letter itself stays in its topic until its retention
@@ -14,8 +15,10 @@ set -eu
 cd "$(dirname "$0")/.."
 
 consumer=notification
+events=payengine.payment.events.v1
 case "${1:-}" in
-    notification | fraud) consumer=$1; shift ;;
+    notification | fraud | reconciliation) consumer=$1; shift ;;
+    reconciliation-ledger) consumer=reconciliation; events=payengine.ledger.events.v1; shift ;;
 esac
 case "${1:-}" in
     *[!0-9]*) echo "The offset must be a number." >&2; exit 2 ;;
@@ -26,7 +29,7 @@ docker compose exec -T kafka sh -euc '
 export KAFKA_HEAP_OPTS="-Xms32m -Xmx128m"
 bin=/opt/kafka/bin
 broker=kafka:19092
-events=payengine.payment.events.v1
+events=$3
 dead_letters=$events.$2.dlt
 separator=$(printf "\t")
 
@@ -64,4 +67,4 @@ printf "%s\n" "$record" | "$bin/kafka-console-producer.sh" --bootstrap-server "$
     --reader-property parse.key=true --reader-property "key.separator=$separator" \
     --command-property acks=all > /dev/null
 echo "Published dead letter $1 to $events again."
-' replay "${1:-}" "$consumer"
+' replay "${1:-}" "$consumer" "$events"

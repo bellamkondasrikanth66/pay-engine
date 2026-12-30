@@ -183,8 +183,8 @@ curl -s "http://localhost:8083/internal/v1/ledger/postings/{ledger_reference_id}
 - **Clocks:** leases and retries use each instance's own clock. If clocks differ, work may
   be taken over too early or too late, but the ownership check still prevents conflicting
   updates.
-- **Repeated crashes:** a payment whose workers stop before they can record anything ends in
-  an end that says what is known. If it was never screened, it is held in `FRAUD_REVIEW` with
+- **Repeated crashes:** a payment whose workers stop before they can record anything
+  ends in the status that matches what is known. If it was never screened, it is held in `FRAUD_REVIEW` with
   `FRAUD_SCREENING_UNAVAILABLE`. If it was allowed but never sent, it is `FAILED`. If it may
   have been sent, it needs `MANUAL_REVIEW`.
 - **Events** do not take part in recovery. They tell other services about the result,

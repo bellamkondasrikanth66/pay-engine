@@ -58,7 +58,7 @@ create_login "$LEDGER_DB_USER" "$LEDGER_DB_PASSWORD"
 create_database "$LEDGER_DB_NAME" "$LEDGER_DB_OWNER_USER"
 allow_connection "$LEDGER_DB_NAME" "$LEDGER_DB_USER"
 
-# The payment, notification and fraud services follow the same pattern.
+# The payment, notification, fraud and reconciliation services follow the same pattern.
 create_login "$PAYMENT_DB_OWNER_USER" "$PAYMENT_DB_OWNER_PASSWORD"
 create_login "$PAYMENT_DB_USER" "$PAYMENT_DB_PASSWORD"
 create_database "$PAYMENT_DB_NAME" "$PAYMENT_DB_OWNER_USER"
@@ -73,3 +73,8 @@ create_login "$FRAUD_DB_OWNER_USER" "$FRAUD_DB_OWNER_PASSWORD"
 create_login "$FRAUD_DB_USER" "$FRAUD_DB_PASSWORD"
 create_database "$FRAUD_DB_NAME" "$FRAUD_DB_OWNER_USER"
 allow_connection "$FRAUD_DB_NAME" "$FRAUD_DB_USER"
+
+create_login "$RECONCILIATION_DB_OWNER_USER" "$RECONCILIATION_DB_OWNER_PASSWORD"
+create_login "$RECONCILIATION_DB_USER" "$RECONCILIATION_DB_PASSWORD"
+create_database "$RECONCILIATION_DB_NAME" "$RECONCILIATION_DB_OWNER_USER"
+allow_connection "$RECONCILIATION_DB_NAME" "$RECONCILIATION_DB_USER"
