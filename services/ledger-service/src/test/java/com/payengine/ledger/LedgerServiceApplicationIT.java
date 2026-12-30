@@ -1,0 +1,47 @@
+package com.payengine.ledger;
+
+import java.util.List;
+import java.util.Map;
+
+import com.payengine.ledger.support.IntegrationTest;
+import com.payengine.ledger.support.LedgerTestClient;
+import com.payengine.ledger.support.LedgerTestClient.Response;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@IntegrationTest
+class LedgerServiceApplicationIT {
+
+    @Autowired
+    private LedgerTestClient ledger;
+
+    @Test
+    void reportsHealthy() {
+        Response health = ledger.read("/actuator/health");
+
+        assertThat(health.status()).isEqualTo(200);
+        assertThat(health.<String>get("$.status")).isEqualTo("UP");
+    }
+
+    @Test
+    void describesEveryEndpoint() {
+        Response description = ledger.read("/v3/api-docs");
+
+        assertThat(description.<Map<String, Object>>get("$.paths")).containsOnlyKeys(
+                "/internal/v1/ledger/accounts",
+                "/internal/v1/ledger/deposits",
+                "/internal/v1/ledger/transfers",
+                "/internal/v1/ledger/transactions/{id}/reverse",
+                "/internal/v1/ledger/postings/{referenceId}",
+                "/api/v1/ledger/accounts/{id}/balance",
+                "/api/v1/ledger/accounts/{id}/entries",
+                "/api/v1/ledger/transactions/{id}");
+        assertThat(description.<List<Object>>get(
+                "$.paths['/internal/v1/ledger/transfers'].post.parameters[?(@.name == 'Idempotency-Key' "
+                        + "&& @.required == true && @.schema.type == 'string')]")).hasSize(1);
+        assertThat(ledger.read("/swagger-ui/index.html").status()).isEqualTo(200);
+    }
+}
