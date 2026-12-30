@@ -1,6 +1,63 @@
 spring:
   application:
     name: payment-service
+  datasource:
+    url: jdbc:postgresql://${PAYMENT_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${PAYMENT_DB_NAME:payment_db}
+    username: ${PAYMENT_DB_USER:payment_service}
+    password: ${PAYMENT_DB_PASSWORD}
+    hikari:
+      connection-init-sql: SET lock_timeout = '5s'
+      data-source-properties:
+        # Keep row values out of logged database errors.
+        logServerErrorDetail: false
+  flyway:
+    # Migrations run as the database owner. The service's own login cannot change the
+    # schema, and V2 decides which columns it may write to.
+    user: ${PAYMENT_DB_OWNER_USER:payment_owner}
+    password: ${PAYMENT_DB_OWNER_PASSWORD}
+    placeholders:
+      runtimeRole: ${spring.datasource.username}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    deserialization:
+      # Ignoring a field could change what a financial request means. For example, an
+      # amount sent with a refund must be rejected, because refunds are always full.
+      fail-on-unknown-properties: true
+
+payengine:
+  account-service:
+    url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+    connect-timeout: 1s
+    response-timeout: 2s
+  ledger-service:
+    url: ${LEDGER_SERVICE_URL:http://localhost:8083}
+    connect-timeout: 1s
+    # Longer than the ledger's own account checks, so that a slow posting is not
+    # abandoned while it is still likely to succeed.
+    response-timeout: 10s
+  recovery:
+    enabled: ${PAYMENT_RECOVERY_ENABLED:true}
+    poll-interval: ${PAYMENT_RECOVERY_POLL_INTERVAL:5s}
+    # The most operations one instance recovers per poll.
+    batch-size: ${PAYMENT_RECOVERY_BATCH_SIZE:20}
+    max-attempts: ${PAYMENT_RECOVERY_MAX_ATTEMPTS:10}
+    initial-delay: ${PAYMENT_RECOVERY_INITIAL_DELAY:2s}
+    max-delay: ${PAYMENT_RECOVERY_MAX_DELAY:5m}
+    # Must be longer than the calls of one attempt, which take at most 22 seconds.
+    lease-duration: ${PAYMENT_RECOVERY_LEASE_DURATION:60s}
+    # How long a ledger request with an unknown outcome might still be running.
+    settlement-window: ${PAYMENT_RECOVERY_SETTLEMENT_WINDOW:2m}
+
+springdoc:
+  # Error responses are described explicitly in OpenApiConfiguration.
+  override-with-generic-response: false
+  default-produces-media-type: application/json
 
 server:
   port: ${PAYMENT_SERVICE_PORT:8082}
@@ -10,3 +67,8 @@ management:
     web:
       exposure:
         include: health
+
+logging:
+  structured:
+    format:
+      console: ecs
