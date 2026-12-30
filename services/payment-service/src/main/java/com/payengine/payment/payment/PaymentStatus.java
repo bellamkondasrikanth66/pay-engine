@@ -34,7 +34,8 @@ public enum PaymentStatus {
             case PROCESSING -> Set.of(COMPLETED, REJECTED, FAILED, RETRY_SCHEDULED, PENDING_CONFIRMATION,
                     MANUAL_REVIEW);
             case RETRY_SCHEDULED -> Set.of(VALIDATING, FAILED);
-            case PENDING_CONFIRMATION -> Set.of(COMPLETED, REJECTED, FAILED, MANUAL_REVIEW);
+            // Never REJECTED or FAILED: a later refusal says nothing about the unanswered request.
+            case PENDING_CONFIRMATION -> Set.of(COMPLETED, MANUAL_REVIEW);
             case COMPLETED -> Set.of(REFUND_PENDING);
             // Back to COMPLETED if the refund is refused.
             case REFUND_PENDING -> Set.of(REFUNDED, COMPLETED, MANUAL_REVIEW);

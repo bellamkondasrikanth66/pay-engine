@@ -1,7 +1,7 @@
 # ADR 009: Ambiguous outcome recovery
 
 - **Status:** Accepted
-- **Date:** 2026-12-29
+- **Date:** 2026-12-29, corrected on the same day (see [Correction](#correction))
 
 ## Context
 
@@ -19,8 +19,8 @@ Treat "unknown" as a state of its own, and resolve it by asking the ledger.
   identical request again.
 - A posting must match the payment's type, accounts, amount and currency. Otherwise a
   person has to look at it.
-- A refusal is final only if no earlier request could still commit, which is assumed after
-  a settlement window of two minutes.
+- A refusal is final only if every earlier request certainly had no effect. If one was
+  never answered, the outcome stays unknown.
 - Retries are limited, with exponential backoff and jitter. If the outcome is still unknown
   at the end, the payment goes to `MANUAL_REVIEW`.
 - Nothing is reversed automatically.
@@ -69,6 +69,13 @@ state that must be correct, so a second system could only disagree with it.
 
 - Polling adds a small constant load and up to five seconds of delay.
 - A crash is noticed only when the lease expires, after at most a minute.
-- The settlement window is an assumption about how long a request can live. See
-  [Known limits](../architecture/payment-recovery.md#known-limits).
+- More payments need manual review, because a lost request followed by refusals can never be
+  settled automatically. See [Known limits](../architecture/payment-recovery.md#known-limits).
 - Payments in `MANUAL_REVIEW` need a person, and there is no tool for this yet.
+
+## Correction
+
+The first version accepted a refusal once an unanswered request was older than two minutes.
+That treated elapsed time as proof. A request that committed later would have contradicted a
+payment already reported as rejected. The rule was removed, and database constraints now
+prevent it from coming back.

@@ -51,8 +51,6 @@ payengine:
     max-delay: ${PAYMENT_RECOVERY_MAX_DELAY:5m}
     # Must be longer than the calls of one attempt, which take at most 22 seconds.
     lease-duration: ${PAYMENT_RECOVERY_LEASE_DURATION:60s}
-    # How long a ledger request with an unknown outcome might still be running.
-    settlement-window: ${PAYMENT_RECOVERY_SETTLEMENT_WINDOW:2m}
 
 springdoc:
   # Error responses are described explicitly in OpenApiConfiguration.

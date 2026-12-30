@@ -1,5 +1,6 @@
 package com.payengine.payment.refund;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -267,6 +268,39 @@ class RefundIT {
         payments.read("/api/v1/refunds/{id}", refundId).assertStatus(200, "MANUAL_REVIEW");
         assertThat(payments.status(paymentId)).isEqualTo("MANUAL_REVIEW");
         payments.refund(paymentId).assertProblem(409, "INVALID_PAYMENT_STATE");
+    }
+
+    @Test
+    void refusalNeverOverrulesAnEarlierUnansweredRequest() {
+        ledger.failNext(new Fault.LostRequest());
+        ledger.failAlways(new Fault.Problem(422, "INSUFFICIENT_FUNDS"));
+        String refundId = payments.refund(key, paymentId, REASON).assertStatus(202, "PENDING_CONFIRMATION").id();
+
+        clock.advance(Duration.ofDays(1));
+        exhaustAttempts();
+
+        assertThat(payments.read("/api/v1/refunds/{id}", refundId).assertStatus(200, "MANUAL_REVIEW")
+                .<String>get("$.failureCode")).isEqualTo("LEDGER_OUTCOME_UNKNOWN");
+        // Never back to COMPLETED, which would allow a second refund.
+        assertThat(payments.history(paymentId)).endsWith("COMPLETED", "REFUND_PENDING", "MANUAL_REVIEW");
+        payments.refund(paymentId).assertProblem(409, "INVALID_PAYMENT_STATE");
+    }
+
+    @Test
+    void reversalThatArrivesHoursLateIsStillRecognised() {
+        ledger.failNext(new Fault.LostRequest());
+        ledger.failAlways(new Fault.Problem(422, "INSUFFICIENT_FUNDS"));
+        String refundId = payments.refund(key, paymentId, REASON).id();
+        clock.advance(Duration.ofHours(6));
+        worker.recoverDueWork();
+        payments.read("/api/v1/refunds/{id}", refundId).assertStatus(200, "PENDING_CONFIRMATION");
+
+        ledger.commitLate(ledger.postingRequestsFor(transaction).getFirst());
+        recoverAfterRetryDelay();
+
+        payments.read("/api/v1/refunds/{id}", refundId).assertStatus(200, "COMPLETED");
+        assertThat(payments.status(paymentId)).isEqualTo("REFUNDED");
+        assertThat(ledger.reversalsOf(transaction)).isEqualTo(1);
     }
 
     @Test

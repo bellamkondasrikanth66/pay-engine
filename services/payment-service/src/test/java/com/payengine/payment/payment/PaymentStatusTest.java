@@ -36,7 +36,7 @@ class PaymentStatusTest {
             Map.entry(PROCESSING,
                     Set.of(COMPLETED, REJECTED, FAILED, RETRY_SCHEDULED, PENDING_CONFIRMATION, MANUAL_REVIEW)),
             Map.entry(RETRY_SCHEDULED, Set.of(VALIDATING, FAILED)),
-            Map.entry(PENDING_CONFIRMATION, Set.of(COMPLETED, REJECTED, FAILED, MANUAL_REVIEW)),
+            Map.entry(PENDING_CONFIRMATION, Set.of(COMPLETED, MANUAL_REVIEW)),
             Map.entry(COMPLETED, Set.of(REFUND_PENDING)),
             Map.entry(REFUND_PENDING, Set.of(REFUNDED, COMPLETED, MANUAL_REVIEW)),
             Map.entry(REJECTED, Set.of()),

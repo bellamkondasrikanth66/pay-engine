@@ -140,8 +140,9 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
             }
             case REJECTED, INVALID_REQUEST -> {
                 work.discardLatestSubmission(unconfirmedBefore);
-                if (mightStillCommit(unconfirmedBefore)) {
-                    // The refusal is about this request. An earlier one could still succeed.
+                if (unconfirmedBefore != null) {
+                    // The refusal is about this request only. An earlier one was never answered
+                    // and could still succeed, no matter how long ago it was sent.
                     postpone(work, result);
                 }
                 else if (result.outcome() == CallOutcome.REJECTED) {
@@ -185,21 +186,16 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
         }
     }
 
-    /** Only work that certainly never reached the ledger may be called failed. */
+    /** Only work whose every request certainly had no effect may be called failed. */
     private void giveUp(T work, ServiceResult<?> lastResult) {
         if (work.isSubmitted() && work.getUnconfirmedSubmissionAt() != null) {
             work.requireReview(cause(OUTCOME_UNKNOWN,
-                    "Automatic recovery ended without an answer. The ledger must be checked by hand."));
+                    "Automatic recovery ended without proof of the outcome. The ledger must be checked by hand."));
         }
         else {
             work.fail(cause(lastResult == null ? "LEDGER_SERVICE_UNAVAILABLE" : lastResult.errorCode(),
                     "The request could not be processed in time, so no money moved."));
         }
-    }
-
-    private boolean mightStillCommit(Instant unconfirmedSubmission) {
-        return unconfirmedSubmission != null
-                && clock.instant().isBefore(unconfirmedSubmission.plus(recovery.settlementWindow()));
     }
 
     protected Cause cause(String code, String description) {

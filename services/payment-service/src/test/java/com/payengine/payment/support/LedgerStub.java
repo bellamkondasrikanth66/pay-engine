@@ -142,6 +142,11 @@ public class LedgerStub {
                 .count();
     }
 
+    /** Commits a request long after its sender gave up, as a request stuck in a queue might. */
+    public void commitLate(Request request) {
+        commit(request, null);
+    }
+
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
             String path = exchange.getRequestURI().getPath();

@@ -12,8 +12,6 @@ import org.springframework.validation.annotation.Validated;
  * How unfinished work is retried.
  *
  * @param maxAttempts how often recovery may take up one payment or refund
- * @param settlementWindow after this time, a ledger request whose response was lost is
- *     assumed to have ended, one way or the other
  */
 @Validated
 @ConfigurationProperties("payengine.recovery")
@@ -24,8 +22,7 @@ public record RecoveryProperties(
         @Min(1) int maxAttempts,
         @NotNull Duration initialDelay,
         @NotNull Duration maxDelay,
-        @NotNull Duration leaseDuration,
-        @NotNull Duration settlementWindow) {
+        @NotNull Duration leaseDuration) {
 
     /**
      * Doubles with every attempt up to the maximum. The random part, from 0 to 1, spreads

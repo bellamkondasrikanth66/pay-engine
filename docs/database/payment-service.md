@@ -130,6 +130,7 @@ ledger request may have been sent.
 | A completed payment has its ledger transaction              | `ck_payments_completion`                          |
 | Rejected, failed and unclear work has a reason              | `ck_payments_failure`, `ck_refunds_failure`       |
 | Unfinished work can always be found, and finished work is never picked up | `ck_payments_recoverable`, `ck_refunds_recoverable` |
+| An unanswered ledger request is never called rejected or failed | `ck_payments_no_contradiction`, `ck_refunds_no_contradiction` |
 | A payment has at most one refund that succeeded or might    | `ux_refunds_one_per_payment`                      |
 | References and ledger identifiers are unique                | Unique constraints                                |
 | Amounts are positive, in USD and between two accounts       | Check constraints                                 |

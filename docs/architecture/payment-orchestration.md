@@ -30,8 +30,7 @@ stateDiagram-v2
     PROCESSING --> PENDING_CONFIRMATION: Outcome unknown
     PROCESSING --> FAILED: Certainly not posted, no retries left
     PENDING_CONFIRMATION --> COMPLETED: Ledger confirmed
-    PENDING_CONFIRMATION --> REJECTED: Ledger refused
-    PENDING_CONFIRMATION --> MANUAL_REVIEW: Still unknown after all retries
+    PENDING_CONFIRMATION --> MANUAL_REVIEW: Not proven after all retries
     COMPLETED --> REFUND_PENDING: Refund requested
     REFUND_PENDING --> REFUNDED: Reversal confirmed
     REFUND_PENDING --> COMPLETED: Refund refused
@@ -42,8 +41,8 @@ Less common changes are not drawn:
 
 - `INITIATED`, `VALIDATING` and `RETRY_SCHEDULED` can also end in `FAILED`.
 - `PROCESSING` ends in `MANUAL_REVIEW` if the ledger's records contradict the payment.
-- `PENDING_CONFIRMATION` ends in `FAILED` if the ledger finally considers the request
-  invalid.
+- `PENDING_CONFIRMATION` never ends in `REJECTED` or `FAILED`. See
+  [A refusal does not settle an earlier request](payment-recovery.md#a-refusal-does-not-settle-an-earlier-request).
 
 `PaymentStatus` defines every allowed change, and all others are refused.
 

@@ -26,7 +26,8 @@ public enum RefundStatus {
             case INITIATED, RETRY_SCHEDULED -> Set.of(PROCESSING, FAILED);
             case PROCESSING -> Set.of(COMPLETED, REJECTED, FAILED, RETRY_SCHEDULED, PENDING_CONFIRMATION,
                     MANUAL_REVIEW);
-            case PENDING_CONFIRMATION -> Set.of(COMPLETED, REJECTED, FAILED, MANUAL_REVIEW);
+            // Never REJECTED or FAILED: a later refusal says nothing about the unanswered request.
+            case PENDING_CONFIRMATION -> Set.of(COMPLETED, MANUAL_REVIEW);
             case COMPLETED, REJECTED, FAILED, MANUAL_REVIEW -> Set.of();
         };
     }

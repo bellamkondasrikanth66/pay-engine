@@ -20,6 +20,8 @@ import com.payengine.payment.workflow.RecoveryProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -252,22 +254,51 @@ class PaymentRecoveryIT {
         assertThat(ledger.postingRequestsFor(source)).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({"422, INSUFFICIENT_FUNDS", "422, ACCOUNT_FROZEN", "400, INVALID_AMOUNT"})
+    void refusalNeverOverrulesAnEarlierUnansweredRequest(int status, String code) {
+        ledger.failNext(new Fault.LostRequest());
+        ledger.failAlways(new Fault.Problem(status, code));
+        String id = pay().assertStatus(202, "PENDING_CONFIRMATION").id();
+
+        // Time proves nothing, so the outcome stays open even after a day.
+        clock.advance(Duration.ofDays(1));
+        exhaustAttempts(id);
+
+        assertThat(payments.read("/api/v1/payments/{id}", id).assertStatus(200, "MANUAL_REVIEW")
+                .<String>get("$.failureCode")).isEqualTo("LEDGER_OUTCOME_UNKNOWN");
+        assertThat(ledger.postingRequestsFor(source)).hasSize(1 + recovery.maxAttempts());
+        assertThat(payments.history(id)).containsExactly(
+                "INITIATED", "VALIDATING", "PROCESSING", "PENDING_CONFIRMATION", "MANUAL_REVIEW");
+    }
+
     @Test
-    void lateRefusalDoesNotOverruleARequestThatMightStillCommit() {
+    void commitThatArrivesHoursLateIsStillRecognised() {
         ledger.failNext(new Fault.LostRequest());
         ledger.failAlways(new Fault.Problem(422, "INSUFFICIENT_FUNDS"));
         String id = pay().assertStatus(202, "PENDING_CONFIRMATION").id();
-
-        // The first request could still be running, so its outcome stays open.
-        clock.advance(recovery.initialDelay());
+        clock.advance(Duration.ofHours(6));
         worker.recoverDueWork();
         assertThat(payments.status(id)).isEqualTo("PENDING_CONFIRMATION");
 
-        clock.advance(recovery.settlementWindow());
-        worker.recoverDueWork();
-        assertThat(payments.read("/api/v1/payments/{id}", id).<String>get("$.failureCode"))
-                .isEqualTo("INSUFFICIENT_FUNDS");
-        assertThat(payments.status(id)).isEqualTo("REJECTED");
+        ledger.commitLate(ledger.postingRequestsFor(source).getFirst());
+        recoverAfterRetryDelay();
+
+        assertThat(payments.status(id)).isEqualTo("COMPLETED");
+        assertThat(ledger.transfersFrom(source)).isEqualTo(1);
+        assertThat(payments.history(id)).doesNotContain("REJECTED", "FAILED");
+    }
+
+    @Test
+    void refusalIsFinalWhenEveryEarlierRequestCertainlyHadNoEffect() {
+        ledger.failNext(new Fault.Problem(503, "LEDGER_BUSY"));
+        ledger.failNext(new Fault.Problem(422, "INSUFFICIENT_FUNDS"));
+        String id = pay().assertStatus(202, "RETRY_SCHEDULED").id();
+
+        recoverAfterRetryDelay();
+
+        assertThat(payments.read("/api/v1/payments/{id}", id).assertStatus(200, "REJECTED")
+                .<String>get("$.failureCode")).isEqualTo("INSUFFICIENT_FUNDS");
     }
 
     @Test

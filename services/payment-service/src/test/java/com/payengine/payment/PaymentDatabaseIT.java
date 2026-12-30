@@ -47,7 +47,7 @@ class PaymentDatabaseIT {
     void appliesEveryMigrationToCleanDatabase() {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2");
+                .containsExactly("1", "2", "3");
     }
 
     @ParameterizedTest
@@ -103,6 +103,16 @@ class PaymentDatabaseIT {
     @Test
     void completedPaymentNeedsItsLedgerTransaction() {
         assertViolates("ck_payments_completion", "UPDATE payments SET ledger_transaction_id = NULL WHERE id = ?");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"payments, id, REJECTED", "payments, id, FAILED", "refunds, payment_id, REJECTED",
+            "refunds, payment_id, FAILED"})
+    void unansweredLedgerRequestCannotBeCalledUnsuccessful(String table, String column, String status) {
+        assertThatThrownBy(() -> database.asOwner().update("UPDATE " + table + " SET status = '" + status + "', "
+                + "failure_code = 'TEST', completed_at = NULL, unconfirmed_submission_at = now(), "
+                + (table.equals("payments") ? "ledger_transaction_id" : "ledger_reversal_id") + " = NULL WHERE "
+                + column + " = ?", payment)).hasMessageContaining("ck_" + table + "_no_contradiction");
     }
 
     @Test

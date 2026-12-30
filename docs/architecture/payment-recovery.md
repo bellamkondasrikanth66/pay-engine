@@ -62,13 +62,23 @@ The original request may still be on its way or waiting for a lock. Sending it a
 safe either way, because the ledger recognises the reference and the key. If the original
 commits first, the second request returns its result.
 
-### A refusal can come too late
+### A refusal does not settle an earlier request
 
 Suppose the first request is lost and a second one is refused for insufficient funds. The
 refusal says nothing about the first request, which could still commit if money arrives.
-The payment therefore stays `PENDING_CONFIRMATION` until the last request with an unknown
-outcome is older than the *settlement window* of two minutes. After that, a refusal is
-final.
+How much time has passed proves nothing either.
+
+A refusal is therefore final only if every earlier request certainly had no effect, for
+example because the connection was refused. If any request was never answered:
+
+- The payment stays `PENDING_CONFIRMATION`, and recovery keeps looking for the posting.
+- When the attempts are used up, it goes to `MANUAL_REVIEW`.
+- It never becomes `REJECTED` or `FAILED`. The state machine does not allow it, and
+  neither do the constraints `ck_payments_no_contradiction` and
+  `ck_refunds_no_contradiction`.
+
+The same rules apply to refunds. A payment with an unresolved refund never returns to
+`COMPLETED`, because that would allow a second refund.
 
 Nothing is ever reversed because a response was lost.
 
@@ -121,7 +131,6 @@ workers did send the same transfer, the ledger would post it once.
 | First delay       | 2 seconds | `PAYMENT_RECOVERY_INITIAL_DELAY`     |
 | Longest delay     | 5 minutes | `PAYMENT_RECOVERY_MAX_DELAY`         |
 | Lease             | 60 seconds | `PAYMENT_RECOVERY_LEASE_DURATION`   |
-| Settlement window | 2 minutes | `PAYMENT_RECOVERY_SETTLEMENT_WINDOW` |
 | Enabled           | `true`    | `PAYMENT_RECOVERY_ENABLED`           |
 
 The delay doubles after each attempt. A random part, up to half of the delay, keeps
@@ -145,7 +154,7 @@ An integration test covers each of these.
 
 ## Manual review
 
-A payment ends in `MANUAL_REVIEW` if the ledger did not answer in all attempts, or if its
+A payment ends in `MANUAL_REVIEW` if no attempt could prove the outcome, or if the ledger's
 records contradict the payment. Recovery does not touch it again. There is no tool for
 resolving these cases yet. To investigate, compare the payment's `ledger_reference_id`
 with the ledger:
@@ -156,10 +165,11 @@ curl -s "http://localhost:8083/internal/v1/ledger/postings/{ledger_reference_id}
 
 ## Known limits
 
-- **Settlement window:** the ledger has no way to cancel a reference. A request that was
-  delayed for more than two minutes and then committed would contradict a payment that was
-  rejected in the meantime. This is very unlikely, and only a comparison of both services
-  would find it. That is planned for the reconciliation phase.
+- **No proof of absence:** the ledger cannot cancel a reference or confirm that a request
+  will never commit. A payment that lost a request and is then refused every time needs
+  manual review, even though it most likely never moved money. A posting that arrives after
+  the last attempt is not noticed automatically. Comparing both services is planned for the
+  reconciliation phase.
 - **Account status:** an account can be frozen between the check and the posting. The
   ledger checks again, which shortens the gap but does not close it. See
   [Consistency limits](financial-transaction-flow.md#account-status).
