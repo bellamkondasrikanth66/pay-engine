@@ -63,6 +63,11 @@ public class Account {
         this.updatedAt = createdAt;
     }
 
+    public void changeStatus(AccountStatus status) {
+        this.status = status;
+        this.updatedAt = now();
+    }
+
     /** PostgreSQL stores microseconds, so drop anything finer before returning the value. */
     private static Instant now() {
         return Instant.now().truncatedTo(ChronoUnit.MICROS);

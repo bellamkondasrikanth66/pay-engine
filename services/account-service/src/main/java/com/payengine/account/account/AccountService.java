@@ -74,6 +74,27 @@ public class AccountService {
         return AccountPageResponse.from(accounts.findAll(request.toSpecification(), request.toPageable()));
     }
 
+    /**
+     * Requesting the current status succeeds without writing anything. If another request
+     * changes the account first, the version check makes this one fail.
+     */
+    @Transactional
+    public AccountResponse changeStatus(UUID id, AccountStatus status) {
+        Account account = find(id);
+        AccountStatus previous = account.getStatus();
+        if (previous == status) {
+            return AccountResponse.from(account);
+        }
+        account.changeStatus(status);
+        accounts.saveAndFlush(account);
+        log.atInfo()
+                .addKeyValue("accountId", id)
+                .addKeyValue("previousStatus", previous)
+                .addKeyValue("newStatus", status)
+                .log("Account status changed");
+        return AccountResponse.from(account);
+    }
+
     private AccountResponse insert(CreateAccountRequest request, String accountNumber) {
         if (!customers.existsById(request.customerId())) {
             throw new CustomerNotFoundException(request.customerId());
