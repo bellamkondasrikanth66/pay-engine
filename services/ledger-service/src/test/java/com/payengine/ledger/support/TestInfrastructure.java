@@ -33,6 +33,11 @@ class TestInfrastructure {
                 .withEnv("PAYMENT_DB_OWNER_PASSWORD", "test")
                 .withEnv("PAYMENT_DB_USER", "payment_service")
                 .withEnv("PAYMENT_DB_PASSWORD", "test")
+                .withEnv("NOTIFICATION_DB_NAME", "notification_db")
+                .withEnv("NOTIFICATION_DB_OWNER_USER", "notification_owner")
+                .withEnv("NOTIFICATION_DB_OWNER_PASSWORD", "test")
+                .withEnv("NOTIFICATION_DB_USER", "notification_service")
+                .withEnv("NOTIFICATION_DB_PASSWORD", "test")
                 .withCopyFileToContainer(
                         MountableFile.forHostPath(
                                 Path.of("../../infrastructure/postgres/init/01-create-service-databases.sh"), 0755),

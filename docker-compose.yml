@@ -22,6 +22,11 @@ services:
       PAYMENT_DB_OWNER_PASSWORD: ${PAYMENT_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
       PAYMENT_DB_USER: ${PAYMENT_DB_USER:-payment_service}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      NOTIFICATION_DB_NAME: ${NOTIFICATION_DB_NAME:-notification_db}
+      NOTIFICATION_DB_OWNER_USER: ${NOTIFICATION_DB_OWNER_USER:-notification_owner}
+      NOTIFICATION_DB_OWNER_PASSWORD: ${NOTIFICATION_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-notification_service}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
