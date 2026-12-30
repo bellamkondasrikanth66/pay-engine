@@ -16,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.ProducerListener;
 
 /** Sends one event and returns only after Kafka has acknowledged it. */
 class EventSender implements DisposableBean {
@@ -51,6 +52,10 @@ class EventSender implements DisposableBean {
         connection.put(ProducerConfig.LINGER_MS_CONFIG, 0);
         this.producers = new DefaultKafkaProducerFactory<>(connection);
         this.kafka = new KafkaTemplate<>(producers);
+        // The default listener would write the content of failed events to the log. The
+        // publisher reports failures itself.
+        kafka.setProducerListener(new ProducerListener<>() {
+        });
         this.json = json;
         this.source = source;
     }

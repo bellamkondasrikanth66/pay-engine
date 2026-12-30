@@ -15,13 +15,17 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** No event may get lost, and one bad event may not stop the others. */
 @IntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
 class EventFailureIT {
 
     @Autowired
@@ -143,7 +147,7 @@ class EventFailureIT {
     }
 
     @Test
-    void eventStaysInItsTopicWhileTheDeadLetterTopicRefusesIt() {
+    void eventStaysInItsTopicWhileTheDeadLetterTopicRefusesIt(CapturedOutput output) {
         TestEvent invalid = TestEvent.of("PAYMENT_COMPLETED").without("occurredAt");
         double before = deadLettered(FailureReason.INVALID_EVENT);
         stream.refuseDeadLetters();
@@ -156,6 +160,7 @@ class EventFailureIT {
         stream.awaitHandled(record);
 
         assertThat(onlyDeadLetterOf(record).value()).isEqualTo(invalid.bytes());
+        assertThat(output).contains("did not accept an event").doesNotContain(invalid.payer().toString());
         assertThat(deadLettered(FailureReason.INVALID_EVENT)).isEqualTo(before + 1);
     }
 

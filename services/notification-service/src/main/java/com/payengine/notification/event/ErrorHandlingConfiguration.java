@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
+import org.springframework.kafka.support.LoggingProducerListener;
+import org.springframework.kafka.support.ProducerListener;
 import org.springframework.util.backoff.BackOff;
 import org.springframework.util.backoff.ExponentialBackOff;
 
@@ -29,6 +31,14 @@ class ErrorHandlingConfiguration {
                 ? configure(new ExponentialBackOff(), properties)
                 : null);
         return handler;
+    }
+
+    /** Replaces Spring's default, which would write the content of failed events to the log. */
+    @Bean
+    ProducerListener<Object, Object> producerListener() {
+        LoggingProducerListener<Object, Object> listener = new LoggingProducerListener<>();
+        listener.setIncludeContents(false);
+        return listener;
     }
 
     private static BackOff configure(ExponentialBackOff backOff, ConsumerProperties properties) {
