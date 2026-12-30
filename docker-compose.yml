@@ -1,0 +1,33 @@
+# Local development infrastructure. Run ./scripts/init-env.sh once before the first start.
+name: payengine
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run ./scripts/init-env.sh to create .env}
+      # Each service has its own database and login, created by the init script.
+      ACCOUNT_DB_NAME: ${ACCOUNT_DB_NAME:-account_db}
+      ACCOUNT_DB_USER: ${ACCOUNT_DB_USER:-account_service}
+      ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:?run ./scripts/init-env.sh to create .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 and later keep data in a version-specific folder below this path.
+      - postgres-data:/var/lib/postgresql
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Checking over TCP stays unhealthy while the init scripts run, because the
+      # temporary server used for initialization only listens on a Unix socket.
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$ACCOUNT_DB_NAME\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
