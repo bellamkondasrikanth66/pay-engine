@@ -45,9 +45,12 @@ What recovery does depends only on the stored status:
 
 | Status                                     | Known fact                       | Action                      |
 | ------------------------------------------ | -------------------------------- | --------------------------- |
-| `INITIATED`, `VALIDATING`, `RETRY_SCHEDULED` | Nothing can have been posted   | Check the accounts and send |
+| `INITIATED`, `VALIDATING`, `RETRY_SCHEDULED` | Nothing can have been posted   | Check the accounts, have the payment screened unless it was already approved, and send |
 | `PROCESSING` with an expired lease         | A request may have been sent     | Ask the ledger              |
 | `PENDING_CONFIRMATION`                     | A request may have been posted   | Ask the ledger              |
+
+A payment that may have been sent is never screened again, so this also works while the fraud
+service is down.
 
 Asking the ledger means looking up the stored reference:
 
@@ -96,11 +99,13 @@ flowchart TB
     R -->|"Not resolved"| E{"Attempts left?"}
     E -->|"Yes"| S["Schedule the next attempt"]
     E -->|"No, certainly not posted"| F["FAILED"]
+    E -->|"No, not screened"| H["FRAUD_REVIEW"]
     E -->|"No, outcome unknown"| M["MANUAL_REVIEW"]
     D --> C
     S --> C
     F --> C
     M --> C
+    H --> C
 ```
 
 ### Several instances
@@ -135,7 +140,7 @@ workers did send the same transfer, the ledger would post it once.
 
 The delay doubles after each attempt. A random part, up to half of the delay, keeps
 payments that failed together from returning together. The lease must be longer than the
-calls of one attempt, which take at most 22 seconds with the default timeouts.
+calls of one attempt, which take at most 23 seconds with the default timeouts.
 
 Every claim counts as an attempt, even if the worker crashes. An item that keeps crashing
 its worker therefore cannot be retried forever.
@@ -146,6 +151,8 @@ its worker therefore cannot be retried forever.
 | ---------------------------------------------- | -------------- | ---------------------------------------- |
 | After storing the payment                      | `INITIATED`    | Starts from the beginning                |
 | During account validation                      | `VALIDATING`   | Checks the accounts again                |
+| During the fraud screening                     | `VALIDATING`   | Asks again and gets the same assessment  |
+| After an approval was stored                   | `VALIDATING`   | Continues with the approval              |
 | Before sending the transfer                    | `PROCESSING`   | Finds nothing and sends it               |
 | After the ledger committed                     | `PROCESSING`   | Finds the transaction and completes      |
 | After receiving success, before storing it     | `PROCESSING`   | Finds the transaction and completes      |
@@ -176,6 +183,9 @@ curl -s "http://localhost:8083/internal/v1/ledger/postings/{ledger_reference_id}
 - **Clocks:** leases and retries use each instance's own clock. If clocks differ, work may
   be taken over too early or too late, but the ownership check still prevents conflicting
   updates.
+- **Repeated crashes:** a payment whose workers stop before they can record anything ends in
+  `FAILED` after the last attempt, even if it was never screened. Nothing was sent, so this is
+  still true.
 - **Events** do not take part in recovery. They tell other services about the result,
   including `PAYMENT_PENDING_CONFIRMATION` and `PAYMENT_MANUAL_REVIEW` for open outcomes. See
   [Kafka event contracts](kafka-event-contracts.md#payment-events).

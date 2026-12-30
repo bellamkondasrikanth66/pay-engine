@@ -11,9 +11,10 @@ The contract is a JSON Schema for each topic, with an example of every event typ
 
 | Topic                                              | Producer             | Consumer             | Partitions | Retention |
 | -------------------------------------------------- | -------------------- | -------------------- | ---------- | --------- |
-| `payengine.payment.events.v1`                      | payment-service      | notification-service | 3          | 7 days    |
+| `payengine.payment.events.v1`                      | payment-service      | notification-service, fraud-service | 3 | 7 days    |
 | `payengine.ledger.events.v1`                       | ledger-service       | None yet             | 3          | 7 days    |
 | `payengine.payment.events.v1.notification.dlt`     | notification-service | An operator          | 1          | 30 days   |
+| `payengine.payment.events.v1.fraud.dlt`            | fraud-service        | An operator          | 1          | 30 days   |
 
 The replication factor is 1, because there is only one broker locally. A dead-letter topic
 names its consumer, since each consumer can fail for its own reasons.
@@ -72,10 +73,11 @@ keys to other partitions and break the order around the change.
 | ------------------------------- | -------------------------------------------------------------------- |
 | `PAYMENT_INITIATED`             | The payment was stored. No money has moved                           |
 | `PAYMENT_COMPLETED`             | The ledger confirmed the transfer                                    |
-| `PAYMENT_REJECTED`              | A business rule refused the payment. No money moved                  |
+| `PAYMENT_REJECTED`              | A business rule or the fraud screening refused the payment. No money moved |
 | `PAYMENT_FAILED`                | A technical problem ended the payment. No money moved                |
 | `PAYMENT_PENDING_CONFIRMATION`  | The outcome is unknown. This is **not** a failure                    |
 | `PAYMENT_MANUAL_REVIEW`         | The outcome could not be determined automatically                    |
+| `PAYMENT_FRAUD_REVIEW`          | The payment is held for review. No money has moved                   |
 | `REFUND_INITIATED`              | The refund was stored                                                |
 | `REFUND_COMPLETED`              | The ledger confirmed the reversal                                    |
 | `REFUND_REJECTED`               | A business rule refused the refund                                   |
@@ -83,7 +85,9 @@ keys to other partitions and break the order around the change.
 | `REFUND_MANUAL_REVIEW`          | The refund's outcome could not be determined automatically           |
 
 Every operation that was initiated ends with an event, unless its outcome is still open.
-Internal steps such as validation are not published. When a refund ends without success, the
+Internal steps such as validation are not published. `reasonCode` says why a payment was
+rejected, failed or is under review. For a payment that the fraud screening declined, it is
+`PAYMENT_DECLINED`, and events never contain a score or the name of a rule. When a refund ends without success, the
 payment is still complete, and no second `PAYMENT_COMPLETED` is sent.
 
 ## Ledger events
@@ -106,11 +110,14 @@ ledger service may state.
 | Rename or remove a field            | No         | New `schemaVersion` and a new topic, such as `.v2` |
 | Change a field's type or meaning    | No         | The same                                           |
 
+`PAYMENT_FRAUD_REVIEW` was added in this way. Services that did not know it yet would have
+ignored it.
+
 Tests check these promises on both sides:
 
 - The payment and ledger services compare every type of event they really produce with the
   schema, and its fields with those of the published example.
-- The notification service reads every published payment example, and its tests build their
-  events from them.
+- The notification and fraud services read the published payment examples, and their tests build
+  their events from them.
 
 A change that breaks the other side therefore fails the build.

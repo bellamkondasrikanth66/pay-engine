@@ -27,6 +27,13 @@ erDiagram
         uuid ledger_reference_id UK
         varchar ledger_idempotency_key UK
         uuid ledger_transaction_id UK "after completion"
+        boolean fraud_screening_required
+        uuid fraud_assessment_id UK "after screening"
+        varchar fraud_decision
+        integer fraud_risk_score
+        varchar fraud_risk_level
+        varchar[] fraud_triggered_rules
+        timestamptz fraud_assessed_at
         varchar failure_code
         varchar failure_reason
         integer retry_count
@@ -119,7 +126,14 @@ erDiagram
 the shared outbox code knows nothing about payments. Some of its columns are left out here;
 [Transactional outbox](../architecture/transactional-outbox.md#storing-an-event) lists them all.
 
-Account and ledger IDs belong to other services, so they have no foreign keys.
+Account, ledger and assessment IDs belong to other services, so they have no foreign keys.
+
+### Fraud screening
+
+The columns that start with `fraud_` are a copy of the fraud service's answer. They are written
+once, together with the status that follows from the decision. `fraud_screening_required` is
+false only for payments that had already been sent to the ledger when screening was introduced.
+See [Fraud detection engine](../architecture/fraud-detection-engine.md).
 
 ### Columns that support recovery
 
@@ -148,6 +162,11 @@ ledger request may have been sent.
 | Rejected, failed and unclear work has a reason              | `ck_payments_failure`, `ck_refunds_failure`       |
 | Unfinished work can always be found, and finished work is never picked up | `ck_payments_recoverable`, `ck_refunds_recoverable` |
 | An unanswered ledger request is never called rejected or failed | `ck_payments_no_contradiction`, `ck_refunds_no_contradiction` |
+| No payment goes to the ledger without an approval           | `ck_payments_screened`                            |
+| A decision and the payment's status agree                   | `ck_payments_fraud_outcome`                       |
+| An assessment is stored completely or not at all            | `ck_payments_fraud_assessment`                    |
+| A stored assessment never changes                           | Trigger `tr_payments_fraud_assessment_immutable`  |
+| A held payment was never sent to the ledger                 | `ck_payments_held_before_ledger`                  |
 | A payment has at most one refund that succeeded or might    | `ux_refunds_one_per_payment`                      |
 | References and ledger identifiers are unique                | Unique constraints                                |
 | Events of one payment have a unique order                   | `uq_outbox_events_sequence`                       |
@@ -165,7 +184,8 @@ The allowed status changes are defined in Java, in `PaymentStatus` and
 | `payment_service` | Running the service | Read, insert, and update only columns that describe progress            |
 
 The running service cannot delete anything. It also cannot change a payment's accounts,
-amount or ledger identifiers, so a retry cannot turn into a different transfer. In
+amount or ledger identifiers, so a retry cannot turn into a different transfer, and it cannot
+exempt a stored payment from the fraud screening. In
 `outbox_events`, it can update only the columns that describe publication.
 
 ## Differences from a simpler design
@@ -194,7 +214,7 @@ amount or ledger identifiers, so a retry cannot turn into a different transfer. 
 List work that is unfinished or needs a person:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$PAYMENT_DB_USER" -d "$PAYMENT_DB_NAME" -c "SELECT payment_reference, status, retry_count, next_retry_at, failure_code FROM payments WHERE next_retry_at IS NOT NULL OR lease_owner IS NOT NULL OR status = '"'MANUAL_REVIEW'"'"'
+docker compose exec postgres sh -c 'psql -U "$PAYMENT_DB_USER" -d "$PAYMENT_DB_NAME" -c "SELECT payment_reference, status, retry_count, next_retry_at, failure_code FROM payments WHERE next_retry_at IS NOT NULL OR lease_owner IS NOT NULL OR status IN ('"'MANUAL_REVIEW', 'FRAUD_REVIEW'"')"'
 ```
 
 ## Schema changes

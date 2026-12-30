@@ -1,6 +1,6 @@
 # Payment orchestration
 
-The payment service coordinates a payment across three services without a distributed
+The payment service coordinates a payment across four services without a distributed
 transaction. It stores every step before acting on it, so another worker can continue
 from the stored state after a crash.
 
@@ -10,6 +10,7 @@ from the stored state after a crash.
 | ---------------- | ----------------------------------------------------------------------- |
 | Payment service  | Records the request, its status and history, and decides what to do next |
 | Account service  | Says whether both accounts exist and are active                         |
+| Fraud service    | Decides whether the payment may continue, must be held or is declined   |
 | Ledger service   | Decides whether the transfer is possible and moves the money            |
 
 The payment service never reads or calculates a balance.
@@ -20,9 +21,10 @@ The payment service never reads or calculates a balance.
 stateDiagram-v2
     [*] --> INITIATED
     INITIATED --> VALIDATING
-    VALIDATING --> PROCESSING: Accounts are active
-    VALIDATING --> REJECTED: Account missing or frozen
-    VALIDATING --> RETRY_SCHEDULED: Account service unavailable
+    VALIDATING --> PROCESSING: Accounts are active and fraud service allows
+    VALIDATING --> REJECTED: Account missing or frozen, or payment declined
+    VALIDATING --> FRAUD_REVIEW: Held by the fraud screening
+    VALIDATING --> RETRY_SCHEDULED: Account or fraud service unavailable
     RETRY_SCHEDULED --> VALIDATING: Retry is due
     PROCESSING --> COMPLETED: Ledger confirmed
     PROCESSING --> REJECTED: Ledger refused
@@ -46,6 +48,11 @@ Less common changes are not drawn:
 
 `PaymentStatus` defines every allowed change, and all others are refused.
 
+`FRAUD_REVIEW` and `MANUAL_REVIEW` both wait for a person, but they mean different things. In
+`FRAUD_REVIEW`, nothing was sent to the ledger, so no money moved. In `MANUAL_REVIEW`, that is
+not known, or the ledger's records contradict the payment. See
+[Held payments](fraud-detection-engine.md#held-payments).
+
 ### Four kinds of bad news
 
 | Situation                 | Example                                | Status                 |
@@ -66,6 +73,7 @@ sequenceDiagram
     participant P as payment-service
     participant DB as payment_db
     participant A as account-service
+    participant F as fraud-service
     participant L as ledger-service
 
     C->>P: Create payment with idempotency key
@@ -73,6 +81,9 @@ sequenceDiagram
     P->>DB: VALIDATING
     P->>A: Get both accounts
     A-->>P: ACTIVE
+    P->>F: Assess payment
+    F-->>P: ALLOW
+    P->>DB: Assessment
     P->>DB: PROCESSING
     P->>L: Transfer with stored reference and key
     L->>L: Post debit and credit atomically
@@ -87,6 +98,10 @@ while another service is called.
 
 `PROCESSING` is stored **before** the transfer is sent. A payment that is found in an
 earlier status was certainly never sent, and one in `PROCESSING` may have been.
+
+The payment service sends nothing to the ledger without a stored approval of the fraud
+service. If there is no answer, the payment waits.
+[Fraud detection engine](fraud-detection-engine.md) describes the screening and its outcomes.
 
 ## Refund
 
@@ -112,7 +127,7 @@ sequenceDiagram
     end
 ```
 
-Refunds use the same workflow, leases and recovery as payments. The final status of a
+Refunds are not screened for fraud. They use the same workflow, leases and recovery as payments. The final status of a
 refund and that of its payment change in one transaction. After a rejected refund, the
 customer can ask again with a new key.
 
@@ -125,6 +140,7 @@ same meanings as for payments.
 | Service | Connection timeout | Response timeout |
 | ------- | ------------------ | ---------------- |
 | Account | 1 second           | 2 seconds        |
+| Fraud   | 1 second           | 5 seconds        |
 | Ledger  | 1 second           | 10 seconds       |
 
 The HTTP clients never retry by themselves. They report what an answer proves:
@@ -145,8 +161,9 @@ downstream operation with its outcome and duration, and the recovery attempt. Th
 not contain request bodies or descriptions.
 
 `X-Correlation-Id` is accepted from the client or generated, returned in the response,
-stored with the payment and sent to the account and ledger services. Recovery keeps
-using the original ID. The ledger service logs it, and the account service does not yet.
+stored with the payment and sent to the account, fraud and ledger services. Recovery keeps
+using the original ID. The fraud and ledger services log it, and the account service does not
+yet.
 
 ## Events
 

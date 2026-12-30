@@ -12,7 +12,7 @@ all, even when requests are retried, services fail or events arrive twice.
 
 ## Current state
 
-Seven Spring Boot services build, start and expose `/actuator/health`. Four of them
+Seven Spring Boot services build, start and expose `/actuator/health`. Five of them
 have business functionality, each with its own PostgreSQL database:
 
 - The account service manages customers and accounts.
@@ -21,11 +21,13 @@ have business functionality, each with its own PostgreSQL database:
   [Financial transaction flow](financial-transaction-flow.md).
 - The payment service coordinates payments and full refunds, and recovers unfinished
   ones. See [Payment orchestration](payment-orchestration.md).
+- The fraud service assesses each payment before the transfer. See
+  [Fraud detection engine](fraud-detection-engine.md).
 - The notification service creates simulated notifications from payment events. See
   [Event-driven architecture](event-driven-architecture.md).
 
-In the payment flow below, the gateway and the fraud check do not exist yet. Clients
-currently call the payment service directly.
+In the payment flow below, the gateway does not exist yet. Clients currently call the
+payment service directly.
 
 ## Payment flow
 
@@ -44,6 +46,7 @@ sequenceDiagram
     PAY->>PAY: Record payment and idempotency key
     PAY->>ACC: Check account status
     PAY->>FRA: Assess risk
+    FRA-->>PAY: ALLOW
     PAY->>LED: Post transfer
     LED->>ACC: Check that both accounts are active
     LED->>LED: Write debit, credit and balances atomically
@@ -53,8 +56,12 @@ sequenceDiagram
     PAY--)K: Publish payment event from outbox
 ```
 
-The notification service consumes the published events, and the reconciliation service will
-do so too. Neither is on the request path, so an outage in either does not block payments.
+If the fraud service answers `REVIEW` or `BLOCK`, the flow ends there and no transfer is
+requested.
+
+The notification and fraud services consume the published events, and the reconciliation
+service will do so too. Consuming events is never part of a client's request, so an outage of
+the notification or reconciliation service does not block payments.
 The ledger service publishes its postings through an outbox of its own.
 
 The payment service orchestrates the transfer, and the ledger service performs it.
@@ -66,7 +73,7 @@ initiate a ledger posting directly.
 | Style             | Used when                                       | Examples                              |
 | ----------------- | ----------------------------------------------- | ------------------------------------- |
 | Synchronous HTTP  | The caller needs the answer in order to proceed | Account check, risk check, transfer   |
-| Kafka events      | Other services react to something that happened | Notifications, reconciliation         |
+| Kafka events      | Other services react to something that happened | Notifications, payment outcomes for fraud rules |
 
 ## Consistency
 
@@ -83,7 +90,7 @@ initiate a ledger posting directly.
   same transaction as its state change, and a separate step publishes it. This is
   implemented for the payment and ledger services.
 - **Consuming events:** delivery is at least once, so consumers must recognise
-  events they have already processed. This is implemented in the notification service.
+  events they have already processed. This is implemented in the notification and fraud services.
 
 ## Ambiguous outcomes
 
@@ -128,12 +135,10 @@ Everything except the reconciliation service is implemented.
 | ------------------------------------------ | -------------------------------------------------------------------------- |
 | Transfer request times out                 | Outcome is unknown, so look it up and retry with the same identifier       |
 | Ledger unavailable                         | Payment stays incomplete and no money moves                                |
+| Fraud service unavailable                  | New payments wait and no money moves. They are held for review after the last attempt |
 | Kafka unavailable                          | Events wait in the outbox and payments continue                            |
 | Notification or reconciliation unavailable | Events are processed after recovery                                        |
 | Payment and ledger disagree                | Reconciliation reports the mismatch and does not change financial records  |
-
-How payments behave when the fraud service is unavailable will be decided when
-fraud checks are designed.
 
 ## Shared conventions
 
@@ -143,5 +148,5 @@ fraud checks are designed.
 - Configuration comes from environment variables. Credentials are never stored
   in the repository.
 - A correlation ID follows each request through every service. The payment,
-  ledger and notification services log it, and events contain it. The account service does
+  ledger, fraud and notification services log it, and events contain it. The account service does
   not log it yet.

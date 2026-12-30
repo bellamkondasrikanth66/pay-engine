@@ -9,7 +9,8 @@ transaction, so a crash at the wrong moment always leads to a repetition.
 | Payment or posting and its event        | Committed together or not at all                                     |
 | Outbox to Kafka                         | At least once, in order for each aggregate                           |
 | Kafka to the notification service       | At least once, in order for each partition                           |
-| Event to its notifications              | Stored once, because the database refuses a second time              |
+| Kafka to the fraud service              | At least once, in order for each partition                           |
+| Event to its notifications or payment outcome | Stored once, because the database refuses a second time        |
 
 This applies while Kafka keeps its data. An event is lost to a consumer if the only broker's
 disk is lost, or if the consumer is down for longer than the retention of 7 days.
@@ -47,7 +48,7 @@ The notification service checks `aggregateSequence` against the events it alread
 | Late event                         | Behaviour                                                              |
 | ---------------------------------- | ---------------------------------------------------------------------- |
 | An outcome, such as `PAYMENT_COMPLETED` | It is still true, so the notification is created with its original time |
-| `..._MANUAL_REVIEW`                | No notification, because something later is already known              |
+| `..._MANUAL_REVIEW`, `PAYMENT_FRAUD_REVIEW` | No notification, because something later is already known              |
 
 Lists are sorted by creation time. Use `sort=occurredAt,desc` for the order in which things
 happened. There is no order between different payments.
@@ -112,12 +113,33 @@ Replaying is safe even if it is done twice, because the event keeps its ID. The 
 to the original topic, so every consumer sees it and must recognise duplicates. The dead letter
 itself stays until its retention ends.
 
+The commands above are about the notification service. For the fraud service, name it first:
+
+```bash
+./scripts/replay-dead-letter.sh fraud
+```
+
+## The fraud service
+
+The fraud service reads the same topic to learn how payments ended. It works in the same way,
+with these differences:
+
+| Aspect           | Fraud service                                                                    |
+| ---------------- | -------------------------------------------------------------------------------- |
+| Consumer group   | `fraud-service`, so each of the two services gets every event                    |
+| Dead letters     | `payengine.payment.events.v1.fraud.dlt`                                          |
+| Effect           | Adds the outcome to the payment's activity. Other events are only recorded       |
+| Repeated event   | Recognised by its ID, in the transaction that stores the outcome                 |
+| Late outcome     | Counts for the time at which the payment ended. The first outcome stays          |
+| Settings         | `FRAUD_CONSUMER_MAX_ATTEMPTS`, `FRAUD_CONSUMER_INITIAL_DELAY`, `FRAUD_CONSUMER_MAX_DELAY` and `FRAUD_CONSUMER_GROUP`, with the same defaults |
+
 ## Outages
 
 | Unavailable          | Effect                                                                               |
 | -------------------- | ------------------------------------------------------------------------------------ |
 | Kafka                | Payments continue. Events wait in the outbox, also across restarts of the service     |
 | Notification service | Payments continue. Events wait in Kafka for up to 7 days                              |
+| Fraud service        | New payments wait, because they [need its decision](fraud-detection-engine.md#when-the-fraud-service-is-unavailable). Events wait in Kafka for up to 7 days |
 | `notification_db`    | The consumer waits and continues by itself                                            |
 | Payment service      | Its events wait in its database until it runs again                                   |
 

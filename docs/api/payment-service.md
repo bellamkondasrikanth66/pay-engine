@@ -22,7 +22,7 @@ The API has no authentication yet and is intended for local use only.
 
 ## Try it
 
-Start the account, ledger and payment services as described in the
+Start the account, ledger, payment and fraud services as described in the
 [README](../../README.md#getting-started). The examples use
 [jq](https://jqlang.org) and `uuidgen`. Run them in order in one shell.
 
@@ -103,6 +103,18 @@ curl -s -X POST "$PAYMENTS/payments" -H 'Content-Type: application/json' \
 Returns `422` with the code `INSUFFICIENT_FUNDS`. The rejected payment is stored, and
 the response includes it as `payment`.
 
+### Pay an amount that the fraud screening declines
+
+```bash
+curl -s -X POST "$PAYMENTS/payments" -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d "{\"sourceAccountId\": \"$ALICE\", \"destinationAccountId\": \"$BOB\", \"amount\": 12000.00, \"currency\": \"USD\"}" | jq
+```
+
+Returns `422` with the code `PAYMENT_DECLINED` and the stored payment. The answer does not say
+which rule was the reason. With an amount of 6,000, the payment is stored as `FRAUD_REVIEW` and
+the answer is `202`. The [fraud guide](fraud-service.md#try-it) shows the other side.
+
 ### Refund the payment
 
 ```bash
@@ -156,6 +168,7 @@ curl -s "$PAYMENTS/payments/summary?from=2026-01-01T00:00:00Z" | jq
 | `failedPayments`       | Ended by a technical problem, with no money moved                       |
 | `pendingPayments`      | Not finished yet                                                        |
 | `manualReviewPayments` | Outcome could not be established automatically                          |
+| `fraudReviewPayments`  | Held by the fraud screening, with no money moved                        |
 | `totalProcessedAmount` | All confirmed transfers, including those refunded later                 |
 | `totalRefundedAmount`  | All confirmed refunds                                                   |
 | `netProcessedAmount`   | Processed minus refunded                                                |
@@ -172,7 +185,7 @@ payment has finished.
 | ------------- | -------------------------------------------------------------------------- |
 | `201`         | Finished successfully                                                      |
 | `200`         | An earlier request with this key finished successfully                     |
-| `202`         | Stored but not finished. This includes `MANUAL_REVIEW`                     |
+| `202`         | Stored but not finished. This includes `MANUAL_REVIEW` and `FRAUD_REVIEW`  |
 | `404`, `422`  | Rejected by a business rule. The response includes the payment or refund   |
 | `502`, `503`  | Failed for a technical reason, and it is certain that no money moved       |
 
@@ -231,6 +244,7 @@ These describe a stored payment or refund that was rejected or failed:
 | ------ | ----------------------------- | ------------------------------------------------------ |
 | 404    | `ACCOUNT_NOT_FOUND`           | The account service does not know the account          |
 | 404    | `LEDGER_ACCOUNT_NOT_FOUND`    | The account has no ledger wallet                       |
+| 422    | `PAYMENT_DECLINED`            | The fraud screening declined the payment               |
 | 422    | `ACCOUNT_FROZEN`              | An account is not active                               |
 | 422    | `CURRENCY_MISMATCH`           | An account uses another currency                       |
 | 422    | `INSUFFICIENT_FUNDS`          | The payer, or for a refund the recipient, has too little money |
@@ -241,6 +255,17 @@ These describe a stored payment or refund that was rejected or failed:
 
 A payment in `MANUAL_REVIEW` has the `failureCode` `LEDGER_OUTCOME_UNKNOWN`,
 `LEDGER_MISMATCH` or the ledger's own conflict code.
+
+A payment in `FRAUD_REVIEW` was never sent to the ledger and cannot be refunded. It has one of
+these codes as `failureCode`:
+
+| Code                          | Meaning                                                              |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `FRAUD_REVIEW_REQUIRED`       | The fraud service wants a person to look at it                       |
+| `FRAUD_SCREENING_UNAVAILABLE` | The fraud service did not answer in time, after several attempts     |
+| `FRAUD_SCREENING_FAILED`      | The fraud service refused to assess it                               |
+
+There is no way to release a held payment yet.
 
 ## Events and notifications
 

@@ -18,14 +18,22 @@ flowchart LR
     PAY -->|"post transfer (HTTP)"| LED
     PDB -.->|"publisher"| PT[["payengine.payment.events.v1"]]
     LDB -.->|"publisher"| LT[["payengine.ledger.events.v1"]]
+    PAY -->|"assess risk (HTTP)"| FRA["fraud-service"]
     PT -.-> NOT["notification-service"]
+    PT -.-> FRA
+    FRA --> FDB[("fraud_db")]
     NOT --> NDB[("notification_db")]
     NOT -.->|"events it cannot process"| DLT[["…notification.dlt"]]
+    FRA -.->|"events it cannot process"| FDLT[["…fraud.dlt"]]
 ```
 
 Nothing consumes the ledger's events yet. They are meant for reconciliation, which is
 planned. Notifications come from payment events only. Creating them from both topics would
 tell customers everything twice.
+
+The fraud service learns from payment events how payments ended. Its decision about a payment
+is an HTTP answer and never waits for an event. See
+[What the engine remembers](fraud-detection-engine.md#what-the-engine-remembers).
 
 ## What events are used for, and what not
 
@@ -100,6 +108,6 @@ Open <http://localhost:8090>. Stop it with `docker compose stop kafka-ui`.
 ## Following one request
 
 A correlation ID connects the steps. It is accepted or created by the payment service,
-forwarded to the account and ledger services, and stored in both services' events. The payment,
-ledger and notification services write it to every log line that belongs to the request. The
+forwarded to the account, fraud and ledger services, and stored in the events of the payment and
+ledger services. The payment, fraud, ledger and notification services write it to every log line that belongs to the request. The
 account service does not log it yet.

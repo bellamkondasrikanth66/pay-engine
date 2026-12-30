@@ -109,6 +109,7 @@ account exists, because it does not ask the account service.
 | `PAYMENT_REJECTED`      | Payer     | `PAYMENT_REJECTED`       |
 | `PAYMENT_FAILED`        | Payer     | `PAYMENT_FAILED`         |
 | `PAYMENT_UNDER_REVIEW`  | Payer     | `PAYMENT_MANUAL_REVIEW`  |
+| `PAYMENT_HELD_FOR_REVIEW` | Payer   | `PAYMENT_FRAUD_REVIEW`   |
 | `REFUND_RECEIVED`       | Payer     | `REFUND_COMPLETED`       |
 | `REFUND_ISSUED`         | Recipient | `REFUND_COMPLETED`       |
 | `REFUND_REJECTED`       | Payer     | `REFUND_REJECTED`        |
@@ -116,7 +117,8 @@ account exists, because it does not ask the account service.
 | `REFUND_UNDER_REVIEW`   | Payer     | `REFUND_MANUAL_REVIEW`   |
 
 *Payer* and *recipient* refer to the original payment. A recipient is told only about money
-that arrived or was returned. Messages contain the amount and the payment reference but not
+that arrived or was returned. A payment that the fraud screening declined leads to an ordinary
+`PAYMENT_REJECTED`. Messages contain the amount and the payment reference but not
 the reason for a rejection, because it could reveal something about the other account.
 
 Other events, such as `PAYMENT_INITIATED`, lead to no notification.

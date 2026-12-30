@@ -1,9 +1,8 @@
 # Service boundaries
 
 This document defines what each service is responsible for and which data it
-owns. The account, payment, ledger and notification services follow these boundaries today.
-The other services have no business functionality yet, so their boundaries are the target
-design.
+owns. The API gateway and the reconciliation service have no business functionality yet, so
+their boundaries are the target design. All other services follow theirs today.
 
 ## Rules
 
@@ -25,7 +24,7 @@ ownership is enforced.
 | `account-service`        | Customers, account metadata and account lifecycle            | Account balances                      |
 | `payment-service`        | Payments, refunds, payment status and idempotency records    | Balances or ledger entries            |
 | `ledger-service`         | Balances, immutable ledger entries and its idempotency records | Customer details or payment lifecycle |
-| `fraud-service`          | Fraud rules, risk assessments and alerts                     | The decision to complete a payment    |
+| `fraud-service`          | Fraud rules, risk assessments, alerts and its record of payment attempts | The decision to complete a payment    |
 | `notification-service`   | Notification records, read status and processed event IDs    | The events that trigger notifications |
 | `reconciliation-service` | Reconciliation runs and detected mismatches                  | Correction of financial records       |
 
@@ -66,8 +65,12 @@ entries unchanged.
 
 ### Fraud results
 
-The fraud service returns a risk assessment. The payment service applies it to
-the payment.
+The fraud service decides how risky a payment is and what should happen to it. The payment
+service applies that decision and owns the resulting status. It keeps a copy of the decision,
+the score and the names of the triggered rules, but not their thresholds or measured values.
+
+The fraud service records attempted payments to recognise patterns. These are not balances or
+settled amounts, which only the ledger knows.
 
 ### Notifications
 
@@ -95,12 +98,11 @@ but does not repair them.
 | `account-service`        | None                             | None                 |
 | `payment-service`        | Account, fraud and ledger        | None                 |
 | `ledger-service`         | Account                          | None                 |
-| `fraud-service`          | None                             | None                 |
+| `fraud-service`          | None                             | Payment              |
 | `notification-service`   | None                             | Payment              |
 | `reconciliation-service` | Payment and ledger, when needed  | Payment and ledger   |
 
-The payment service does not call the fraud service yet, and the reconciliation service does
-not consume events yet. The payment and ledger services publish through a
+The reconciliation service does not consume events yet. The payment and ledger services publish through a
 [transactional outbox](transactional-outbox.md), and consumers tolerate duplicate events.
 
 The services share no business code. The only shared module is
