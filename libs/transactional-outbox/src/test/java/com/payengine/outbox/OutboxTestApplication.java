@@ -1,0 +1,55 @@
+package com.payengine.outbox;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import javax.sql.DataSource;
+
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** The smallest service that has an outbox, with a real database and broker. */
+@SpringBootConfiguration
+@EnableAutoConfiguration
+class OutboxTestApplication {
+
+    @Bean
+    @ServiceConnection
+    PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer("postgres:18.7-alpine3.25");
+    }
+
+    @Bean
+    @ServiceConnection
+    KafkaContainer kafka() {
+        return new KafkaContainer("apache/kafka:4.4.0")
+                .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m")
+                .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+    }
+
+    @Bean
+    MutableClock clock() {
+        return new MutableClock();
+    }
+
+    /** Uses the migration that the services use. */
+    @Bean
+    JdbcTemplate database(DataSource dataSource) throws Exception {
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute(Files.readString(migration("payment-service", "V4"), StandardCharsets.UTF_8)
+                .replace("${runtimeRole}", jdbc.queryForObject("SELECT current_user", String.class)));
+        return jdbc;
+    }
+
+    static Path migration(String service, String version) {
+        return Path.of("../../services", service, "src/main/resources/db/migration",
+                version + "__create_outbox.sql");
+    }
+}

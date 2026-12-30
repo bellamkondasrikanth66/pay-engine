@@ -47,7 +47,7 @@ class PaymentDatabaseIT {
     void appliesEveryMigrationToCleanDatabase() {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2", "3");
+                .containsExactly("1", "2", "3", "4");
     }
 
     @ParameterizedTest
