@@ -1,6 +1,71 @@
 spring:
   application:
     name: notification-service
+  datasource:
+    url: jdbc:postgresql://${NOTIFICATION_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${NOTIFICATION_DB_NAME:notification_db}
+    username: ${NOTIFICATION_DB_USER:notification_service}
+    password: ${NOTIFICATION_DB_PASSWORD}
+    hikari:
+      connection-init-sql: SET lock_timeout = '5s'
+      # A failed attempt to process an event must end long before Kafka gives the
+      # partition to another consumer.
+      connection-timeout: 5000
+      data-source-properties:
+        # Keep row values out of logged database errors.
+        logServerErrorDetail: false
+  flyway:
+    # Migrations run as the database owner. The service's own login cannot change the
+    # schema or the content of a notification.
+    user: ${NOTIFICATION_DB_OWNER_USER:notification_owner}
+    password: ${NOTIFICATION_DB_OWNER_PASSWORD}
+    placeholders:
+      runtimeRole: ${spring.datasource.username}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${NOTIFICATION_CONSUMER_GROUP:notification-service}
+      # A new group starts with the oldest retained event, so none is missed.
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 50
+      # The listener parses the bytes itself. An unreadable event can then be handled like
+      # any other failure, and reaches the dead-letter topic unchanged.
+      key-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    listener:
+      # Commits the offset of each event after the listener has returned, which is after its
+      # database transaction was committed.
+      ack-mode: record
+    # Used only for the dead-letter topic.
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      acks: all
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+
+payengine:
+  notifications:
+    # Any of IN_APP, EMAIL_SIMULATED and SMS_SIMULATED. The simulated channels only store
+    # what would be sent; nothing leaves this service.
+    channels: ${NOTIFICATION_CHANNELS:IN_APP}
+  consumer:
+    # For unexpected errors. Events that can never be processed are not retried, and an
+    # unavailable database is waited for without a limit.
+    max-attempts: ${NOTIFICATION_CONSUMER_MAX_ATTEMPTS:5}
+    initial-delay: ${NOTIFICATION_CONSUMER_INITIAL_DELAY:1s}
+    max-delay: ${NOTIFICATION_CONSUMER_MAX_DELAY:30s}
+
+springdoc:
+  # Error responses are described explicitly in OpenApiConfiguration.
+  override-with-generic-response: false
+  default-produces-media-type: application/json
 
 server:
   port: ${NOTIFICATION_SERVICE_PORT:8085}
@@ -9,4 +74,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
+
+logging:
+  structured:
+    format:
+      console: ecs
