@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.payengine.account.account.AccountNotFoundException;
 import com.payengine.account.customer.CustomerNotFoundException;
 import com.payengine.account.customer.DuplicateEmailException;
 import org.slf4j.Logger;
@@ -40,6 +41,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CustomerNotFoundException.class)
     ResponseEntity<Object> handleCustomerNotFound(CustomerNotFoundException ex, WebRequest request) {
         return respond(HttpStatus.NOT_FOUND, "CUSTOMER_NOT_FOUND", "Customer not found", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccountNotFoundException.class)
+    ResponseEntity<Object> handleAccountNotFound(AccountNotFoundException ex, WebRequest request) {
+        return respond(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Account not found", ex.getMessage(), request);
     }
 
     @ExceptionHandler(DuplicateEmailException.class)
