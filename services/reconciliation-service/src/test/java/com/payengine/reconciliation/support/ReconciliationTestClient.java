@@ -42,6 +42,25 @@ public class ReconciliationTestClient {
                 """.formatted(actionId, type, reason));
     }
 
+    /** Sends an operator's action on a case with a new action ID. */
+    public Response act(String caseId, String action) {
+        return act(caseId, action, UUID.randomUUID(), "Checked the records");
+    }
+
+    /** Decisions refer to the current version of the case. */
+    public Response act(String caseId, String action, UUID actionId, String reason) {
+        Integer version = action.equals("investigation") || action.equals("acknowledgement")
+                ? read("/cases/{id}", caseId).<Integer>get("$.version") : null;
+        return act(caseId, action, actionId, reason, version);
+    }
+
+    /** @param version null for actions that do not depend on one */
+    public Response act(String caseId, String action, UUID actionId, String reason, Integer version) {
+        return send(asOperator(post(PATH + "/cases/{id}/" + action, caseId)), """
+                {"actionId": "%s", %s"reason": "%s"}
+                """.formatted(actionId, version == null ? "" : "\"version\": " + version + ", ", reason));
+    }
+
     /** @param path below the common start of all paths */
     public Response read(String path, Object... variables) {
         return perform(get(PATH + path, variables));

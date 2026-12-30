@@ -34,11 +34,13 @@ public class ReconciliationDatabase {
         return asOwner().queryForObject("SELECT count(*) FROM " + table + " WHERE " + condition, Integer.class, values);
     }
 
-    /** Forgets all records, runs and findings. */
+    /** Forgets all records, runs and findings, which only a superuser of the test database can. */
     public void clear() {
-        asOwner().execute("DELETE FROM verification_queue; DELETE FROM reconciliation_findings; "
-                + "DELETE FROM reconciliation_runs; DELETE FROM refund_snapshots; DELETE FROM payment_snapshots; "
-                + "DELETE FROM ledger_snapshots; DELETE FROM ledger_integrity");
+        connect("postgres", "reconciliation_db").execute("SET session_replication_role = replica; "
+                + "DELETE FROM case_history; DELETE FROM investigation_cases; DELETE FROM reconciliation_findings; "
+                + "DELETE FROM operator_actions; DELETE FROM reconciliation_runs; DELETE FROM verification_queue; "
+                + "DELETE FROM refund_snapshots; DELETE FROM payment_snapshots; DELETE FROM ledger_snapshots; "
+                + "DELETE FROM ledger_integrity");
     }
 
     public boolean isProcessed(UUID eventId) {

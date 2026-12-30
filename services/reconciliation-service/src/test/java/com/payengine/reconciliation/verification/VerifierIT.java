@@ -62,8 +62,7 @@ class VerifierIT {
     @BeforeEach
     void reset() {
         sources.reset();
-        database.asOwner().update("DELETE FROM verification_queue");
-        database.asOwner().update("DELETE FROM reconciliation_findings WHERE subject_type = 'LEDGER'");
+        database.clear();
         longAgo = clock.instant().minus(Duration.ofDays(1));
     }
 

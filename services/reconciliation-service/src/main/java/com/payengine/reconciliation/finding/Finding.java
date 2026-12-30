@@ -141,6 +141,21 @@ public class Finding {
         resolvedAt = now;
     }
 
+    /**
+     * Only an operator does this, and only for a transfer or reversal that the ledger itself
+     * has undone completely.
+     */
+    public void acknowledge() {
+        if (!isAcknowledgeable()) {
+            throw new IllegalStateException("Finding " + id + " cannot be acknowledged");
+        }
+        status = FindingStatus.ACKNOWLEDGED;
+    }
+
+    public boolean isAcknowledgeable() {
+        return status == FindingStatus.CONFIRMED && reversedExactly;
+    }
+
     private void confirmedAt(String newEvidence, Instant now) {
         evidence = newEvidence;
         lastDetectedAt = now;
@@ -221,10 +236,6 @@ public class Finding {
 
     public String getCurrency() {
         return currency;
-    }
-
-    public boolean isReversedExactly() {
-        return reversedExactly;
     }
 
     public int getOccurrences() {

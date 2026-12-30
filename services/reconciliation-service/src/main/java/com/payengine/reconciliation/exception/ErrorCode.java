@@ -10,7 +10,7 @@ public enum ErrorCode {
     CASE_NOT_FOUND(HttpStatus.NOT_FOUND, "Case not found"),
     RUN_ALREADY_ACTIVE(HttpStatus.CONFLICT, "Run already active"),
     CASE_VERSION_CONFLICT(HttpStatus.CONFLICT, "Case version conflict"),
-    CASE_CLOSED(HttpStatus.CONFLICT, "Case closed"),
+    CASE_STATUS_CONFLICT(HttpStatus.CONFLICT, "Case status conflict"),
     ACKNOWLEDGEMENT_NOT_ALLOWED(HttpStatus.CONFLICT, "Acknowledgement not allowed"),
     OPERATOR_ACTION_CONFLICT(HttpStatus.CONFLICT, "Operator action conflict"),
     VERIFICATION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Verification unavailable"),

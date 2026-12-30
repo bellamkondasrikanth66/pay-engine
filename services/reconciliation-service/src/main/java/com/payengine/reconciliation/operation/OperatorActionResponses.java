@@ -13,7 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 @ApiResponse(responseCode = "403", ref = "Forbidden")
 @ApiResponse(responseCode = "409", ref = "ActionRefused")
 @ApiResponse(responseCode = "500", ref = "InternalError")
-@Target(ElementType.METHOD)
+@Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface OperatorActionResponses {
 }

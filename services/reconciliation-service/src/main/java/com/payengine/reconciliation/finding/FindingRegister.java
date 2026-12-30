@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import com.payengine.reconciliation.projection.Subject;
 import com.payengine.reconciliation.verification.Discrepancy;
@@ -31,10 +32,13 @@ public class FindingRegister {
 
     private final FindingRepository findings;
 
+    private final FindingListener listener;
+
     private final MeterRegistry metrics;
 
-    FindingRegister(FindingRepository findings, MeterRegistry metrics) {
+    FindingRegister(FindingRepository findings, FindingListener listener, MeterRegistry metrics) {
         this.findings = findings;
+        this.listener = listener;
         this.metrics = metrics;
         // Registered at once, so that all of them are visible before the first finding.
         for (DiscrepancyType type : DiscrepancyType.values()) {
@@ -47,6 +51,17 @@ public class FindingRegister {
         return findings.existsBySubjectTypeAndSubjectIdAndStatusIn(subject.type(), subject.id(), OPEN);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Finding> find(UUID id) {
+        return findings.findById(id);
+    }
+
+    /** Must come before any lock of the finding's case. Verifications lock them in the same order. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Finding findAndLock(UUID id) {
+        return findings.findAndLockById(id).orElseThrow();
+    }
+
     /** Applies the complete result of a verification: whatever it no longer shows is resolved. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void update(Judgement judgement, Instant evidenceAt) {
@@ -57,7 +72,7 @@ public class FindingRegister {
     @Transactional(propagation = Propagation.MANDATORY)
     public void update(Judgement judgement, Instant evidenceAt, boolean complete) {
         Subject subject = judgement.subject();
-        List<Finding> known = findings.findBySubjectTypeAndSubjectIdOrderById(subject.type(), subject.id());
+        List<Finding> known = findings.findAndLockBySubjectTypeAndSubjectIdOrderById(subject.type(), subject.id());
         for (Discrepancy discrepancy : judgement.confirmed()) {
             Optional<Finding> earlier = known.stream().filter(finding -> finding.isAbout(discrepancy)).findFirst();
             if (earlier.isPresent()) {
@@ -84,6 +99,7 @@ public class FindingRegister {
         if (change == FindingChange.UNCHANGED) {
             return;
         }
+        listener.onChange(finding, change);
         if (change == FindingChange.DETECTED || change == FindingChange.REAPPEARED) {
             confirmed(finding.getFindingType()).increment();
         }
