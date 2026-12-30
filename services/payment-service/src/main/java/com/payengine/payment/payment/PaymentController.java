@@ -33,8 +33,11 @@ class PaymentController {
 
     private final PaymentService paymentService;
 
-    PaymentController(PaymentService paymentService) {
+    private final PaymentSummaryService summaryService;
+
+    PaymentController(PaymentService paymentService, PaymentSummaryService summaryService) {
         this.paymentService = paymentService;
+        this.summaryService = summaryService;
     }
 
     @Operation(summary = "Pay from one account to another",
@@ -81,6 +84,16 @@ class PaymentController {
     @GetMapping
     PaymentPageResponse search(@Valid @ParameterObject @ModelAttribute PaymentSearchRequest request) {
         return paymentService.search(request);
+    }
+
+    @Operation(summary = "Calculate payment statistics",
+            description = "Covers the payments created in the given period, or all payments.")
+    @ApiResponse(responseCode = "200", description = "The statistics")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "500", ref = "InternalError")
+    @GetMapping("/summary")
+    PaymentSummaryResponse summarize(@Valid @ParameterObject @ModelAttribute PaymentSummaryRequest request) {
+        return summaryService.summarize(request);
     }
 
     @Operation(summary = "Get a payment")
