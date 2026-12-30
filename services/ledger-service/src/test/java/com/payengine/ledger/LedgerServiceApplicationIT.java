@@ -36,6 +36,9 @@ class LedgerServiceApplicationIT {
                 "/internal/v1/ledger/transfers",
                 "/internal/v1/ledger/transactions/{id}/reverse",
                 "/internal/v1/ledger/postings/{referenceId}",
+                "/internal/v1/ledger/verification/transactions",
+                "/internal/v1/ledger/verification/transactions/related",
+                "/internal/v1/ledger/verification/integrity",
                 "/api/v1/ledger/accounts/{id}/balance",
                 "/api/v1/ledger/accounts/{id}/entries",
                 "/api/v1/ledger/transactions/{id}");

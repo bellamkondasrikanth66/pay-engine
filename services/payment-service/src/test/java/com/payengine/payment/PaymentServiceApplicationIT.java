@@ -34,7 +34,10 @@ class PaymentServiceApplicationIT {
                 "/api/v1/payments/{id}/history",
                 "/api/v1/payments/{id}/refund",
                 "/api/v1/payments/{id}/refunds",
-                "/api/v1/refunds/{id}");
+                "/api/v1/refunds/{id}",
+                "/internal/v1/payments/verification",
+                "/internal/v1/payments/verification/claims",
+                "/internal/v1/payments/verification/{paymentId}");
         assertThat(description.<List<Object>>get("$.paths['/api/v1/payments'].post.parameters[?(@.name == "
                 + "'Idempotency-Key' && @.required == true && @.schema.type == 'string')]")).hasSize(1);
         assertThat(description.<List<String>>get("$.paths['/api/v1/payments'].get.parameters[*].name"))
