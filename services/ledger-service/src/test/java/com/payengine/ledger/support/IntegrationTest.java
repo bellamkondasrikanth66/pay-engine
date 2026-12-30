@@ -9,10 +9,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
-/** Starts the whole application with a disposable PostgreSQL container and a stubbed account service. */
+/**
+ * Starts the whole application with a disposable PostgreSQL container and a stubbed account
+ * service. Events stay in the outbox unless a test provides Kafka.
+ */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "payengine.outbox.enabled=false")
 @AutoConfigureMockMvc
 @Import({TestInfrastructure.class, LedgerTestClient.class})
 public @interface IntegrationTest {

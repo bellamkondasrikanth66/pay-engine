@@ -51,7 +51,7 @@ class LedgerDatabaseIT {
     void appliesEveryMigrationToCleanDatabase() {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5");
+                .containsExactly("1", "2", "3", "4", "5", "6");
     }
 
     @Test
@@ -84,6 +84,8 @@ class LedgerDatabaseIT {
             "UPDATE account_balances SET ledger_account_id = ledger_account_id",
             "UPDATE idempotency_records SET request_fingerprint = ''",
             "DELETE FROM idempotency_records",
+            "UPDATE outbox_events SET payload = '{}'",
+            "DELETE FROM outbox_events",
             "ALTER TABLE ledger_entries DISABLE TRIGGER ALL",
             "CREATE TABLE extra (id INT)",
             "SET session_replication_role = replica"
@@ -112,8 +114,21 @@ class LedgerDatabaseIT {
             // This test bypasses the engine, so it must keep the balances correct itself.
             jdbc.update("UPDATE account_balances SET balance = balance - 5 WHERE ledger_account_id = ?", wallet);
             jdbc.update("UPDATE account_balances SET balance = balance + 5 WHERE ledger_account_id = ?", otherWallet);
+            insertEvent(jdbc, id, "TRANSFER_POSTED");
         })).isNull();
         ledger.assertBalancesMatchJournal();
+    }
+
+    @Test
+    void rejectsTransactionWithoutItsEvent() {
+        UUID id = UUID.randomUUID();
+
+        assertThat(commit(jdbc -> {
+            insertTransaction(jdbc, id, "TRANSFER", "5.00", null);
+            insertEntry(jdbc, id, wallet, "DEBIT", "5.00");
+            insertEntry(jdbc, id, otherWallet, "CREDIT", "5.00");
+            insertEvent(jdbc, id, "DEPOSIT_POSTED");
+        })).contains("has no event");
     }
 
     @Test
@@ -209,6 +224,16 @@ class LedgerDatabaseIT {
                     (id, external_reference_id, transaction_type, currency, amount, reversal_of, created_at)
                 VALUES (?, ?, ?, 'USD', ?::numeric, ?, now())
                 """, id, UUID.randomUUID(), type, amount, reversalOf);
+    }
+
+    private static void insertEvent(JdbcTemplate jdbc, UUID transaction, String type) {
+        jdbc.update("""
+                INSERT INTO outbox_events (id, aggregate_type, aggregate_id, aggregate_sequence, event_type,
+                    schema_version, topic, partition_key, payload, correlation_id, occurred_at, status,
+                    attempt_count, next_attempt_at, created_at)
+                VALUES (gen_random_uuid(), 'LEDGER_TRANSACTION', ?, 1, ?, 1, 'test', 'test', '{}', 'test', now(),
+                    'PENDING', 0, now(), now())
+                """, transaction, type);
     }
 
     private static void insertEntry(JdbcTemplate jdbc, UUID transaction, UUID account, String type, String amount) {

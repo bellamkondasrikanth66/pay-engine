@@ -9,6 +9,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import com.payengine.ledger.account.LedgerAccount;
 import com.payengine.ledger.balance.AccountBalance;
+import com.payengine.ledger.event.LedgerEvents;
 import com.payengine.ledger.exception.ConstraintViolations;
 import com.payengine.ledger.exception.ErrorCode;
 import com.payengine.ledger.exception.LedgerException;
@@ -50,16 +51,19 @@ class PostingEngine {
 
     private final JournalTransactionRepository transactions;
 
+    private final LedgerEvents events;
+
     private final JsonMapper json;
 
     private final TransactionTemplate databaseTransaction;
 
     PostingEngine(PostingRepository postings, IdempotencyRecordRepository idempotencyRecords,
-            JournalTransactionRepository transactions, JsonMapper json,
+            JournalTransactionRepository transactions, LedgerEvents events, JsonMapper json,
             PlatformTransactionManager transactionManager) {
         this.postings = postings;
         this.idempotencyRecords = idempotencyRecords;
         this.transactions = transactions;
+        this.events = events;
         this.json = json;
         this.databaseTransaction = new TransactionTemplate(transactionManager);
         // Enough because every balance is locked before it is read. See ADR 005.
@@ -142,6 +146,7 @@ class PostingEngine {
         postings.record(
                 new LedgerEntry(transaction, debited, EntryType.DEBIT),
                 new LedgerEntry(transaction, credited, EntryType.CREDIT));
+        events.posted(result);
         return result;
     }
 

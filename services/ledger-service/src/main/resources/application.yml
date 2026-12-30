@@ -22,6 +22,8 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   jackson:
     datatype:
       enum:
@@ -40,6 +42,16 @@ payengine:
   account-service:
     url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
 
+  # Reliability settings of the outbox are fixed in the transactional-outbox module.
+  outbox:
+    enabled: ${LEDGER_OUTBOX_ENABLED:true}
+    poll-interval: ${LEDGER_OUTBOX_POLL_INTERVAL:1s}
+    batch-size: ${LEDGER_OUTBOX_BATCH_SIZE:100}
+    max-attempts: ${LEDGER_OUTBOX_MAX_ATTEMPTS:10}
+    initial-delay: ${LEDGER_OUTBOX_INITIAL_DELAY:1s}
+    max-delay: ${LEDGER_OUTBOX_MAX_DELAY:30s}
+    lease-duration: ${LEDGER_OUTBOX_LEASE_DURATION:60s}
+
 springdoc:
   # Error responses are described explicitly in OpenApiConfiguration.
   override-with-generic-response: false
@@ -52,7 +64,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
 
 logging:
   structured:
