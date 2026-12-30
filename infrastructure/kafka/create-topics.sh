@@ -21,6 +21,8 @@ create_topic() {
 create_topic payengine.payment.events.v1 3 "$EVENT_RETENTION_MS"
 create_topic payengine.ledger.events.v1 3 "$EVENT_RETENTION_MS"
 
-# Events that the notification service could not process. One partition is enough for the
-# few records expected here, and keeps them in the order in which they failed.
+# Events that one consumer could not process. Each consumer has its own topic, because the
+# others may have processed the same event. One partition is enough for the few records
+# expected here, and keeps them in the order in which they failed.
 create_topic payengine.payment.events.v1.notification.dlt 1 "$DEAD_LETTER_RETENTION_MS"
+create_topic payengine.payment.events.v1.fraud.dlt 1 "$DEAD_LETTER_RETENTION_MS"

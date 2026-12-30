@@ -1,15 +1,22 @@
 #!/bin/sh
-# Shows the events that the notification service could not process, or publishes one of them
-# again. Fix the cause first; otherwise the event only comes back with a new offset.
+# Shows the events that a consumer could not process, or publishes one of them again. Fix the
+# cause first; otherwise the event only comes back with a new offset.
 #
-#   ./scripts/replay-dead-letter.sh             lists the dead letters
-#   ./scripts/replay-dead-letter.sh <offset>    publishes the dead letter with this offset
+#   ./scripts/replay-dead-letter.sh [consumer]             lists the dead letters
+#   ./scripts/replay-dead-letter.sh [consumer] <offset>    publishes the dead letter with this offset
 #
-# Repeating a replay is harmless, because consumers recognise an event by its ID. The dead
-# letter itself stays in its topic until its retention ends.
+# The consumer is "notification", which is the default, or "fraud".
+#
+# Every consumer receives a replayed event again. That is harmless, because consumers
+# recognise an event by its ID. The dead letter itself stays in its topic until its retention
+# ends.
 set -eu
 cd "$(dirname "$0")/.."
 
+consumer=notification
+case "${1:-}" in
+    notification | fraud) consumer=$1; shift ;;
+esac
 case "${1:-}" in
     *[!0-9]*) echo "The offset must be a number." >&2; exit 2 ;;
 esac
@@ -20,7 +27,7 @@ export KAFKA_HEAP_OPTS="-Xms32m -Xmx128m"
 bin=/opt/kafka/bin
 broker=kafka:19092
 events=payengine.payment.events.v1
-dead_letters=$events.notification.dlt
+dead_letters=$events.$2.dlt
 separator=$(printf "\t")
 
 read_dead_letters() {
@@ -57,4 +64,4 @@ printf "%s\n" "$record" | "$bin/kafka-console-producer.sh" --bootstrap-server "$
     --reader-property parse.key=true --reader-property "key.separator=$separator" \
     --command-property acks=all > /dev/null
 echo "Published dead letter $1 to $events again."
-' replay "${1:-}"
+' replay "${1:-}" "$consumer"
