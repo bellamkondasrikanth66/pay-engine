@@ -1,6 +1,79 @@
 spring:
   application:
     name: fraud-service
+  datasource:
+    url: jdbc:postgresql://${FRAUD_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${FRAUD_DB_NAME:fraud_db}
+    username: ${FRAUD_DB_USER:fraud_service}
+    password: ${FRAUD_DB_PASSWORD}
+    hikari:
+      # Assessments for one account take turns. Giving up early lets the payment service
+      # hear about it before its own request times out.
+      connection-init-sql: SET lock_timeout = '2s'
+      # Also keeps a failed attempt to process an event much shorter than the time after
+      # which Kafka gives the partition to another consumer.
+      connection-timeout: 2000
+      data-source-properties:
+        # Keep row values out of logged database errors.
+        logServerErrorDetail: false
+  flyway:
+    # Migrations run as the database owner. The service's own login cannot change the
+    # schema, an assessment or an earlier version of a rule.
+    user: ${FRAUD_DB_OWNER_USER:fraud_owner}
+    password: ${FRAUD_DB_OWNER_PASSWORD}
+    placeholders:
+      runtimeRole: ${spring.datasource.username}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # Its own group, so the offsets of other consumers are not affected.
+      group-id: ${FRAUD_CONSUMER_GROUP:fraud-service}
+      # A new group starts with the oldest retained event, so none is missed.
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 50
+      # The listener parses the bytes itself. An unreadable event can then be handled like
+      # any other failure, and reaches the dead-letter topic unchanged.
+      key-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    listener:
+      # Commits the offset of each event after the listener has returned, which is after its
+      # database transaction was committed.
+      ack-mode: record
+    # Used only for the dead-letter topic.
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      acks: all
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    deserialization:
+      # A misspelled field must not silently leave a rule or a payment different from what
+      # the caller meant.
+      fail-on-unknown-properties: true
+      use-big-decimal-for-floats: true
+
+payengine:
+  consumer:
+    # For unexpected errors. Events that can never be processed are not retried, and an
+    # unavailable database is waited for without a limit.
+    max-attempts: ${FRAUD_CONSUMER_MAX_ATTEMPTS:5}
+    initial-delay: ${FRAUD_CONSUMER_INITIAL_DELAY:1s}
+    max-delay: ${FRAUD_CONSUMER_MAX_DELAY:30s}
+
+springdoc:
+  # Error responses are described explicitly in OpenApiConfiguration.
+  override-with-generic-response: false
+  default-produces-media-type: application/json
 
 server:
   port: ${FRAUD_SERVICE_PORT:8084}
@@ -9,4 +82,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
+
+logging:
+  structured:
+    format:
+      console: ecs
