@@ -202,3 +202,10 @@ Errors use the same `application/problem+json` format as the
 
 Retry a `503`, a `500` or a lost response with the same key and the same body. If the
 first attempt did commit, the retry returns its result.
+
+`X-Correlation-Id` is accepted from the caller or generated, returned in the response, logged
+and included in the event.
+
+## Events
+
+Every posting is announced as a [ledger event](../architecture/kafka-event-contracts.md#ledger-events).

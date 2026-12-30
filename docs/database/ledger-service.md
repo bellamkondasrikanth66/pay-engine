@@ -62,6 +62,19 @@ erDiagram
         jsonb recorded_result
         timestamptz created_at
     }
+
+    outbox_events {
+        uuid id PK
+        varchar aggregate_type
+        uuid aggregate_id
+        bigint aggregate_sequence
+        varchar event_type
+        jsonb payload
+        varchar status
+        integer attempt_count
+        timestamptz next_attempt_at
+        timestamptz published_at
+    }
 ```
 
 - Amounts are `NUMERIC(19, 2)`, which stores cents exactly.
@@ -69,6 +82,9 @@ erDiagram
   because that service has its own database.
 - `entry_number` orders each account's history. Its order across different accounts
   has no meaning, and gaps are normal.
+- `outbox_events` holds the events that are published to Kafka. It has no foreign key, and
+  some columns are left out here. See
+  [Transactional outbox](../architecture/transactional-outbox.md#storing-an-event).
 - The migrations create one account, `SYSTEM_FUNDING_USD`, which is the source of all
   simulated money.
 
@@ -90,6 +106,7 @@ bug in the service cannot commit an invalid ledger.
 | A reversal is the exact opposite of its original           | The deferred balance triggers                           |
 | An account appears at most once in a transaction           | `uq_ledger_entries_transaction_account`                 |
 | Idempotency keys are unique and belong to a transaction    | Primary key and foreign key of `idempotency_records`    |
+| Every new transaction has its event                        | Deferred trigger `tr_journal_transactions_have_event`   |
 
 ### How unbalanced transactions are prevented
 
@@ -104,7 +121,7 @@ without entries, and an entry added to a transaction that was already posted.
 | Login            | Used for             | Rights                                                                |
 | ---------------- | -------------------- | --------------------------------------------------------------------- |
 | `ledger_owner`   | Flyway migrations    | Owns the database and its tables                                      |
-| `ledger_service` | Running the service  | Read and insert, and update only the balance columns                  |
+| `ledger_service` | Running the service  | Read and insert, and update only balances and the publication status of events |
 
 The running service cannot delete or update history or change the schema. Neither
 login can connect to `account_db`.
@@ -118,9 +135,9 @@ engine is the only code that updates it, and the
 
 ## Indexes
 
-Primary keys and unique constraints create their own indexes. One more,
-`ux_ledger_entries_account_entry_number`, supports listing an account's history from
-newest to oldest.
+Primary keys and unique constraints create their own indexes. In addition,
+`ux_ledger_entries_account_entry_number` supports listing an account's history from newest to
+oldest, and two partial indexes on `outbox_events` support the publisher and its metrics.
 
 ## Verify the ledger
 

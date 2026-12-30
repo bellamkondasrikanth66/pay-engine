@@ -38,7 +38,8 @@ unavailable participant would block the others while they hold locks.
 
 Services could react to each other's events. The state of a payment would then be spread
 over several services, and customers would wait longer for an answer. Events suit
-followers such as notifications better, and they are planned for that.
+followers such as notifications better, and [ADR 010](010-kafka-event-streaming.md) uses them
+for that.
 
 ### A workflow engine
 

@@ -241,3 +241,9 @@ These describe a stored payment or refund that was rejected or failed:
 
 A payment in `MANUAL_REVIEW` has the `failureCode` `LEDGER_OUTCOME_UNKNOWN`,
 `LEDGER_MISMATCH` or the ledger's own conflict code.
+
+## Events and notifications
+
+The service also publishes [payment events](../architecture/kafka-event-contracts.md#payment-events).
+The [notification service](notification-service.md) turns them into messages for both
+customers.

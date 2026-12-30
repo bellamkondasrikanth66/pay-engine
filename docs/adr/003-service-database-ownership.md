@@ -26,8 +26,8 @@ run in one PostgreSQL container.
 - Connection settings are configured per service, so a database can move to its
   own server without code changes.
 
-The account, ledger and payment services follow this decision. The ledger and payment
-databases go further and have two logins: one owns the database and runs migrations, and
+The account, ledger, payment and notification services follow this decision. All except the
+account service go further and have two logins: one owns the database and runs migrations, and
 the other, used by the running service, cannot change the schema or protected records.
 
 ## Adding a database

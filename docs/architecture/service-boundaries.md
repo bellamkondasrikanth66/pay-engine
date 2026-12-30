@@ -1,8 +1,8 @@
 # Service boundaries
 
 This document defines what each service is responsible for and which data it
-owns. The account, payment and ledger services follow these boundaries today. The other
-services have no business functionality yet, so their boundaries are the target
+owns. The account, payment, ledger and notification services follow these boundaries today.
+The other services have no business functionality yet, so their boundaries are the target
 design.
 
 ## Rules
@@ -26,7 +26,7 @@ ownership is enforced.
 | `payment-service`        | Payments, refunds, payment status and idempotency records    | Balances or ledger entries            |
 | `ledger-service`         | Balances, immutable ledger entries and its idempotency records | Customer details or payment lifecycle |
 | `fraud-service`          | Fraud rules, risk assessments and alerts                     | The decision to complete a payment    |
-| `notification-service`   | Notification records and delivery status                     | The events that trigger notifications |
+| `notification-service`   | Notification records, read status and processed event IDs    | The events that trigger notifications |
 | `reconciliation-service` | Reconciliation runs and detected mismatches                  | Correction of financial records       |
 
 ## Boundaries that are easy to blur
@@ -69,6 +69,18 @@ entries unchanged.
 The fraud service returns a risk assessment. The payment service applies it to
 the payment.
 
+### Notifications
+
+The notification service learns everything it needs from payment events. It does not call the
+account service, so it knows account IDs but no names or addresses. It never decides
+anything about a payment, and a failed notification has no effect on one.
+
+### Events
+
+The producer of an event owns its format. The payment service states what happened to a
+payment, and the ledger service what was posted. Other services may store what they read, but
+such a copy is never authoritative. See [Kafka event contracts](kafka-event-contracts.md).
+
 ### Reconciliation
 
 The reconciliation service obtains payment and ledger information through events
@@ -87,9 +99,13 @@ but does not repair them.
 | `notification-service`   | None                             | Payment              |
 | `reconciliation-service` | Payment and ledger, when needed  | Payment and ledger   |
 
-The payment service does not call the fraud service yet. Kafka will be introduced in a
-later phase, with reliable publishing through an
-outbox and consumers that tolerate duplicate events.
+The payment service does not call the fraud service yet, and the reconciliation service does
+not consume events yet. The payment and ledger services publish through a
+[transactional outbox](transactional-outbox.md), and consumers tolerate duplicate events.
+
+The services share no business code. The only shared module is
+[`libs/transactional-outbox`](../../libs/transactional-outbox), which is purely technical. See
+[ADR 011](../adr/011-transactional-outbox.md#a-shared-library).
 
 The ledger service depends on the account service only to check accounts before it
 posts. Financial rules are enforced entirely within its own database, and reads and

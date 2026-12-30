@@ -17,8 +17,11 @@ Every deposit, transfer and reversal passes through one posting engine:
 6. Lock both balances, always in ledger account ID order.
 7. Check and update the balances.
 8. Insert the debit and credit entries.
-9. Commit. PostgreSQL checks that the transaction balances.
+9. Insert the event that announces the posting.
+10. Commit. PostgreSQL checks that the transaction balances and has its event.
 
+The event is sent to Kafka later, from the [outbox](transactional-outbox.md). Kafka is not
+involved in the posting.
 The account service is called before the database transaction opens, so a slow
 response never holds a lock.
 

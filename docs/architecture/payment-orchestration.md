@@ -146,4 +146,11 @@ not contain request bodies or descriptions.
 
 `X-Correlation-Id` is accepted from the client or generated, returned in the response,
 stored with the payment and sent to the account and ledger services. Recovery keeps
-using the original ID. The other two services do not log it yet.
+using the original ID. The ledger service logs it, and the account service does not yet.
+
+## Events
+
+Changes that matter to others are published as events, such as `PAYMENT_COMPLETED`. Each is
+stored in the transaction of the status change, and sending it to Kafka is a separate step.
+The answer to the client never waits for Kafka. See [Transactional outbox](transactional-outbox.md)
+and the [list of payment events](kafka-event-contracts.md#payment-events).

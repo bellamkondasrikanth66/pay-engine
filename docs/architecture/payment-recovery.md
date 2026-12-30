@@ -176,5 +176,6 @@ curl -s "http://localhost:8083/internal/v1/ledger/postings/{ledger_reference_id}
 - **Clocks:** leases and retries use each instance's own clock. If clocks differ, work may
   be taken over too early or too late, but the ownership check still prevents conflicting
   updates.
-- **Other services** learn about a payment only by asking. Events are planned for a later
-  phase.
+- **Events** do not take part in recovery. They tell other services about the result,
+  including `PAYMENT_PENDING_CONFIRMATION` and `PAYMENT_MANUAL_REVIEW` for open outcomes. See
+  [Kafka event contracts](kafka-event-contracts.md#payment-events).

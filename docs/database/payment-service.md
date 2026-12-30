@@ -100,7 +100,24 @@ erDiagram
         uuid refund_id FK, UK
         timestamptz created_at
     }
+
+    outbox_events {
+        uuid id PK
+        varchar aggregate_type
+        uuid aggregate_id
+        bigint aggregate_sequence
+        varchar event_type
+        jsonb payload
+        varchar status
+        integer attempt_count
+        timestamptz next_attempt_at
+        timestamptz published_at
+    }
 ```
+
+`outbox_events` holds the events that are published to Kafka. It has no foreign keys, because
+the shared outbox code knows nothing about payments. Some of its columns are left out here;
+[Transactional outbox](../architecture/transactional-outbox.md#storing-an-event) lists them all.
 
 Account and ledger IDs belong to other services, so they have no foreign keys.
 
@@ -133,6 +150,8 @@ ledger request may have been sent.
 | An unanswered ledger request is never called rejected or failed | `ck_payments_no_contradiction`, `ck_refunds_no_contradiction` |
 | A payment has at most one refund that succeeded or might    | `ux_refunds_one_per_payment`                      |
 | References and ledger identifiers are unique                | Unique constraints                                |
+| Events of one payment have a unique order                   | `uq_outbox_events_sequence`                       |
+| Waiting events can always be found                          | `ck_outbox_events_due`                            |
 | Amounts are positive, in USD and between two accounts       | Check constraints                                 |
 
 The allowed status changes are defined in Java, in `PaymentStatus` and
@@ -146,7 +165,8 @@ The allowed status changes are defined in Java, in `PaymentStatus` and
 | `payment_service` | Running the service | Read, insert, and update only columns that describe progress            |
 
 The running service cannot delete anything. It also cannot change a payment's accounts,
-amount or ledger identifiers, so a retry cannot turn into a different transfer.
+amount or ledger identifiers, so a retry cannot turn into a different transfer. In
+`outbox_events`, it can update only the columns that describe publication.
 
 ## Differences from a simpler design
 
@@ -167,6 +187,7 @@ amount or ledger identifiers, so a retry cannot turn into a different transfer.
 | `ix_payments_status`                                        | Payments with one status                |
 | `ix_refunds_payment`                                        | One payment's refunds                   |
 | `ix_payment_status_history_payment`                         | One payment's history                   |
+| `ix_outbox_events_due`, `ix_outbox_events_unpublished`      | The outbox publisher and its metrics    |
 
 ## Inspect the local database
 

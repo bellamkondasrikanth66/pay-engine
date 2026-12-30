@@ -12,7 +12,7 @@ all, even when requests are retried, services fail or events arrive twice.
 
 ## Current state
 
-Seven Spring Boot services build, start and expose `/actuator/health`. Three of them
+Seven Spring Boot services build, start and expose `/actuator/health`. Four of them
 have business functionality, each with its own PostgreSQL database:
 
 - The account service manages customers and accounts.
@@ -21,9 +21,11 @@ have business functionality, each with its own PostgreSQL database:
   [Financial transaction flow](financial-transaction-flow.md).
 - The payment service coordinates payments and full refunds, and recovers unfinished
   ones. See [Payment orchestration](payment-orchestration.md).
+- The notification service creates simulated notifications from payment events. See
+  [Event-driven architecture](event-driven-architecture.md).
 
-In the payment flow below, the gateway, the fraud check, the outbox and Kafka do not
-exist yet. Clients currently call the payment service directly.
+In the payment flow below, the gateway and the fraud check do not exist yet. Clients
+currently call the payment service directly.
 
 ## Payment flow
 
@@ -51,8 +53,9 @@ sequenceDiagram
     PAY--)K: Publish payment event from outbox
 ```
 
-Notification and reconciliation consume the published events. Neither is on the
-request path, so an outage in either does not block payments.
+The notification service consumes the published events, and the reconciliation service will
+do so too. Neither is on the request path, so an outage in either does not block payments.
+The ledger service publishes its postings through an outbox of its own.
 
 The payment service orchestrates the transfer, and the ledger service performs it.
 The API gateway may expose ledger data for reading, but external clients can never
@@ -77,9 +80,10 @@ initiate a ledger posting directly.
   request has no further financial effect. This is implemented for payments, refunds
   and ledger postings.
 - **Publishing events:** a service writes each event to an outbox table in the
-  same transaction as its state change, and a separate step publishes it.
+  same transaction as its state change, and a separate step publishes it. This is
+  implemented for the payment and ledger services.
 - **Consuming events:** delivery is at least once, so consumers must recognise
-  events they have already processed.
+  events they have already processed. This is implemented in the notification service.
 
 ## Ambiguous outcomes
 
@@ -118,7 +122,7 @@ sequenceDiagram
 
 ## Failure handling
 
-The first two rows are implemented. The others are planned.
+Everything except the reconciliation service is implemented.
 
 | Failure                                    | Intended behaviour                                                         |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
@@ -138,5 +142,6 @@ fraud checks are designed.
 - Identifiers are UUIDs and timestamps are stored in UTC.
 - Configuration comes from environment variables. Credentials are never stored
   in the repository.
-- A correlation ID follows each request through every service. So far, the payment
-  service creates and forwards it, and the other services do not log it yet.
+- A correlation ID follows each request through every service. The payment,
+  ledger and notification services log it, and events contain it. The account service does
+  not log it yet.
