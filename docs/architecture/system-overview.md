@@ -12,15 +12,18 @@ all, even when requests are retried, services fail or events arrive twice.
 
 ## Current state
 
-Seven Spring Boot services build, start and expose `/actuator/health`. Two of them
+Seven Spring Boot services build, start and expose `/actuator/health`. Three of them
 have business functionality, each with its own PostgreSQL database:
 
 - The account service manages customers and accounts.
 - The ledger service posts simulated deposits, transfers and reversals, and calls the
   account service to check accounts. See
   [Financial transaction flow](financial-transaction-flow.md).
+- The payment service coordinates payments and full refunds, and recovers unfinished
+  ones. See [Payment orchestration](payment-orchestration.md).
 
-The payment flow below does not exist yet.
+In the payment flow below, the gateway, the fraud check, the outbox and Kafka do not
+exist yet. Clients currently call the payment service directly.
 
 ## Payment flow
 
@@ -68,9 +71,11 @@ initiate a ledger posting directly.
   transfer commit in one transaction in the ledger service's database. This is
   implemented.
 - **Between services:** there are no distributed transactions. The payment
-  service tracks each payment's state and safely retries unfinished steps.
+  service tracks each payment's state and safely retries unfinished steps. This is
+  implemented.
 - **Duplicate requests:** idempotency keys are stored durably. Repeating a
-  request returns the original result.
+  request has no further financial effect. This is implemented for payments, refunds
+  and ledger postings.
 - **Publishing events:** a service writes each event to an outbox table in the
   same transaction as its state change, and a separate step publishes it.
 - **Consuming events:** delivery is at least once, so consumers must recognise
@@ -83,19 +88,18 @@ transfer and the response may then be lost, so the payment service cannot tell
 success from failure. Treating this as a failure could charge a customer for a
 failed payment, and repeating it blindly could move the money twice.
 
-The payment workflow must therefore be able to recover:
+The payment workflow therefore recovers in these steps:
 
 1. The payment service stores the transfer's identifier before calling the ledger.
 2. If the outcome is unknown, the payment stays unresolved. It is not marked as
    failed.
-3. The payment service repeats the request with the same identifier, including
+3. The payment service asks the ledger for a posting with that identifier, including
    after its own restart.
-4. The ledger recognises the identifier and returns the original result without
-   posting again.
+4. If there is none, it repeats the request with the same identifier. Should the first
+   request commit after all, the ledger recognises the identifier and does not post
+   again.
 
-The ledger's part, step 4, is implemented through
-[idempotency keys](../adr/006-durable-idempotency.md). The payment service's part is
-planned.
+This is implemented. [Payment recovery](payment-recovery.md) describes it in detail.
 
 ```mermaid
 sequenceDiagram
@@ -107,16 +111,18 @@ sequenceDiagram
     LED->>LED: Commit entries and balances
     LED--xPAY: Response lost
     Note over PAY: Outcome unknown, payment stays unresolved
-    PAY->>LED: Post transfer with the same ID
-    LED-->>PAY: Original result, nothing posted again
+    PAY->>LED: Find posting with this ID
+    LED-->>PAY: Original transaction
     PAY->>PAY: Complete payment
 ```
 
 ## Failure handling
 
+The first two rows are implemented. The others are planned.
+
 | Failure                                    | Intended behaviour                                                         |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
-| Transfer request times out                 | Outcome is unknown, so retry with the same transfer identifier             |
+| Transfer request times out                 | Outcome is unknown, so look it up and retry with the same identifier       |
 | Ledger unavailable                         | Payment stays incomplete and no money moves                                |
 | Kafka unavailable                          | Events wait in the outbox and payments continue                            |
 | Notification or reconciliation unavailable | Events are processed after recovery                                        |
@@ -132,4 +138,5 @@ fraud checks are designed.
 - Identifiers are UUIDs and timestamps are stored in UTC.
 - Configuration comes from environment variables. Credentials are never stored
   in the repository.
-- A correlation ID follows each request through every service.
+- A correlation ID follows each request through every service. So far, the payment
+  service creates and forwards it, and the other services do not log it yet.

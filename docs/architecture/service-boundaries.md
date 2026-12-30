@@ -1,7 +1,7 @@
 # Service boundaries
 
 This document defines what each service is responsible for and which data it
-owns. The account and ledger services follow these boundaries today. The other
+owns. The account, payment and ledger services follow these boundaries today. The other
 services have no business functionality yet, so their boundaries are the target
 design.
 
@@ -46,14 +46,13 @@ transfer. The ledger service decides whether the transfer is financially valid,
 and applies the debit and credit atomically in its own database.
 
 If the response to a transfer request is lost, only the ledger knows the outcome.
-The payment service has to
-[recover it](system-overview.md#ambiguous-outcomes) instead of assuming failure.
+The payment service [recovers it](payment-recovery.md) instead of assuming failure.
 
 ### Frozen accounts
 
 The account service records that an account is frozen. The ledger service checks the
 status before each deposit or transfer and refuses if it cannot. The payment service
-will also check it, to reject a payment early.
+also checks it, to reject a payment early.
 
 The ledger does not store the status. A freeze that happens while a transfer is being
 posted may therefore come too late to stop it. See
@@ -88,7 +87,8 @@ but does not repair them.
 | `notification-service`   | None                             | Payment              |
 | `reconciliation-service` | Payment and ledger, when needed  | Payment and ledger   |
 
-Kafka will be introduced in a later phase, with reliable publishing through an
+The payment service does not call the fraud service yet. Kafka will be introduced in a
+later phase, with reliable publishing through an
 outbox and consumers that tolerate duplicate events.
 
 The ledger service depends on the account service only to check accounts before it

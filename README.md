@@ -8,10 +8,10 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 3 are implemented.** The account service manages customers and
-accounts, and the ledger service holds their balances in a double-entry ledger. The
-other five services start and report their health but contain no business
-functionality yet.
+**Phases 1 to 4 are implemented.** The account service manages customers and
+accounts, the ledger service holds their balances in a double-entry ledger, and the
+payment service pays and refunds by coordinating the two. The other four services start
+and report their health but contain no business functionality yet.
 
 | Area                                                      | Status      |
 | --------------------------------------------------------- | ----------- |
@@ -19,14 +19,17 @@ functionality yet.
 | Local PostgreSQL with Docker Compose                      | Implemented |
 | Customer creation and retrieval                           | Implemented |
 | Account creation, retrieval, search, freeze and reactivate | Implemented |
-| OpenAPI documentation for the account and ledger services | Implemented |
+| OpenAPI documentation for these three services            | Implemented |
 | Double-entry ledger, balances and simulated deposits      | Implemented |
 | Atomic transfers and full reversals                       | Implemented |
 | Idempotent ledger postings                                | Implemented |
-| Payment workflow, refunds and payment idempotency         | Planned     |
+| Payment workflow, history, search and statistics          | Implemented |
+| Full refunds                                              | Implemented |
+| Idempotent payment and refund requests                    | Implemented |
+| Recovery from lost responses, outages and restarts        | Implemented |
 | Kafka events and notifications                            | Planned     |
 | Fraud detection and reconciliation                        | Planned     |
-| Gateway routing, rate limiting and correlation IDs        | Planned     |
+| Gateway routing and rate limiting                         | Planned     |
 | Financial dashboard and Simulation Lab                    | Planned     |
 | Metrics, tracing, CI/CD and deployment                    | Planned     |
 
@@ -45,13 +48,14 @@ There is no authentication. Run the services on your own machine only.
   diverge.
 - **Observability:** a payment can be traced across every service it touches.
 
-The ledger service already provides the first two, and idempotency for its own
-postings. The others are goals for the phases below.
+The first two are implemented, as are idempotent requests and recovery from failures of
+the account and ledger services. Events and complete tracing are goals for the phases
+below.
 
 ## Target architecture
 
-The diagram shows the planned system. Today only the account and ledger services
-have functionality.
+The diagram shows the planned system. Today the account, payment and ledger services and
+the calls between them exist.
 
 ```mermaid
 flowchart TB
@@ -83,16 +87,23 @@ Further reading:
 - [Service boundaries](docs/architecture/service-boundaries.md)
 - [Double-entry accounting](docs/architecture/double-entry-accounting.md)
 - [Financial transaction flow](docs/architecture/financial-transaction-flow.md)
+- [Payment orchestration](docs/architecture/payment-orchestration.md)
+- [Payment recovery](docs/architecture/payment-recovery.md)
 - [Account service API](docs/api/account-service.md)
 - [Ledger service API](docs/api/ledger-service.md)
+- [Payment service API](docs/api/payment-service.md)
 - [Account service database](docs/database/account-service.md)
 - [Ledger service database](docs/database/ledger-service.md)
+- [Payment service database](docs/database/payment-service.md)
 - [ADR 001: Microservices architecture](docs/adr/001-microservices-architecture.md)
 - [ADR 002: Ledger as the financial source of truth](docs/adr/002-ledger-as-financial-source-of-truth.md)
 - [ADR 003: Service database ownership](docs/adr/003-service-database-ownership.md)
 - [ADR 004: Double-entry accounting](docs/adr/004-double-entry-accounting.md)
 - [ADR 005: Financial concurrency control](docs/adr/005-financial-concurrency-control.md)
 - [ADR 006: Durable idempotency](docs/adr/006-durable-idempotency.md)
+- [ADR 007: Payment orchestration](docs/adr/007-payment-orchestration.md)
+- [ADR 008: Payment idempotency](docs/adr/008-payment-idempotency.md)
+- [ADR 009: Ambiguous outcome recovery](docs/adr/009-ambiguous-outcome-recovery.md)
 
 ## Services
 
@@ -106,8 +117,8 @@ Further reading:
 | `notification-service`   | 8085 | Asynchronous simulated notifications                         |
 | `reconciliation-service` | 8086 | Payment and ledger consistency verification                  |
 
-Only the account and ledger services implement their responsibilities so far. The
-frontend will use port 5173.
+Only the account, payment and ledger services implement their responsibilities so far.
+The frontend will use port 5173.
 
 ## Technology stack
 
@@ -187,27 +198,37 @@ set -a; source .env; set +a
 ./mvnw -pl services/ledger-service spring-boot:run
 ```
 
-Flyway creates or updates each service's tables during startup. In a third terminal:
+And the payment service in a third:
+
+```bash
+set -a; source .env; set +a
+./mvnw -pl services/payment-service spring-boot:run
+```
+
+Flyway creates or updates each service's tables during startup. In a fourth terminal:
 
 ```bash
 curl http://localhost:8081/actuator/health
+curl http://localhost:8082/actuator/health
 curl http://localhost:8083/actuator/health
 ```
 
 | Service | Swagger UI                              | API guide                                |
 | ------- | --------------------------------------- | ---------------------------------------- |
 | Account | <http://localhost:8081/swagger-ui.html> | [Examples](docs/api/account-service.md)  |
+| Payment | <http://localhost:8082/swagger-ui.html> | [Examples](docs/api/payment-service.md)  |
 | Ledger  | <http://localhost:8083/swagger-ui.html> | [Examples](docs/api/ledger-service.md)   |
 
-The [ledger guide](docs/api/ledger-service.md#try-it) walks through a deposit, a
-transfer and a reversal.
+The [payment guide](docs/api/payment-service.md#try-it) walks through a complete payment
+and refund. To see recovery at work, stop the ledger service, make a payment and start
+the ledger service again.
 
 ### Run another service
 
 The other services need no database or configuration:
 
 ```bash
-./mvnw -pl services/payment-service spring-boot:run
+./mvnw -pl services/fraud-service spring-boot:run
 ```
 
 ### Build and test
@@ -222,16 +243,21 @@ containers and never use the local development databases.
 | Command                                                     | Runs                                 |
 | ----------------------------------------------------------- | ------------------------------------ |
 | `./mvnw clean verify`                                       | Every test in every service          |
-| `./mvnw -pl services/ledger-service verify`                 | All tests of one service             |
-| `./mvnw -pl services/ledger-service test`                   | Unit tests of one service            |
+| `./mvnw -pl services/payment-service verify`                | All tests of one service             |
+| `./mvnw -pl services/payment-service test`                  | Unit tests of one service            |
+
+The payment service's integration tests replace the account and ledger services with
+local stubs, which can lose responses, refuse connections and answer slowly. They also
+cover crashes, restarts and several service instances sharing one database.
 
 ### Troubleshooting
 
 | Symptom                                       | Likely cause and fix                                                        |
 | --------------------------------------------- | --------------------------------------------------------------------------- |
 | `password authentication failed` at startup   | `.env` was not loaded into this shell. Repeat step 3.                       |
-| `password authentication failed` for the ledger service only | Its database does not exist yet. Repeat step 2.               |
-| `503 ACCOUNT_SERVICE_UNAVAILABLE`             | The ledger service cannot reach the account service. Start it on port 8081. |
+| `password authentication failed` for the ledger or payment service only | Its database does not exist yet. Repeat step 2.    |
+| `503 ACCOUNT_SERVICE_UNAVAILABLE`             | The account service cannot be reached. Start it on port 8081.               |
+| A payment stays in `RETRY_SCHEDULED`          | The account or ledger service cannot be reached. Start it and wait.         |
 | `address already in use` from Docker          | Another program uses the port. Change `POSTGRES_PORT` in `.env`.            |
 | `required variable ... is missing a value`    | `.env` does not exist. Repeat step 1.                                       |
 | `NoClassDefFoundError` or missing test classes | An IDE rebuilt `target` during the build. Run the command again.            |
@@ -261,7 +287,7 @@ pay-engine/
 | 1     | Project architecture and scaffolding                | Complete |
 | 2     | PostgreSQL and account service                      | Complete |
 | 3     | Double-entry ledger service                         | Complete |
-| 4     | Payment service and idempotency                     | Planned  |
+| 4     | Payment service and idempotency                     | Complete |
 | 5     | Kafka, transactional outbox and notifications       | Planned  |
 | 6     | Fraud detection engine                              | Planned  |
 | 7     | Failure recovery and reconciliation                 | Planned  |

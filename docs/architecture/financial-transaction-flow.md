@@ -1,7 +1,8 @@
 # Financial transaction flow
 
 This document follows a request through the ledger service and explains what happens
-when something fails. The payment service will call these endpoints in a later phase.
+when something fails. The payment service calls these endpoints, as described in
+[Payment orchestration](payment-orchestration.md).
 
 ## Steps of a posting
 
@@ -166,5 +167,5 @@ balance. A freeze would then take effect in a definite order with the postings.
 - Balances read through the API are correct when they are read and may change
   immediately afterwards. Only the check inside a posting is decisive.
 - A ledger posting is atomic only within the ledger. Coordinating it with a payment's
-  state is the payment service's task in a later phase.
+  state is the payment service's task. See [Payment recovery](payment-recovery.md).
 - The ledger cannot accept deposits or transfers while the account service is down.
