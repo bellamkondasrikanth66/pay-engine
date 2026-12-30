@@ -21,6 +21,8 @@ public enum ErrorCode {
     LEDGER_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Ledger account not found"),
     ACCOUNT_FROZEN(HttpStatus.UNPROCESSABLE_CONTENT, "Account frozen"),
     CURRENCY_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "Currency mismatch"),
+    /** Says deliberately little: the reason is for the operators and not for the payer. */
+    PAYMENT_DECLINED(HttpStatus.UNPROCESSABLE_CONTENT, "Payment declined"),
     INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_CONTENT, "Insufficient funds"),
     BALANCE_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_CONTENT, "Balance limit exceeded"),
     LEDGER_REQUEST_INVALID(HttpStatus.BAD_GATEWAY, "Ledger request invalid"),

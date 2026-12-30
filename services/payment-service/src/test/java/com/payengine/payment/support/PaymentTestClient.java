@@ -25,18 +25,23 @@ public class PaymentTestClient {
 
     private final LedgerStub ledger;
 
+    private final FraudServiceStub fraud;
+
     private final PaymentDatabase database;
 
-    PaymentTestClient(MockMvc mvc, AccountServiceStub accounts, LedgerStub ledger, PaymentDatabase database) {
+    PaymentTestClient(MockMvc mvc, AccountServiceStub accounts, LedgerStub ledger, FraudServiceStub fraud,
+            PaymentDatabase database) {
         this.mvc = mvc;
         this.accounts = accounts;
         this.ledger = ledger;
+        this.fraud = fraud;
         this.database = database;
     }
 
     /** Undoes what earlier tests left behind. Call this before each test. */
     public void reset() {
         ledger.behaveNormally();
+        fraud.behaveNormally();
         database.stopFailing();
         database.postponeUnfinishedWork();
     }

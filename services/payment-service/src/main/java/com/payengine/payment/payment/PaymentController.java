@@ -44,8 +44,8 @@ class PaymentController {
             description = "Repeating the request with the same key returns the same payment in its current state.")
     @ApiResponse(responseCode = "201", description = "The payment is complete")
     @ApiResponse(responseCode = "200", description = "An earlier request with this key completed the payment")
-    @ApiResponse(responseCode = "202", description = "The payment is stored and not finished yet. Follow the "
-            + "Location header, and do not send the payment again with another key")
+    @ApiResponse(responseCode = "202", description = "The payment is stored and not finished yet, or it is held "
+            + "for review. Follow the Location header, and do not send the payment again with another key")
     @ApiResponse(responseCode = "400", ref = "BadRequest")
     @ApiResponse(responseCode = "404", ref = "AccountNotFound")
     @ApiResponse(responseCode = "409", ref = "Conflict")

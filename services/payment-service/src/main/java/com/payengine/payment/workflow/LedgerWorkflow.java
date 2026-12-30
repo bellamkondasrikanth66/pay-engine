@@ -175,7 +175,7 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
 
     /** Tries again later, or gives up if this was the last automatic attempt. */
     protected void postpone(T work, ServiceResult<?> result) {
-        if (work.getRetryCount() >= recovery.maxAttempts()) {
+        if (isLastAttempt(work)) {
             giveUp(work, result);
             return;
         }
@@ -187,6 +187,10 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
         else {
             work.awaitConfirmation(cause.at().plus(delay), cause);
         }
+    }
+
+    protected boolean isLastAttempt(T work) {
+        return work.getRetryCount() >= recovery.maxAttempts();
     }
 
     /** Only work whose every request certainly had no effect may be called failed. */

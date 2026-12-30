@@ -10,9 +10,11 @@ import java.util.stream.IntStream;
 
 import com.jayway.jsonpath.JsonPath;
 import com.payengine.outbox.OutboxPublisher;
+import com.payengine.payment.client.FraudDecision;
 import com.payengine.payment.recovery.RecoveryWorker;
 import com.payengine.payment.support.AccountServiceStub;
 import com.payengine.payment.support.EventContract;
+import com.payengine.payment.support.FraudServiceStub;
 import com.payengine.payment.support.IntegrationTest;
 import com.payengine.payment.support.LedgerStub;
 import com.payengine.payment.support.LedgerStub.Fault;
@@ -64,6 +66,9 @@ class PaymentEventPublicationIT {
     private LedgerStub ledger;
 
     @Autowired
+    private FraudServiceStub fraud;
+
+    @Autowired
     private PaymentDatabase database;
 
     @Autowired
@@ -102,6 +107,9 @@ class PaymentEventPublicationIT {
         payments.refund(ids.get(1));
         ledger.failNext(new Fault.Problem(422, "INSUFFICIENT_FUNDS"));
         ids.add(payments.pay("200").get("$.payment.id"));
+        fraud.decide(FraudDecision.REVIEW);
+        String held = payments.pay("200").id();
+        fraud.decide(FraudDecision.ALLOW);
         // Three operations that end after all retries: refund review, payment review and failures.
         ids.add(payments.pay("200").id());
         ids.add(payments.pay("200").id());
@@ -117,6 +125,8 @@ class PaymentEventPublicationIT {
             clock.advance(recovery.maxDelay());
             worker.recoverDueWork();
         }
+
+        ids.add(held);
 
         publishAll();
 

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.payengine.payment.client.FraudDecision;
 import com.payengine.payment.money.Currency;
 import com.payengine.payment.money.Money;
 import com.payengine.payment.workflow.Cause;
@@ -12,6 +13,7 @@ import com.payengine.payment.workflow.LedgerOperation;
 import com.payengine.payment.workflow.References;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -41,6 +43,10 @@ public class Payment extends LedgerOperation {
 
     private UUID ledgerTransactionId;
 
+    /** Null until the payment has been screened. */
+    @Embedded
+    private FraudAssessment fraudAssessment;
+
     /** Only ever added to. It is saved with the payment, so the two cannot disagree. */
     @OneToMany(mappedBy = "payment", cascade = CascadeType.PERSIST)
     private List<PaymentStatusChange> history = new ArrayList<>();
@@ -61,6 +67,24 @@ public class Payment extends LedgerOperation {
 
     void startValidation(Cause cause) {
         changeStatus(PaymentStatus.VALIDATING, cause);
+    }
+
+    void recordFraudAssessment(FraudAssessment assessment) {
+        if (fraudAssessment != null) {
+            throw new IllegalStateException("Payment " + paymentReference + " was already assessed");
+        }
+        fraudAssessment = assessment;
+    }
+
+    /** Whether the fraud service has approved the payment. This never expires. */
+    boolean isApproved() {
+        return fraudAssessment != null && fraudAssessment.decision() == FraudDecision.ALLOW;
+    }
+
+    /** Stops the payment until someone has looked at it. Nothing was sent to the ledger. */
+    void holdForFraudReview(Cause cause) {
+        closeUnsuccessfully(cause);
+        changeStatus(PaymentStatus.FRAUD_REVIEW, cause);
     }
 
     public void startRefund(Cause cause) {

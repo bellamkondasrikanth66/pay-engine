@@ -22,6 +22,7 @@ public record ServiceCall<T>(OperationType operation, ServiceResult<T> result, I
 
     public enum OperationType {
         ACCOUNT_VALIDATION,
+        FRAUD_ASSESSMENT,
         LEDGER_TRANSFER,
         LEDGER_REVERSAL,
         LEDGER_LOOKUP

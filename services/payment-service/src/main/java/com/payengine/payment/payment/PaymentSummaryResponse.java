@@ -15,6 +15,7 @@ public record PaymentSummaryResponse(
         @Schema(description = "Ended by a technical problem, with no money moved") long failedPayments,
         @Schema(description = "Not finished yet") long pendingPayments,
         @Schema(description = "Outcome could not be established automatically") long manualReviewPayments,
+        @Schema(description = "Held before any money moved, because of the fraud screening") long fraudReviewPayments,
         @Schema(description = "Sum of all confirmed transfers, including those refunded later", example = "700.00")
         BigDecimal totalProcessedAmount,
         @Schema(description = "Sum of all confirmed refunds", example = "200.00") BigDecimal totalRefundedAmount,

@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.UUID;
 
 import com.payengine.payment.support.AccountServiceStub;
+import com.payengine.payment.client.FraudDecision;
+import com.payengine.payment.support.FraudServiceStub;
 import com.payengine.payment.support.IntegrationTest;
 import com.payengine.payment.support.LedgerStub;
 import com.payengine.payment.support.LedgerStub.Fault;
@@ -35,6 +37,9 @@ class PaymentQueryIT {
 
     @Autowired
     private LedgerStub ledger;
+
+    @Autowired
+    private FraudServiceStub fraud;
 
     @Autowired
     private MutableClock clock;
@@ -179,13 +184,15 @@ class PaymentQueryIT {
         pay("1000");
         ledger.failNext(new Fault.Problem(409, "DUPLICATE_REFERENCE"));
         pay("1000");
+        fraud.decide(FraudDecision.REVIEW);
+        pay("1000");
 
         Response summary = summary();
 
-        assertThat(summary.body()).contains("\"totalPayments\":7", "\"completedPayments\":2",
+        assertThat(summary.body()).contains("\"totalPayments\":8", "\"completedPayments\":2",
                 "\"refundedPayments\":1", "\"rejectedPayments\":1", "\"failedPayments\":1", "\"pendingPayments\":1",
-                "\"manualReviewPayments\":1", "\"totalProcessedAmount\":180.50", "\"totalRefundedAmount\":30.00",
-                "\"netProcessedAmount\":150.50", "\"successRate\":60.00");
+                "\"manualReviewPayments\":1", "\"fraudReviewPayments\":1", "\"totalProcessedAmount\":180.50",
+                "\"totalRefundedAmount\":30.00", "\"netProcessedAmount\":150.50", "\"successRate\":60.00");
     }
 
     @Test

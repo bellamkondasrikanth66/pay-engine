@@ -120,7 +120,8 @@ class RefundService {
                     "This payment was already refunded.");
             case REJECTED, FAILED -> throw new PaymentException(ErrorCode.REFUND_NOT_ALLOWED,
                     "No money moved for this payment, so there is nothing to refund.");
-            case INITIATED, VALIDATING, PROCESSING, RETRY_SCHEDULED, PENDING_CONFIRMATION, MANUAL_REVIEW ->
+            case INITIATED, VALIDATING, PROCESSING, RETRY_SCHEDULED, PENDING_CONFIRMATION, MANUAL_REVIEW,
+                    FRAUD_REVIEW ->
                     throw new PaymentException(ErrorCode.INVALID_PAYMENT_STATE,
                             "The outcome of this payment is not settled, so it cannot be refunded now.");
         }

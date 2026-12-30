@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import static com.payengine.payment.payment.PaymentStatus.COMPLETED;
 import static com.payengine.payment.payment.PaymentStatus.FAILED;
+import static com.payengine.payment.payment.PaymentStatus.FRAUD_REVIEW;
 import static com.payengine.payment.payment.PaymentStatus.INITIATED;
 import static com.payengine.payment.payment.PaymentStatus.MANUAL_REVIEW;
 import static com.payengine.payment.payment.PaymentStatus.PENDING_CONFIRMATION;
@@ -32,7 +33,7 @@ class PaymentStatusTest {
 
     private static final Map<PaymentStatus, Set<PaymentStatus>> ALLOWED = Map.ofEntries(
             Map.entry(INITIATED, Set.of(VALIDATING, FAILED)),
-            Map.entry(VALIDATING, Set.of(PROCESSING, REJECTED, RETRY_SCHEDULED, FAILED)),
+            Map.entry(VALIDATING, Set.of(PROCESSING, REJECTED, RETRY_SCHEDULED, FAILED, FRAUD_REVIEW)),
             Map.entry(PROCESSING,
                     Set.of(COMPLETED, REJECTED, FAILED, RETRY_SCHEDULED, PENDING_CONFIRMATION, MANUAL_REVIEW)),
             Map.entry(RETRY_SCHEDULED, Set.of(VALIDATING, FAILED)),
@@ -42,7 +43,8 @@ class PaymentStatusTest {
             Map.entry(REJECTED, Set.of()),
             Map.entry(FAILED, Set.of()),
             Map.entry(REFUNDED, Set.of()),
-            Map.entry(MANUAL_REVIEW, Set.of()));
+            Map.entry(MANUAL_REVIEW, Set.of()),
+            Map.entry(FRAUD_REVIEW, Set.of()));
 
     @ParameterizedTest
     @EnumSource

@@ -47,6 +47,11 @@ class TestInfrastructure {
         return new LedgerStub();
     }
 
+    @Bean(destroyMethod = "close")
+    FraudServiceStub fraudService() {
+        return new FraudServiceStub();
+    }
+
     @Bean
     @Primary
     MutableClock testClock() {
@@ -55,7 +60,7 @@ class TestInfrastructure {
 
     @Bean
     DynamicPropertyRegistrar connections(PostgreSQLContainer postgres, WireMockServer accountService,
-            LedgerStub ledgerService) {
+            LedgerStub ledgerService, FraudServiceStub fraudService) {
         return registry -> {
             registry.add("PAYMENT_DB_HOST", postgres::getHost);
             registry.add("POSTGRES_PORT", () -> postgres.getMappedPort(5432));
@@ -63,8 +68,10 @@ class TestInfrastructure {
             registry.add("PAYMENT_DB_OWNER_PASSWORD", () -> "test");
             registry.add("ACCOUNT_SERVICE_URL", accountService::baseUrl);
             registry.add("LEDGER_SERVICE_URL", ledgerService::url);
+            registry.add("FRAUD_SERVICE_URL", fraudService::url);
             // Generous, so that a busy machine does not look like an unavailable service.
             registry.add("payengine.account-service.response-timeout", () -> "20s");
+            registry.add("payengine.fraud-service.response-timeout", () -> "20s");
             registry.add("payengine.ledger-service.response-timeout", () -> "20s");
         };
     }

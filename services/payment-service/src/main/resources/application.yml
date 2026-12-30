@@ -42,6 +42,11 @@ payengine:
     url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
     connect-timeout: 1s
     response-timeout: 2s
+  fraud-service:
+    url: ${FRAUD_SERVICE_URL:http://localhost:8084}
+    connect-timeout: 1s
+    # Longer than the fraud service waits for its own locks, so that a busy service can say so.
+    response-timeout: 5s
   ledger-service:
     url: ${LEDGER_SERVICE_URL:http://localhost:8083}
     connect-timeout: 1s
@@ -56,7 +61,7 @@ payengine:
     max-attempts: ${PAYMENT_RECOVERY_MAX_ATTEMPTS:10}
     initial-delay: ${PAYMENT_RECOVERY_INITIAL_DELAY:2s}
     max-delay: ${PAYMENT_RECOVERY_MAX_DELAY:5m}
-    # Must be longer than the calls of one attempt, which take at most 22 seconds.
+    # Must be longer than the calls of one attempt, which take at most 23 seconds.
     lease-duration: ${PAYMENT_RECOVERY_LEASE_DURATION:60s}
 
   # Reliability settings of the outbox are fixed in the transactional-outbox module.

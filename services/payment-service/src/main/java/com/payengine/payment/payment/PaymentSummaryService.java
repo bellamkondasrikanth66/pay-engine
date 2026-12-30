@@ -30,8 +30,8 @@ class PaymentSummaryService {
      */
     PaymentSummaryResponse summarize(PaymentSummaryRequest period) {
         return jdbc.sql("""
-                SELECT total, completed, refunded, rejected, failed, manual_review,
-                       total - completed - refunded - rejected - failed - manual_review AS pending,
+                SELECT total, completed, refunded, rejected, failed, manual_review, fraud_review,
+                       total - completed - refunded - rejected - failed - manual_review - fraud_review AS pending,
                        processed_amount, refunded_amount, processed_amount - refunded_amount AS net_amount,
                        ROUND(100.0 * succeeded / NULLIF(succeeded + rejected + failed, 0), 2) AS success_rate
                 FROM (
@@ -41,6 +41,7 @@ class PaymentSummaryService {
                            COUNT(*) FILTER (WHERE status = 'REJECTED') AS rejected,
                            COUNT(*) FILTER (WHERE status = 'FAILED') AS failed,
                            COUNT(*) FILTER (WHERE status = 'MANUAL_REVIEW') AS manual_review,
+                           COUNT(*) FILTER (WHERE status = 'FRAUD_REVIEW') AS fraud_review,
                            COUNT(completed_at) AS succeeded,
                            COALESCE(SUM(amount) FILTER (WHERE completed_at IS NOT NULL), 0.00) AS processed_amount,
                            COALESCE(SUM(amount) FILTER (WHERE status = 'REFUNDED'), 0.00) AS refunded_amount
@@ -58,6 +59,7 @@ class PaymentSummaryService {
                         row.getLong("failed"),
                         row.getLong("pending"),
                         row.getLong("manual_review"),
+                        row.getLong("fraud_review"),
                         row.getObject("processed_amount", BigDecimal.class),
                         row.getObject("refunded_amount", BigDecimal.class),
                         row.getObject("net_amount", BigDecimal.class),

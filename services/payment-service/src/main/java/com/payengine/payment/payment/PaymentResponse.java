@@ -16,7 +16,7 @@ public record PaymentResponse(
         Currency currency,
         String description,
         PaymentStatus status,
-        @Schema(description = "Why the payment was rejected, failed or needs review; otherwise null",
+        @Schema(description = "Why the payment was rejected, failed or is under review; otherwise null",
                 example = "INSUFFICIENT_FUNDS") String failureCode,
         String failureReason,
         Instant createdAt,

@@ -151,7 +151,8 @@ public abstract class LedgerOperation {
         failureReason = cause.description();
     }
 
-    private void closeUnsuccessfully(Cause cause) {
+    /** Ends automatic processing without a confirmed ledger transaction. */
+    protected void closeUnsuccessfully(Cause cause) {
         close(cause);
         recordFailure(cause);
     }

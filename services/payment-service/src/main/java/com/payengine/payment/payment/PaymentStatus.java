@@ -6,7 +6,7 @@ import java.util.Set;
 public enum PaymentStatus {
     /** Stored, and nothing else has happened yet. */
     INITIATED,
-    /** The accounts are being checked. */
+    /** The accounts are being checked and the payment is being screened for fraud. */
     VALIDATING,
     /** A ledger request is about to be sent or has been sent. */
     PROCESSING,
@@ -25,12 +25,14 @@ public enum PaymentStatus {
     /** The ledger confirmed the refund. */
     REFUNDED,
     /** Automatic processing could not establish the outcome. */
-    MANUAL_REVIEW;
+    MANUAL_REVIEW,
+    /** Held before anything was sent to the ledger, so it is certain that no money moved. */
+    FRAUD_REVIEW;
 
     public Set<PaymentStatus> next() {
         return switch (this) {
             case INITIATED -> Set.of(VALIDATING, FAILED);
-            case VALIDATING -> Set.of(PROCESSING, REJECTED, RETRY_SCHEDULED, FAILED);
+            case VALIDATING -> Set.of(PROCESSING, REJECTED, RETRY_SCHEDULED, FAILED, FRAUD_REVIEW);
             case PROCESSING -> Set.of(COMPLETED, REJECTED, FAILED, RETRY_SCHEDULED, PENDING_CONFIRMATION,
                     MANUAL_REVIEW);
             case RETRY_SCHEDULED -> Set.of(VALIDATING, FAILED);
@@ -39,7 +41,7 @@ public enum PaymentStatus {
             case COMPLETED -> Set.of(REFUND_PENDING);
             // Back to COMPLETED if the refund is refused.
             case REFUND_PENDING -> Set.of(REFUNDED, COMPLETED, MANUAL_REVIEW);
-            case REJECTED, FAILED, REFUNDED, MANUAL_REVIEW -> Set.of();
+            case REJECTED, FAILED, REFUNDED, MANUAL_REVIEW, FRAUD_REVIEW -> Set.of();
         };
     }
 }

@@ -81,8 +81,8 @@ class PaymentRecoveryIT {
         assertThat(ledger.postingRequestsFor(source)).hasSize(1);
         assertThat(payments.history(id)).containsExactly(
                 "INITIATED", "VALIDATING", "PROCESSING", "PENDING_CONFIRMATION", "COMPLETED");
-        assertThat(database.attempts(id)).containsExactly("ACCOUNT_VALIDATION SUCCEEDED", "LEDGER_TRANSFER UNKNOWN",
-                "LEDGER_LOOKUP SUCCEEDED");
+        assertThat(database.attempts(id)).containsExactly("ACCOUNT_VALIDATION SUCCEEDED",
+                "FRAUD_ASSESSMENT SUCCEEDED", "LEDGER_TRANSFER UNKNOWN", "LEDGER_LOOKUP SUCCEEDED");
     }
 
     @Test

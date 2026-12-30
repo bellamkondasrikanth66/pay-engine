@@ -66,7 +66,8 @@ class PaymentCreationIT {
         assertThat(payments.history(response.id()))
                 .containsExactly("INITIATED", "VALIDATING", "PROCESSING", "COMPLETED");
         assertThat(database.attempts(response.id()))
-                .containsExactly("ACCOUNT_VALIDATION SUCCEEDED", "LEDGER_TRANSFER SUCCEEDED");
+                .containsExactly("ACCOUNT_VALIDATION SUCCEEDED", "FRAUD_ASSESSMENT SUCCEEDED",
+                        "LEDGER_TRANSFER SUCCEEDED");
     }
 
     @Test

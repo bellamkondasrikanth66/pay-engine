@@ -29,6 +29,11 @@ class ServiceClientConfiguration {
     }
 
     @Bean
+    RestClient fraudServiceHttp(RestClient.Builder builder, ServiceProperties services) {
+        return build(builder, "fraud-service", services.fraudService());
+    }
+
+    @Bean
     RestClient ledgerServiceHttp(RestClient.Builder builder, ServiceProperties services) {
         return build(builder, "ledger-service", services.ledgerService());
     }

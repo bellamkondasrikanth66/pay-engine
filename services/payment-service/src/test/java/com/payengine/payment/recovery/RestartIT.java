@@ -129,7 +129,7 @@ class RestartIT {
                 .initializers(context -> ((GenericApplicationContext) context).registerBean("testClock",
                         Clock.class, () -> clock, definition -> definition.setPrimary(true)));
         for (String name : new String[] {"PAYMENT_DB_HOST", "POSTGRES_PORT", "PAYMENT_DB_PASSWORD",
-                "PAYMENT_DB_OWNER_PASSWORD", "ACCOUNT_SERVICE_URL", "LEDGER_SERVICE_URL"}) {
+                "PAYMENT_DB_OWNER_PASSWORD", "ACCOUNT_SERVICE_URL", "LEDGER_SERVICE_URL", "FRAUD_SERVICE_URL"}) {
             application.properties(name + "=" + environment.getRequiredProperty(name));
         }
         return application.run("--server.port=0", "--payengine.recovery.poll-interval=100ms",

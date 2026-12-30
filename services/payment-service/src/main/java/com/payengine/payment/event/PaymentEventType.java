@@ -14,6 +14,8 @@ enum PaymentEventType {
     /** The outcome is open. This is neither a success nor a failure. */
     PAYMENT_PENDING_CONFIRMATION,
     PAYMENT_MANUAL_REVIEW,
+    /** Held before any money could move. */
+    PAYMENT_FRAUD_REVIEW,
     REFUND_INITIATED,
     REFUND_COMPLETED,
     REFUND_REJECTED,
@@ -30,6 +32,7 @@ enum PaymentEventType {
             case FAILED -> PAYMENT_FAILED;
             case PENDING_CONFIRMATION -> PAYMENT_PENDING_CONFIRMATION;
             case MANUAL_REVIEW -> PAYMENT_MANUAL_REVIEW;
+            case FRAUD_REVIEW -> PAYMENT_FRAUD_REVIEW;
             case VALIDATING, PROCESSING, RETRY_SCHEDULED, REFUND_PENDING, REFUNDED -> null;
         });
     }

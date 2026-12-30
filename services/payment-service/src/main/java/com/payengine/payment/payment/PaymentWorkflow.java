@@ -5,13 +5,17 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.payengine.payment.client.AccountClient;
+import com.payengine.payment.client.AssessmentCommand;
 import com.payengine.payment.client.CallOutcome;
 import com.payengine.payment.client.ExternalAccount;
+import com.payengine.payment.client.ExternalAssessment;
+import com.payengine.payment.client.FraudClient;
 import com.payengine.payment.client.LedgerClient;
 import com.payengine.payment.client.LedgerTransaction;
 import com.payengine.payment.client.ServiceResult;
 import com.payengine.payment.client.TransferCommand;
 import com.payengine.payment.event.PaymentEvents;
+import com.payengine.payment.exception.ErrorCode;
 import com.payengine.payment.workflow.Lease;
 import com.payengine.payment.workflow.LedgerWorkflow;
 import com.payengine.payment.workflow.ServiceCall;
@@ -20,22 +24,28 @@ import com.payengine.payment.workflow.WorkflowSupport;
 
 import org.springframework.stereotype.Component;
 
-/** Checks the accounts and has the ledger transfer the money. */
+/** Checks the accounts, has the payment screened for fraud, and has the ledger transfer the money. */
 @Component
 public class PaymentWorkflow extends LedgerWorkflow<Payment> {
 
     private final AccountClient accounts;
 
+    private final FraudClient fraud;
+
     private final PaymentEvents events;
 
-    PaymentWorkflow(PaymentRepository payments, AccountClient accounts, LedgerClient ledger,
-            PaymentEvents events, WorkflowSupport support) {
+    PaymentWorkflow(PaymentRepository payments, AccountClient accounts, FraudClient fraud,
+            LedgerClient ledger, PaymentEvents events, WorkflowSupport support) {
         super(payments, ledger, support);
         this.accounts = accounts;
+        this.fraud = fraud;
         this.events = events;
     }
 
-    /** Runs again on every retry, because an account may have been frozen in the meantime. */
+    /**
+     * Runs again on every retry, because an account may have been frozen in the meantime. An
+     * approval is kept, so a payment that waits for the ledger is not screened twice.
+     */
     @Override
     protected Optional<List<ServiceCall<?>>> prepare(Payment payment, Lease lease) {
         if (payment.getStatus() != PaymentStatus.VALIDATING) {
@@ -46,7 +56,7 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
                 () -> checkAccounts(payment));
         ServiceResult<ExternalAccount> result = check.result();
         if (result.succeeded()) {
-            return Optional.of(List.of(check));
+            return payment.isApproved() ? Optional.of(List.of(check)) : screen(payment, lease, check);
         }
         update(payment, lease, List.of(check), current -> {
             if (result.outcome() == CallOutcome.REJECTED) {
@@ -57,6 +67,52 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
             }
         });
         return Optional.empty();
+    }
+
+    /** Continues only with an approval. Without an answer the payment waits: it is never sent unscreened. */
+    private Optional<List<ServiceCall<?>>> screen(Payment payment, Lease lease, ServiceCall<?> accountCheck) {
+        ServiceCall<ExternalAssessment> screening = ServiceCall.make(OperationType.FRAUD_ASSESSMENT, clock(),
+                () -> fraud.assess(new AssessmentCommand(payment.getId(), payment.getSourceAccountId(),
+                        payment.getDestinationAccountId(), payment.getAmount().amount(),
+                        payment.getCurrency().name())));
+        ServiceResult<ExternalAssessment> result = screening.result();
+        boolean[] approved = new boolean[1];
+        update(payment, lease, List.of(accountCheck, screening), current -> {
+            if (result.succeeded()) {
+                applyDecision(current, FraudAssessment.of(result.value()));
+            }
+            else {
+                handleMissingAssessment(current, result);
+            }
+            approved[0] = current.isApproved();
+        });
+        return approved[0] ? Optional.of(List.of()) : Optional.empty();
+    }
+
+    /** The assessment and its consequence are stored in one transaction. */
+    private void applyDecision(Payment payment, FraudAssessment assessment) {
+        payment.recordFraudAssessment(assessment);
+        switch (assessment.decision()) {
+            case ALLOW -> { }
+            // The texts reach the customer, so they say nothing about the rules.
+            case REVIEW -> payment.holdForFraudReview(cause("FRAUD_REVIEW_REQUIRED",
+                    "The payment is held for review. No money was moved."));
+            case BLOCK -> reject(payment, ServiceResult.unsuccessful(CallOutcome.REJECTED, null,
+                    ErrorCode.PAYMENT_DECLINED.name(), "The payment was declined. No money was moved."));
+        }
+    }
+
+    private void handleMissingAssessment(Payment payment, ServiceResult<ExternalAssessment> result) {
+        if (result.outcome() == CallOutcome.CONFLICT || result.outcome() == CallOutcome.INVALID_REQUEST) {
+            payment.holdForFraudReview(cause(result.errorCode(), result.message()));
+        }
+        else if (isLastAttempt(payment)) {
+            payment.holdForFraudReview(cause(result.errorCode(),
+                    "The payment could not be screened in time and is held for review. No money was moved."));
+        }
+        else {
+            postpone(payment, result);
+        }
     }
 
     /** Returns the first problem, or the destination account if there is none. */
