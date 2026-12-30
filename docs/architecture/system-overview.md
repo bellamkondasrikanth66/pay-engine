@@ -1,0 +1,86 @@
+# System overview
+
+This document describes the target architecture of PayEngine. Unless a section
+says otherwise, it describes planned behaviour. The
+[README](../../README.md#implementation-status) lists what is implemented.
+
+## Purpose
+
+PayEngine simulates moving virtual money between accounts. Its main concern is
+correctness: a payment must have its financial effect exactly once, or not at
+all, even when requests are retried, services fail or events arrive twice.
+
+## Current state
+
+Seven Spring Boot services build, start and expose `/actuator/health`. They do
+not communicate with each other, store data or expose business APIs.
+
+## Payment flow
+
+```mermaid
+sequenceDiagram
+    actor Client
+    participant GW as api-gateway
+    participant PAY as payment-service
+    participant ACC as account-service
+    participant FRA as fraud-service
+    participant LED as ledger-service
+    participant K as Kafka
+
+    Client->>GW: Create payment with idempotency key
+    GW->>PAY: Forward with correlation ID
+    PAY->>PAY: Record payment and idempotency key
+    PAY->>ACC: Check account status
+    PAY->>FRA: Assess risk
+    PAY->>LED: Post transfer
+    LED->>LED: Write debit, credit and balances atomically
+    LED-->>PAY: Transfer posted
+    PAY->>PAY: Complete payment and write outbox event
+    PAY-->>Client: Payment result
+    PAY--)K: Publish payment event from outbox
+```
+
+Notification and reconciliation consume the published events. Neither is on the
+request path, so an outage in either does not block payments.
+
+## Communication
+
+| Style             | Used when                                       | Examples                              |
+| ----------------- | ----------------------------------------------- | ------------------------------------- |
+| Synchronous HTTP  | The caller needs the answer in order to proceed | Account check, risk check, transfer   |
+| Kafka events      | Other services react to something that happened | Notifications, reconciliation         |
+
+## Consistency
+
+- **Within the ledger:** the debit entry, credit entry and balance updates of a
+  transfer commit in one PostgreSQL transaction.
+- **Between services:** there are no distributed transactions. The payment
+  service tracks each payment's state and safely retries unfinished steps.
+- **Duplicate requests:** idempotency keys are stored durably. Repeating a
+  request returns the original result.
+- **Publishing events:** a service writes each event to an outbox table in the
+  same transaction as its state change, and a separate step publishes it.
+- **Consuming events:** delivery is at least once, so consumers must recognise
+  events they have already processed.
+
+## Failure handling
+
+| Failure                                    | Intended behaviour                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------- |
+| Transfer request times out                 | Outcome is unknown, so retry with the same transfer identifier             |
+| Ledger unavailable                         | Payment stays incomplete and no money moves                                |
+| Kafka unavailable                          | Events wait in the outbox and payments continue                            |
+| Notification or reconciliation unavailable | Events are processed after recovery                                        |
+| Payment and ledger disagree                | Reconciliation reports the mismatch and does not change financial records  |
+
+How payments behave when the fraud service is unavailable will be decided when
+fraud checks are designed.
+
+## Shared conventions
+
+- Monetary values use `BigDecimal`, never `float` or `double`.
+- USD is the only supported currency at first.
+- Identifiers are UUIDs and timestamps are stored in UTC.
+- Configuration comes from environment variables. Credentials are never stored
+  in the repository.
+- A correlation ID follows each request through every service.
