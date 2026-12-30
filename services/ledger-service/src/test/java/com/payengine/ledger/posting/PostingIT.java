@@ -79,6 +79,22 @@ class PostingIT {
     }
 
     @Test
+    void rejectsBalanceAboveTheLimit() {
+        UUID account = ledger.openAccount("0");
+        String remaining = new BigDecimal("99999999999999999.99").subtract(fundingBalance()).toPlainString();
+        Response largest = ledger.deposit(account, remaining);
+        assertThat(largest.status()).isEqualTo(201);
+        try {
+            ledger.deposit(account, "0.01").assertProblem(422, "BALANCE_LIMIT_EXCEEDED");
+            assertThat(ledger.balance(account)).isEqualTo(remaining);
+        }
+        finally {
+            // The funding account is shared, so make room for the other tests again.
+            assertThat(ledger.reverse(largest.id()).status()).isEqualTo(201);
+        }
+    }
+
+    @Test
     void rejectsUnsupportedCurrency() {
         UUID account = ledger.openAccount("0");
 
