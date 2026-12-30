@@ -58,6 +58,17 @@ spring:
       use-big-decimal-for-floats: true
 
 payengine:
+  services:
+    payment:
+      url: ${PAYMENT_SERVICE_URL:http://localhost:8082}
+      connect-timeout: 1s
+      response-timeout: 5s
+    ledger:
+      url: ${LEDGER_SERVICE_URL:http://localhost:8083}
+      connect-timeout: 1s
+      # The integrity check reads the whole journal.
+      response-timeout: 10s
+
   verification:
     enabled: ${RECONCILIATION_VERIFICATION_ENABLED:true}
     # A payment and its ledger transaction are committed at different times. A difference

@@ -22,7 +22,7 @@ public enum PaymentStatus {
         this.expectation = expectation;
     }
 
-    Expectation expectation() {
+    public Expectation expectation() {
         return expectation;
     }
 

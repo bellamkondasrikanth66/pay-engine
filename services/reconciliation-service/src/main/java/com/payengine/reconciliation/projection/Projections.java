@@ -25,7 +25,7 @@ import org.springframework.stereotype.Repository;
  * and the time of the change decides between two answers.
  */
 @Repository
-public class Projections {
+public class Projections implements EvidenceSource {
 
     private static final String PAYMENTS = "SELECT * FROM payment_snapshots payment ";
 
@@ -168,6 +168,7 @@ public class Projections {
                 .update();
     }
 
+    @Override
     public Optional<PaymentSnapshot> findPayment(UUID id) {
         return withRefunds(jdbc.sql(PAYMENTS + "WHERE payment.payment_id = :id").param("id", id)
                 .query(Projections::toPayment).list()).stream().findFirst();
@@ -178,7 +179,7 @@ public class Projections {
                 .query(Projections::toTransaction).optional();
     }
 
-    /** The payments that know one of the transactions, as their transfer or through a refund. */
+    @Override
     public List<PaymentSnapshot> findClaiming(Collection<UUID> references, Collection<UUID> transactions) {
         return withRefunds(jdbc.sql(PAYMENTS + """
                 WHERE payment.ledger_reference_id = ANY(:references)
@@ -194,7 +195,7 @@ public class Projections {
                 .query(Projections::toPayment).list());
     }
 
-    /** The transactions with one of the references or IDs, and whatever reverses one of those. */
+    @Override
     public List<LedgerSnapshot> findRelated(Collection<UUID> references, Collection<UUID> transactions) {
         return jdbc.sql("""
                 WITH direct AS (

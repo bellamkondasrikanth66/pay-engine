@@ -55,6 +55,12 @@ class TestInfrastructure {
                 new NewTopic(EventStream.deadLetterTopic(EventStream.LEDGER), 1, (short) 1));
     }
 
+    /** Stands for both services, whose paths are different. */
+    @Bean(destroyMethod = "close")
+    SourceStub sources() {
+        return new SourceStub();
+    }
+
     @Bean
     @Primary
     MutableClock testClock() {
@@ -62,12 +68,14 @@ class TestInfrastructure {
     }
 
     @Bean
-    DynamicPropertyRegistrar connections(PostgreSQLContainer postgres, KafkaContainer kafka) {
+    DynamicPropertyRegistrar connections(PostgreSQLContainer postgres, KafkaContainer kafka, SourceStub sources) {
         return registry -> {
             registry.add("RECONCILIATION_DB_HOST", postgres::getHost);
             registry.add("POSTGRES_PORT", () -> postgres.getMappedPort(5432));
             registry.add("RECONCILIATION_DB_PASSWORD", () -> "test");
             registry.add("RECONCILIATION_DB_OWNER_PASSWORD", () -> "test");
+            registry.add("PAYMENT_SERVICE_URL", sources::url);
+            registry.add("LEDGER_SERVICE_URL", sources::url);
             registry.add("KAFKA_BOOTSTRAP_SERVERS", kafka::getBootstrapServers);
         };
     }

@@ -12,6 +12,9 @@ public record Subject(Type type, UUID id) {
         LEDGER
     }
 
+    /** The ledger as a whole. */
+    public static final Subject LEDGER = new Subject(Type.LEDGER, new UUID(0, 0));
+
     public static Subject payment(UUID id) {
         return new Subject(Type.PAYMENT, id);
     }
