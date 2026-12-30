@@ -31,6 +31,8 @@ class AccountClientTest {
 
     private static final UUID ID = UUID.randomUUID();
 
+    private String url;
+
     private AccountClient client;
 
     static java.util.stream.Stream<ResponseDefinitionBuilder> unusableResponses() {
@@ -39,7 +41,6 @@ class AccountClientTest {
                 aResponse().withStatus(503),
                 aResponse().withStatus(400),
                 aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER),
-                okJson("{\"id\": \"" + ID + "\", \"status\": \"ACTIVE\"}").withFixedDelay(2_000),
                 okJson("not json"),
                 aResponse().withStatus(200),
                 okJson("{\"id\": \"" + UUID.randomUUID() + "\", \"status\": \"ACTIVE\"}"),
@@ -49,9 +50,9 @@ class AccountClientTest {
 
     @BeforeEach
     void createClient(WireMockRuntimeInfo server) {
-        JdkClientHttpRequestFactory http = new JdkClientHttpRequestFactory();
-        http.setReadTimeout(Duration.ofMillis(300));
-        client = new AccountClient(RestClient.builder().requestFactory(http), server.getHttpBaseUrl());
+        url = server.getHttpBaseUrl();
+        // Long enough for the first request on a busy machine.
+        client = clientWithReadTimeout(Duration.ofSeconds(30));
     }
 
     @Test
@@ -84,6 +85,21 @@ class AccountClientTest {
         respondWith(response);
 
         assertFailsWith(ErrorCode.ACCOUNT_SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    void treatsSlowResponseAsUnavailable() {
+        respondWith(okJson("{\"id\": \"" + ID + "\", \"currency\": \"USD\", \"status\": \"ACTIVE\"}")
+                .withFixedDelay(2_000));
+        client = clientWithReadTimeout(Duration.ofMillis(300));
+
+        assertFailsWith(ErrorCode.ACCOUNT_SERVICE_UNAVAILABLE);
+    }
+
+    private AccountClient clientWithReadTimeout(Duration timeout) {
+        JdkClientHttpRequestFactory http = new JdkClientHttpRequestFactory();
+        http.setReadTimeout(timeout);
+        return new AccountClient(RestClient.builder().requestFactory(http), url);
     }
 
     private static void respondWith(ResponseDefinitionBuilder response) {
