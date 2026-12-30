@@ -1,6 +1,49 @@
 spring:
   application:
     name: ledger-service
+  datasource:
+    url: jdbc:postgresql://${LEDGER_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${LEDGER_DB_NAME:ledger_db}
+    username: ${LEDGER_DB_USER:ledger_service}
+    password: ${LEDGER_DB_PASSWORD}
+    hikari:
+      # Fail instead of waiting indefinitely for a row that another transaction holds.
+      connection-init-sql: SET lock_timeout = '5s'
+      data-source-properties:
+        # Keep row values out of logged database errors.
+        logServerErrorDetail: false
+  flyway:
+    # Migrations run as the database owner. The service's own login cannot change the
+    # schema, and V3 decides which tables it may write to.
+    user: ${LEDGER_DB_OWNER_USER:ledger_owner}
+    password: ${LEDGER_DB_OWNER_PASSWORD}
+    placeholders:
+      runtimeRole: ${spring.datasource.username}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    deserialization:
+      # Ignoring a field could change what a financial request means. For example, an
+      # amount sent with a reversal must be rejected, because reversals are always full.
+      fail-on-unknown-properties: true
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 2s
+      redirects: dont-follow
+
+payengine:
+  account-service:
+    url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+
+springdoc:
+  # Error responses are described explicitly in OpenApiConfiguration.
+  override-with-generic-response: false
+  default-produces-media-type: application/json
 
 server:
   port: ${LEDGER_SERVICE_PORT:8083}
@@ -10,3 +53,8 @@ management:
     web:
       exposure:
         include: health
+
+logging:
+  structured:
+    format:
+      console: ecs
