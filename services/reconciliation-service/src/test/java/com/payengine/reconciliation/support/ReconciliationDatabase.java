@@ -68,7 +68,8 @@ public class ReconciliationDatabase {
     public void disconnectService() {
         JdbcTemplate admin = connect("postgres", "postgres");
         admin.execute("ALTER ROLE reconciliation_service CONNECTION LIMIT 0");
-        admin.queryForList("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'reconciliation_service'");
+        admin.queryForList("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                + "WHERE usename = 'reconciliation_service'");
     }
 
     public void reconnectService() {

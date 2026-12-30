@@ -60,7 +60,8 @@ public class VerificationQueue {
                 .param("now", utc(now))
                 .param("dueAgain", utc(now.plus(time)))
                 .query((row, number) -> new Claim(
-                        new Subject(Type.valueOf(row.getString("subject_type")), row.getObject("subject_id", UUID.class)),
+                        new Subject(Type.valueOf(row.getString("subject_type")),
+                                row.getObject("subject_id", UUID.class)),
                         row.getInt("attempts"), row.getObject("ticket", UUID.class)))
                 .optional();
     }

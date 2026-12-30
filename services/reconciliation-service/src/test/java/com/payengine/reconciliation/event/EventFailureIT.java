@@ -172,7 +172,8 @@ class EventFailureIT {
         stream.awaitHandled(record);
 
         assertThat(onlyDeadLetterOf(record).value()).isEqualTo(invalid.bytes());
-        assertThat(output).contains("did not accept an event").doesNotContain(invalid.uuid("sourceAccountId").toString());
+        assertThat(output).contains("did not accept an event")
+                .doesNotContain(invalid.uuid("sourceAccountId").toString());
         assertThat(deadLettered(FailureReason.INVALID_EVENT)).isEqualTo(before + 1);
     }
 

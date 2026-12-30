@@ -70,7 +70,8 @@ class RunApiIT {
         List<Response> responses = Concurrently.run(4, i -> api.startRun(action, "FULL", "Test"));
 
         assertThat(responses).allMatch(response -> response.status() == 202)
-                .extracting(response -> response.<String>get("$.id")).containsOnly(responses.getFirst().<String>get("$.id"));
+                .extracting(response -> response.<String>get("$.id"))
+                .containsOnly(responses.getFirst().<String>get("$.id"));
         assertThat(responses).filteredOn(response -> response.replayed().equals("false")).hasSize(1);
         api.startRun(action, "INCREMENTAL", "Test").assertProblem(409, "OPERATOR_ACTION_CONFLICT");
         api.startRun(action, "FULL", "Another reason").assertProblem(409, "OPERATOR_ACTION_CONFLICT");

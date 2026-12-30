@@ -69,9 +69,11 @@ public class Projections implements EvidenceSource {
                     destination_account_id = excluded.destination_account_id,
                     amount = excluded.amount, currency = excluded.currency, status = excluded.status,
                     ledger_reference_id = CASE WHEN excluded.from_event
-                        THEN COALESCE(excluded.ledger_reference_id, stored.ledger_reference_id) ELSE excluded.ledger_reference_id END,
+                        THEN COALESCE(excluded.ledger_reference_id, stored.ledger_reference_id)
+                        ELSE excluded.ledger_reference_id END,
                     ledger_transaction_id = CASE WHEN excluded.from_event
-                        THEN COALESCE(excluded.ledger_transaction_id, stored.ledger_transaction_id) ELSE excluded.ledger_transaction_id END,
+                        THEN COALESCE(excluded.ledger_transaction_id, stored.ledger_transaction_id)
+                        ELSE excluded.ledger_transaction_id END,
                     event_sequence = excluded.event_sequence, from_event = excluded.from_event,
                     source_created_at = COALESCE(excluded.source_created_at, stored.source_created_at),
                     source_updated_at = excluded.source_updated_at, projected_at = excluded.projected_at
@@ -104,11 +106,13 @@ public class Projections implements EvidenceSource {
                 ON CONFLICT (refund_id) DO UPDATE
                 SET status = excluded.status, amount = excluded.amount, currency = excluded.currency,
                     ledger_reference_id = CASE WHEN excluded.from_event
-                        THEN COALESCE(excluded.ledger_reference_id, stored.ledger_reference_id) ELSE excluded.ledger_reference_id END,
+                        THEN COALESCE(excluded.ledger_reference_id, stored.ledger_reference_id)
+                        ELSE excluded.ledger_reference_id END,
                     original_ledger_transaction_id = COALESCE(excluded.original_ledger_transaction_id,
                         stored.original_ledger_transaction_id),
                     ledger_reversal_id = CASE WHEN excluded.from_event
-                        THEN COALESCE(excluded.ledger_reversal_id, stored.ledger_reversal_id) ELSE excluded.ledger_reversal_id END,
+                        THEN COALESCE(excluded.ledger_reversal_id, stored.ledger_reversal_id)
+                        ELSE excluded.ledger_reversal_id END,
                     event_sequence = excluded.event_sequence, from_event = excluded.from_event,
                     source_updated_at = excluded.source_updated_at,
                     projected_at = excluded.projected_at

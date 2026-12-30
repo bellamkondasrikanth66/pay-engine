@@ -43,7 +43,8 @@ class ReconciliationDatabaseIT {
     @ParameterizedTest
     @ValueSource(strings = {"CREATE TABLE extra (id INTEGER)", "DROP TABLE case_history",
             "ALTER TABLE reconciliation_findings DISABLE TRIGGER ALL", "TRUNCATE reconciliation_runs",
-            "DELETE FROM payment_snapshots", "DELETE FROM processed_events", "UPDATE processed_events SET event_type = 'X'"})
+            "DELETE FROM payment_snapshots", "DELETE FROM processed_events",
+            "UPDATE processed_events SET event_type = 'X'"})
     void serviceCannotChangeTheSchemaOrRemoveRecords(String statement) {
         assertThatThrownBy(() -> database.asService().execute(statement))
                 .hasStackTraceContaining(statement.startsWith("CREATE") || !statement.matches("(DROP|ALTER).*")

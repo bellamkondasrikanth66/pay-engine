@@ -75,8 +75,8 @@ class CaseController {
     @SecurityRequirement(name = "operator")
     @OperatorOnly
     @PostMapping("/{id}/investigation")
-    ResponseEntity<CaseResponse> startInvestigation(@PathVariable UUID id, @Valid @RequestBody CaseDecisionRequest request,
-            @Parameter(hidden = true) Operator operator) {
+    ResponseEntity<CaseResponse> startInvestigation(@PathVariable UUID id,
+            @Valid @RequestBody CaseDecisionRequest request, @Parameter(hidden = true) Operator operator) {
         return respond(cases.startInvestigation(new OperatorCommand(request.actionId(), Type.START_INVESTIGATION, id,
                 "version " + request.version(), operator.name(), request.reason()), request.version()));
     }

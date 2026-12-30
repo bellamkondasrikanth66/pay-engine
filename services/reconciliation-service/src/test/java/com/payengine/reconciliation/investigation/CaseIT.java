@@ -101,7 +101,8 @@ class CaseIT {
 
         assertThat(checked.<String>get("$.status")).isEqualTo("OPEN");
         assertThat(checked.<String>get("$.finding.status")).isEqualTo("CONFIRMED");
-        assertThat(api.read("/cases/{id}/history", id).<String>get("$[1].detail")).startsWith("The difference is still");
+        assertThat(api.read("/cases/{id}/history", id).<String>get("$[1].detail"))
+                .startsWith("The difference is still");
     }
 
     @Test

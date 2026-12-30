@@ -79,7 +79,8 @@ public class EventStream implements DisposableBean {
 
             @Override
             public void recoveryFailed(ConsumerRecord<?, ?> record, @Nullable Exception original, Exception failure) {
-                refusedDeadLetters.merge(position(record.topic(), record.partition(), record.offset()), 1, Integer::sum);
+                refusedDeadLetters.merge(position(record.topic(), record.partition(), record.offset()), 1,
+                        Integer::sum);
             }
         });
     }
@@ -163,7 +164,8 @@ public class EventStream implements DisposableBean {
             }
         }
         return found.stream()
-                .filter(record -> Integer.toString(original.partition()).equals(headers(record).get("original-partition"))
+                .filter(record -> Integer.toString(original.partition())
+                        .equals(headers(record).get("original-partition"))
                         && Long.toString(original.offset()).equals(headers(record).get("original-offset")))
                 .toList();
     }

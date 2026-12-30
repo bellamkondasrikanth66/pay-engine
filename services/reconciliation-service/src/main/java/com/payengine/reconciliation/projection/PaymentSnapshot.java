@@ -44,14 +44,14 @@ public record PaymentSnapshot(
 
     /** The references under which it and its refunds may appear in the ledger. */
     public List<UUID> ledgerReferences() {
-        return Stream.concat(Stream.ofNullable(ledgerReferenceId), refunds.stream().map(RefundSnapshot::ledgerReferenceId))
-                .filter(Objects::nonNull).toList();
+        return Stream.concat(Stream.ofNullable(ledgerReferenceId),
+                refunds.stream().map(RefundSnapshot::ledgerReferenceId)).filter(Objects::nonNull).toList();
     }
 
     /** The ledger transactions that it and its refunds recorded. */
     public List<UUID> ledgerTransactions() {
-        return Stream.concat(Stream.ofNullable(ledgerTransactionId), refunds.stream().map(RefundSnapshot::ledgerReversalId))
-                .filter(Objects::nonNull).toList();
+        return Stream.concat(Stream.ofNullable(ledgerTransactionId),
+                refunds.stream().map(RefundSnapshot::ledgerReversalId)).filter(Objects::nonNull).toList();
     }
 
     /** While only a refund is in question, the transfer itself is certain. */
