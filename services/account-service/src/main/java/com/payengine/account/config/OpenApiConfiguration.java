@@ -40,7 +40,6 @@ public class OpenApiConfiguration {
                 .components(new Components()
                         .addSchemas("Problem", problemSchema())
                         .addResponses("BadRequest", problem("The request is invalid", Map.of(
-                                "type", "about:blank",
                                 "title", "Validation failed",
                                 "status", 400,
                                 "detail", "One or more fields are invalid.",
@@ -66,7 +65,6 @@ public class OpenApiConfiguration {
     private static Schema<?> problemSchema() {
         return new ObjectSchema()
                 .description("Problem detail (RFC 9457)")
-                .addProperty("type", new StringSchema())
                 .addProperty("title", new StringSchema())
                 .addProperty("status", new IntegerSchema())
                 .addProperty("detail", new StringSchema())
@@ -92,7 +90,6 @@ public class OpenApiConfiguration {
     private static Map<String, Object> example(int status, String title, String detail, String instance,
             String code) {
         return Map.of(
-                "type", "about:blank",
                 "title", title,
                 "status", status,
                 "detail", detail,
