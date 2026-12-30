@@ -154,7 +154,8 @@ class IdempotencyIT {
         try (ConfigurableApplicationContext restarted = new SpringApplicationBuilder(LedgerServiceApplication.class)
                 .run("--server.port=0", "--LEDGER_DB_HOST=" + postgres.getHost(),
                         "--POSTGRES_PORT=" + postgres.getMappedPort(5432), "--LEDGER_DB_PASSWORD=test",
-                        "--LEDGER_DB_OWNER_PASSWORD=test", "--ACCOUNT_SERVICE_URL=" + accountServer.baseUrl())) {
+                        "--LEDGER_DB_OWNER_PASSWORD=test", "--ACCOUNT_SERVICE_URL=" + accountServer.baseUrl(),
+                        "--payengine.outbox.enabled=false")) {
             PostingResult replay = restarted.getBean(PostingService.class).transfer(new IdempotencyKey(key),
                     new TransferRequest(sender, recipient, new java.math.BigDecimal("10"), "USD", reference, "Rent"));
 

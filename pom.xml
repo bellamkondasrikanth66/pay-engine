@@ -78,6 +78,20 @@
     </dependencyManagement>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <!-- A test that names no broker must not reach the one used for development. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <configuration>
+                        <environmentVariables>
+                            <KAFKA_BOOTSTRAP_SERVERS>localhost:1</KAFKA_BOOTSTRAP_SERVERS>
+                        </environmentVariables>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <!-- Lets "spring-boot:run -pl <service> -am" pass over this parent project. -->
             <plugin>
