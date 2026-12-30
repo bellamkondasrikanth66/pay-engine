@@ -16,7 +16,9 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = {"payengine.recovery.enabled=false", "payengine.outbox.enabled=false"})
+@SpringBootTest(properties = {"payengine.recovery.enabled=false", "payengine.outbox.enabled=false",
+        "OPERATOR_MODE_ENABLED=true", "OPERATOR_NAME=" + PaymentTestClient.OPERATOR,
+        "OPERATOR_PASSWORD=" + PaymentTestClient.OPERATOR_PASSWORD})
 @AutoConfigureMockMvc
 @Import({TestInfrastructure.class, PaymentTestClient.class})
 public @interface IntegrationTest {

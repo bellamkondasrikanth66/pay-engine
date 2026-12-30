@@ -40,7 +40,11 @@ public enum PaymentStatus {
             case COMPLETED -> Set.of(REFUND_PENDING);
             // Back to COMPLETED if the refund is refused.
             case REFUND_PENDING -> Set.of(REFUNDED, COMPLETED, MANUAL_REVIEW);
-            case REJECTED, FAILED, REFUNDED, MANUAL_REVIEW, FRAUD_REVIEW -> Set.of();
+            // Only an operator can cause these two. A held payment continues or is declined, and an
+            // open outcome is settled by the ledger's own record of the transfer or the refund.
+            case FRAUD_REVIEW -> Set.of(VALIDATING, REJECTED);
+            case MANUAL_REVIEW -> Set.of(COMPLETED, REFUNDED);
+            case REJECTED, FAILED, REFUNDED -> Set.of();
         };
     }
 }

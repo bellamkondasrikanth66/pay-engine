@@ -16,6 +16,13 @@ public enum ErrorCode {
     ALREADY_REFUNDED(HttpStatus.CONFLICT, "Already refunded"),
     REFUND_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_CONTENT, "Refund not allowed"),
 
+    // Reasons why an operator's action was refused.
+    REVIEW_NOT_PENDING(HttpStatus.CONFLICT, "Review not pending"),
+    APPROVAL_NOT_ALLOWED(HttpStatus.CONFLICT, "Approval not allowed"),
+    ASSESSMENT_REQUIRED(HttpStatus.CONFLICT, "Assessment required"),
+    ASSESSMENT_EXISTS(HttpStatus.CONFLICT, "Assessment exists"),
+    OPERATOR_ACTION_CONFLICT(HttpStatus.CONFLICT, "Operator action conflict"),
+
     // Reasons why a recorded payment or refund was rejected or failed.
     ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Account not found"),
     LEDGER_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "Ledger account not found"),
@@ -23,6 +30,7 @@ public enum ErrorCode {
     CURRENCY_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "Currency mismatch"),
     /** Says deliberately little: the reason is for the operators and not for the payer. */
     PAYMENT_DECLINED(HttpStatus.UNPROCESSABLE_CONTENT, "Payment declined"),
+    REVIEW_REJECTED(HttpStatus.UNPROCESSABLE_CONTENT, "Payment declined"),
     INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_CONTENT, "Insufficient funds"),
     BALANCE_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_CONTENT, "Balance limit exceeded"),
     LEDGER_REQUEST_INVALID(HttpStatus.BAD_GATEWAY, "Ledger request invalid"),

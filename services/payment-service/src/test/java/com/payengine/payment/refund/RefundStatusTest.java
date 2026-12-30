@@ -26,7 +26,7 @@ class RefundStatusTest {
             COMPLETED, Set.of(),
             REJECTED, Set.of(),
             FAILED, Set.of(),
-            MANUAL_REVIEW, Set.of());
+            MANUAL_REVIEW, Set.of(COMPLETED));
 
     @ParameterizedTest
     @EnumSource

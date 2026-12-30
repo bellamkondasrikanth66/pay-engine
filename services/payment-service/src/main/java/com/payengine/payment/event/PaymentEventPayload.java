@@ -9,6 +9,7 @@ import java.util.UUID;
  * @param refundId only for refund events, like the refund reference
  * @param amount a decimal string, so that no JSON reader can round it
  * @param reasonCode why the payment or refund was not successful
+ * @param ledgerReferenceId the reference that the transfer or reversal has in the ledger, if there is one
  * @param ledgerTransactionId the confirmed transfer or reversal
  */
 record PaymentEventPayload(
@@ -21,5 +22,6 @@ record PaymentEventPayload(
         String amount,
         String currency,
         String reasonCode,
+        UUID ledgerReferenceId,
         UUID ledgerTransactionId) {
 }

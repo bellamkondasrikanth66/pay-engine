@@ -1,5 +1,7 @@
 package com.payengine.payment.support;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,6 +20,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /** Calls the payment API the way a client would. */
 @TestComponent
 public class PaymentTestClient {
+
+    static final String OPERATOR = "test-operator";
+
+    static final String OPERATOR_PASSWORD = "only-for-tests-0123456789abcdefghij";
 
     private final MockMvc mvc;
 
@@ -65,6 +71,27 @@ public class PaymentTestClient {
 
     public Response read(String path, Object... variables) {
         return perform(get(path, variables));
+    }
+
+    /** Sends an operator's action with a new action ID. */
+    public Response review(String paymentId, String action) {
+        return review(paymentId, action, UUID.randomUUID(), "Checked by phone");
+    }
+
+    /** @param path the payment ID, or {@code refunds/} and the refund ID */
+    public Response review(String path, String action, UUID actionId, String reason) {
+        return send(asOperator(post("/internal/v1/reviews/" + path + "/" + action)), """
+                {"actionId": "%s", "reason": "%s"}
+                """.formatted(actionId, reason));
+    }
+
+    public Response readReview(String path, Object... variables) {
+        return perform(asOperator(get("/internal/v1/reviews" + path, variables)));
+    }
+
+    public static MockHttpServletRequestBuilder asOperator(MockHttpServletRequestBuilder request) {
+        return request.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(
+                (OPERATOR + ":" + OPERATOR_PASSWORD).getBytes(StandardCharsets.UTF_8)));
     }
 
     public String status(String paymentId) {

@@ -33,6 +33,16 @@ public class PaymentEvents {
         PaymentEventType.of(payment.getStatus()).ifPresent(type -> append(type, payment, payment, null));
     }
 
+    /** Follows up on {@code PAYMENT_FRAUD_REVIEW}. Whether money moves is only known later. */
+    public void reviewApproved(Payment payment) {
+        append(PaymentEventType.PAYMENT_REVIEW_APPROVED, payment, payment, null);
+    }
+
+    /** Call this before {@link #statusChanged(Payment)}, which reports the rejection itself. */
+    public void reviewRejected(Payment payment) {
+        append(PaymentEventType.PAYMENT_REVIEW_REJECTED, payment, payment, null);
+    }
+
     /** Refund events belong to the payment's sequence, so consumers get them in order. */
     public void statusChanged(Refund refund) {
         PaymentEventType.of(refund.getStatus()).ifPresent(type -> append(type, refund.getPayment(), refund, refund));
@@ -51,6 +61,7 @@ public class PaymentEvents {
                         changed.getAmount().amount().toPlainString(),
                         changed.getCurrency().name(),
                         changed.getFailureCode(),
+                        changed.getLedgerReferenceId(),
                         transaction)));
     }
 }

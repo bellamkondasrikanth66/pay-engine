@@ -47,7 +47,8 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
 
     /**
      * Runs again on every retry, because an account may have been frozen in the meantime. An
-     * approval is kept, so a payment that waits for the ledger is not screened twice.
+     * approval is kept, so a payment that waits for the ledger is not screened twice. One that
+     * an operator gave is only kept for a limited time.
      */
     @Override
     protected Optional<List<ServiceCall<?>>> prepare(Payment payment, Lease lease) {
@@ -58,6 +59,12 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
         ServiceCall<ExternalAccount> check = ServiceCall.make(OperationType.ACCOUNT_VALIDATION, clock(),
                 () -> checkAccounts(payment));
         ServiceResult<ExternalAccount> result = check.result();
+        if (result.succeeded() && payment.hasExpiredApproval(clock().instant())) {
+            update(payment, lease, List.of(check), current -> current.holdForFraudReview(cause(
+                    "REVIEW_APPROVAL_EXPIRED", "The payment could not be sent in time after its review and is held "
+                            + "for another one. No money was moved.")));
+            return Optional.empty();
+        }
         if (result.succeeded()) {
             return payment.isApproved() ? Optional.of(List.of(check)) : screen(payment, lease, check);
         }

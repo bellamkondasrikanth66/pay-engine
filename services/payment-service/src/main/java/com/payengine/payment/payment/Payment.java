@@ -1,5 +1,6 @@
 package com.payengine.payment.payment;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -47,6 +48,10 @@ public class Payment extends LedgerOperation {
     @Embedded
     private FraudAssessment fraudAssessment;
 
+    /** Null unless an operator approved the payment after the fraud service asked for a review. */
+    @Embedded
+    private FraudApproval fraudApproval;
+
     /** Only ever added to. It is saved with the payment, so the two cannot disagree. */
     @OneToMany(mappedBy = "payment", cascade = CascadeType.PERSIST)
     private List<PaymentStatusChange> history = new ArrayList<>();
@@ -80,15 +85,44 @@ public class Payment extends LedgerOperation {
         return fraudAssessment != null;
     }
 
-    /** Whether the fraud service has approved the payment. This never expires. */
+    /** Whether the payment may be sent: the fraud service allowed it, or asked an operator who did. */
     boolean isApproved() {
-        return fraudAssessment != null && fraudAssessment.decision() == FraudDecision.ALLOW;
+        return fraudAssessment != null
+                && (fraudAssessment.decision() == FraudDecision.ALLOW || fraudApproval != null);
+    }
+
+    /** An operator's approval is limited in time. The fraud service's own never expires. */
+    boolean hasExpiredApproval(Instant now) {
+        return fraudApproval != null && !fraudApproval.expiresAt().isAfter(now);
     }
 
     /** Stops the payment until someone has looked at it. Nothing was sent to the ledger. */
     void holdForFraudReview(Cause cause) {
+        fraudApproval = null;
         closeUnsuccessfully(cause);
         changeStatus(PaymentStatus.FRAUD_REVIEW, cause);
+    }
+
+    /** Lets a held payment continue. The fraud service's decision stays what it was. */
+    public void approve(PaymentApproval approval, Lease lease, Cause cause) {
+        fraudApproval = new FraudApproval(approval.getId(), approval.getExpiresAt());
+        resume(lease);
+        changeStatus(PaymentStatus.VALIDATING, cause);
+    }
+
+    /** Has a held payment screened again that has never been assessed. */
+    public void resumeScreening(Lease lease, Cause cause) {
+        if (isAssessed()) {
+            throw new IllegalStateException("Payment " + paymentReference + " was already assessed");
+        }
+        resume(lease);
+        changeStatus(PaymentStatus.VALIDATING, cause);
+    }
+
+    /** Ends a held payment, which was never sent to the ledger. */
+    public void decline(Cause cause) {
+        closeUnsuccessfully(cause);
+        changeStatus(PaymentStatus.REJECTED, cause);
     }
 
     public void startRefund(Cause cause) {
@@ -96,6 +130,7 @@ public class Payment extends LedgerOperation {
     }
 
     public void confirmRefund(Cause cause) {
+        clearFailure();
         changeStatus(PaymentStatus.REFUNDED, cause);
     }
 
@@ -199,6 +234,11 @@ public class Payment extends LedgerOperation {
     @Override
     public PaymentStatus getStatus() {
         return status;
+    }
+
+    /** Null if the payment has not been assessed. */
+    public FraudAssessment getFraudAssessment() {
+        return fraudAssessment;
     }
 
     public UUID getLedgerTransactionId() {

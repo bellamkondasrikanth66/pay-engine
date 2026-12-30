@@ -43,8 +43,8 @@ class PaymentStatusTest {
             Map.entry(REJECTED, Set.of()),
             Map.entry(FAILED, Set.of()),
             Map.entry(REFUNDED, Set.of()),
-            Map.entry(MANUAL_REVIEW, Set.of()),
-            Map.entry(FRAUD_REVIEW, Set.of()));
+            Map.entry(MANUAL_REVIEW, Set.of(COMPLETED, REFUNDED)),
+            Map.entry(FRAUD_REVIEW, Set.of(VALIDATING, REJECTED)));
 
     @ParameterizedTest
     @EnumSource

@@ -109,8 +109,7 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
             update(work, lease, List.of(), current -> current.assumeSubmitted(cause(OUTCOME_UNKNOWN,
                     "Processing was interrupted, so the ledger is asked what happened.")));
         }
-        ServiceCall<LedgerTransaction> lookup = ServiceCall.make(OperationType.LEDGER_LOOKUP, clock,
-                () -> ledger.findByReference(work.getLedgerReferenceId()));
+        ServiceCall<LedgerTransaction> lookup = findEvidence(work);
         switch (lookup.result().outcome()) {
             case SUCCEEDED -> update(work, lease, List.of(lookup),
                     current -> settle(current, lookup.result().value()));
@@ -119,6 +118,45 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
             case NOT_FOUND -> submit(work, lease, List.of(lookup));
             default -> update(work, lease, List.of(lookup), current -> postpone(current, lookup.result()));
         }
+    }
+
+    /** Asks the ledger for the transaction that this work requested. Must not run in a transaction. */
+    public ServiceCall<LedgerTransaction> findEvidence(T work) {
+        return ServiceCall.make(OperationType.LEDGER_LOOKUP, clock,
+                () -> ledger.findByReference(work.getLedgerReferenceId()));
+    }
+
+    /**
+     * Completes work that needs review if the ledger has exactly the transaction it requested.
+     * Anything else changes nothing: a transaction that is missing now may still be committed.
+     * Runs in the caller's transaction, which must hold the lock on the payment.
+     */
+    public Evidence applyEvidence(T work, ServiceCall<LedgerTransaction> lookup) {
+        record(work, List.of(lookup));
+        LedgerTransaction transaction = lookup.result().value();
+        return switch (lookup.result().outcome()) {
+            case SUCCEEDED -> {
+                if (!matches(work, transaction)) {
+                    yield Evidence.MISMATCH;
+                }
+                settle(work, transaction);
+                repository.flush();
+                statusChanged(work);
+                yield Evidence.CONFIRMED;
+            }
+            case NOT_FOUND -> Evidence.NOT_FOUND;
+            default -> Evidence.UNAVAILABLE;
+        };
+    }
+
+    /** What the ledger proves about work that needs review. */
+    public enum Evidence {
+        CONFIRMED,
+        /** There is a transaction with the right reference, but with other details. */
+        MISMATCH,
+        /** Nothing is committed so far, which proves nothing about the future. */
+        NOT_FOUND,
+        UNAVAILABLE
     }
 
     private void submit(T work, Lease lease, List<ServiceCall<?>> earlierCalls) {

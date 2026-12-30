@@ -15,6 +15,7 @@ import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,11 +38,26 @@ public class OpenApiConfiguration {
                         .version("v1"))
                 .components(new Components()
                         .addSchemas("Problem", problemSchema())
+                        .addSecuritySchemes("operator", new SecurityScheme().type(SecurityScheme.Type.HTTP)
+                                .scheme("basic").description("OPERATOR_NAME and OPERATOR_PASSWORD from .env"))
                         .addResponses("BadRequest", problem("The request is invalid and nothing was stored", example(
                                 400, "Invalid amount", "The amount must be greater than zero.", "INVALID_AMOUNT")))
                         .addResponses("NotFound", problem("The payment or refund does not exist", example(
                                 404, "Payment not found",
                                 "Payment 7c9e6679-7425-40de-944b-e07fc1f90ae7 was not found.", "PAYMENT_NOT_FOUND")))
+                        .addResponses("Unauthorized", problem("Valid operator credentials are required", example(
+                                401, "Operator credentials required", "Valid operator credentials are required.",
+                                "OPERATOR_CREDENTIALS_REQUIRED")))
+                        .addResponses("Forbidden", problem(
+                                "Operator mode is not enabled, or the request does not come directly from this "
+                                        + "computer", example(
+                                403, "Operator mode disabled", "Operator functions are not enabled in this service.",
+                                "OPERATOR_MODE_DISABLED")))
+                        .addResponses("ActionRefused", problem(
+                                "The payment does not allow this action, or the action ID was used for another "
+                                        + "request", example(
+                                409, "Review not pending",
+                                "This does not wait for such an action, or no longer does.", "REVIEW_NOT_PENDING")))
                         .addResponses("AccountNotFound", problem(
                                 "The payment was stored and rejected because an account does not exist", example(
                                 404, "Account not found",

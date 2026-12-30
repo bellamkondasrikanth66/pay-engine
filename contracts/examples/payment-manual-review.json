@@ -15,6 +15,7 @@
     "destinationAccountId": "63064dd2-07e5-4cdf-99d8-3dfbcc1c5740",
     "amount": "200.00",
     "currency": "USD",
-    "reasonCode": "LEDGER_OUTCOME_UNKNOWN"
+    "reasonCode": "LEDGER_OUTCOME_UNKNOWN",
+    "ledgerReferenceId": "3f2b8c1e-6a0d-4f57-9c3e-5d1a7b9e2c40"
   }
 }

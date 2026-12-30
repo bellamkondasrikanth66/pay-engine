@@ -28,7 +28,9 @@ public enum RefundStatus {
                     MANUAL_REVIEW);
             // Never REJECTED or FAILED: a later refusal says nothing about the unanswered request.
             case PENDING_CONFIRMATION -> Set.of(COMPLETED, MANUAL_REVIEW);
-            case COMPLETED, REJECTED, FAILED, MANUAL_REVIEW -> Set.of();
+            // Only if an operator has the ledger checked and it has recorded the reversal.
+            case MANUAL_REVIEW -> Set.of(COMPLETED);
+            case COMPLETED, REJECTED, FAILED -> Set.of();
         };
     }
 }

@@ -16,6 +16,10 @@ enum PaymentEventType {
     PAYMENT_MANUAL_REVIEW,
     /** Held before any money could move. */
     PAYMENT_FRAUD_REVIEW,
+    /** An operator let a held payment continue. No money has moved, and it may still be refused. */
+    PAYMENT_REVIEW_APPROVED,
+    /** An operator ended a held payment. {@code PAYMENT_REJECTED} follows, as for every rejection. */
+    PAYMENT_REVIEW_REJECTED,
     REFUND_INITIATED,
     REFUND_COMPLETED,
     REFUND_REJECTED,

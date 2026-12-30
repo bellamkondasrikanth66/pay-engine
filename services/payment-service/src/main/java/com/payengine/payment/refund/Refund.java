@@ -143,7 +143,7 @@ public class Refund extends LedgerOperation {
         return payment;
     }
 
-    UUID getOriginalLedgerTransactionId() {
+    public UUID getOriginalLedgerTransactionId() {
         return originalLedgerTransactionId;
     }
 

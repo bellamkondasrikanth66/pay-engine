@@ -47,7 +47,7 @@ class PaymentDatabaseIT {
     void appliesEveryMigrationToCleanDatabase() {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5", "6");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7");
     }
 
     @ParameterizedTest
@@ -58,7 +58,11 @@ class PaymentDatabaseIT {
             "UPDATE payment_attempts SET outcome = 'SUCCEEDED'",
             "DELETE FROM payment_attempts",
             "UPDATE payment_idempotency SET request_fingerprint = ''",
-            "DELETE FROM payment_idempotency"
+            "DELETE FROM payment_idempotency",
+            "UPDATE operator_actions SET operator = 'someone else'",
+            "DELETE FROM operator_actions",
+            "UPDATE payment_approvals SET expires_at = '9999-01-01'",
+            "DELETE FROM payment_approvals"
     })
     void recordsOfThePastCannotBeChanged(String statement) {
         assertThatThrownBy(() -> service.execute(statement)).hasMessageContaining("permission denied");

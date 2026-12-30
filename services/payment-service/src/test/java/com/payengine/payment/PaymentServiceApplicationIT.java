@@ -35,6 +35,13 @@ class PaymentServiceApplicationIT {
                 "/api/v1/payments/{id}/refund",
                 "/api/v1/payments/{id}/refunds",
                 "/api/v1/refunds/{id}",
+                "/internal/v1/reviews",
+                "/internal/v1/reviews/{paymentId}",
+                "/internal/v1/reviews/{paymentId}/approve",
+                "/internal/v1/reviews/{paymentId}/reject",
+                "/internal/v1/reviews/{paymentId}/retry-assessment",
+                "/internal/v1/reviews/{paymentId}/recheck-ledger",
+                "/internal/v1/reviews/refunds/{refundId}/recheck-ledger",
                 "/internal/v1/payments/verification",
                 "/internal/v1/payments/verification/claims",
                 "/internal/v1/payments/verification/{paymentId}");

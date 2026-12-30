@@ -103,6 +103,7 @@ public abstract class LedgerOperation {
         close(cause);
         unconfirmedSubmissionAt = null;
         completedAt = cause.at();
+        clearFailure();
         recordLedgerTransaction(ledgerTransactionId);
         moveToCompleted(cause);
     }
@@ -149,6 +150,22 @@ public abstract class LedgerOperation {
     protected void recordFailure(Cause cause) {
         failureCode = cause.code();
         failureReason = cause.description();
+    }
+
+    protected void clearFailure() {
+        failureCode = null;
+        failureReason = null;
+    }
+
+    /** Starts automatic processing again, with all its attempts, for work that was never sent. */
+    protected void resume(Lease lease) {
+        if (unconfirmedSubmissionAt != null) {
+            throw new IllegalStateException(getReference() + " may already have taken effect");
+        }
+        clearFailure();
+        retryCount = 0;
+        leaseOwner = lease.owner();
+        leaseExpiresAt = lease.expiresAt();
     }
 
     /** Ends automatic processing without a confirmed ledger transaction. */

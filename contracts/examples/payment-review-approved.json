@@ -1,0 +1,20 @@
+{
+  "eventId": "6f1c2b7e-3d0a-4c58-9a41-2b8c7d5e9f11",
+  "eventType": "PAYMENT_REVIEW_APPROVED",
+  "schemaVersion": 1,
+  "aggregateType": "PAYMENT",
+  "aggregateId": "b81d5c0e-7f3a-4e62-8d19-5a6c3f2e1b07",
+  "aggregateSequence": 3,
+  "correlationId": "d65f17fb-76e4-4e76-b98d-d78527f7a64e",
+  "occurredAt": "2026-12-30T02:10:00.009860Z",
+  "source": "payment-service",
+  "payload": {
+    "paymentId": "b81d5c0e-7f3a-4e62-8d19-5a6c3f2e1b07",
+    "paymentReference": "PAY-4WMTX7K2RQ8H",
+    "sourceAccountId": "29c2b9ad-f251-457c-8912-faa5583060cd",
+    "destinationAccountId": "63064dd2-07e5-4cdf-99d8-3dfbcc1c5740",
+    "amount": "200.00",
+    "currency": "USD",
+    "ledgerReferenceId": "3f2b8c1e-6a0d-4f57-9c3e-5d1a7b9e2c40"
+  }
+}

@@ -17,7 +17,7 @@ import org.hibernate.type.SqlTypes;
 
 /** The stored copy of the fraud service's answer. It is set once and never changes. */
 @Embeddable
-record FraudAssessment(
+public record FraudAssessment(
         @Column(name = "fraud_assessment_id") UUID assessmentId,
         @Enumerated(EnumType.STRING) @Column(name = "fraud_decision") FraudDecision decision,
         @Column(name = "fraud_risk_score") Integer riskScore,

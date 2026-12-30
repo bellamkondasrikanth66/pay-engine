@@ -16,6 +16,7 @@
     "sourceAccountId": "29c2b9ad-f251-457c-8912-faa5583060cd",
     "destinationAccountId": "63064dd2-07e5-4cdf-99d8-3dfbcc1c5740",
     "amount": "200.00",
-    "currency": "USD"
+    "currency": "USD",
+    "ledgerReferenceId": "b7d94e02-1c5f-4a86-8e21-90f3c6a4d718"
   }
 }

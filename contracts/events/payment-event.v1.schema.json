@@ -31,6 +31,8 @@
         "PAYMENT_PENDING_CONFIRMATION",
         "PAYMENT_MANUAL_REVIEW",
         "PAYMENT_FRAUD_REVIEW",
+        "PAYMENT_REVIEW_APPROVED",
+        "PAYMENT_REVIEW_REJECTED",
         "REFUND_INITIATED",
         "REFUND_COMPLETED",
         "REFUND_REJECTED",
@@ -117,6 +119,11 @@
           "type": "string",
           "description": "Why the payment or refund was not successful, or why it is under review"
         },
+        "ledgerReferenceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The reference that the transfer, or the reversal in refund events, has in the ledger if it exists there. Missing in events published before it was introduced"
+        },
         "ledgerTransactionId": {
           "type": "string",
           "format": "uuid",
@@ -181,6 +188,7 @@
               "PAYMENT_FAILED",
               "PAYMENT_MANUAL_REVIEW",
               "PAYMENT_FRAUD_REVIEW",
+              "PAYMENT_REVIEW_REJECTED",
               "REFUND_REJECTED",
               "REFUND_FAILED",
               "REFUND_MANUAL_REVIEW"

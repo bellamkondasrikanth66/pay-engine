@@ -227,7 +227,8 @@ public class LedgerStub {
                 return null;
             }
             String transfer = postingsByTransaction.get(original).body();
-            response = transaction(id, request.referenceId(), "REVERSAL", original, amountIn(transfer),
+            response = transaction(id, request.referenceId(), "REVERSAL", original,
+                    wrongAmount == null ? amountIn(transfer) : wrongAmount,
                     JsonPath.read(transfer, "$.destinationAccountId"), JsonPath.read(transfer, "$.sourceAccountId"));
         }
         Posting posting = new Posting(request.key(), request.body(), response);

@@ -127,6 +127,11 @@ class PaymentEventPublicationIT {
         }
 
         ids.add(held);
+        ledger.behaveNormally();
+        payments.review(held, "approve");
+        fraud.decide(FraudDecision.REVIEW);
+        ids.add(payments.pay("200").id());
+        payments.review(ids.getLast(), "reject");
 
         publishAll();
 
