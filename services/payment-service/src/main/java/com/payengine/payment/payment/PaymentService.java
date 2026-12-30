@@ -2,6 +2,7 @@ package com.payengine.payment.payment;
 
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -105,6 +106,17 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public PaymentResponse get(UUID id) {
         return PaymentResponse.from(find(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentHistoryEntry> getHistory(UUID id) {
+        find(id);
+        return payments.findHistory(id).stream().map(PaymentHistoryEntry::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentPageResponse search(PaymentSearchRequest request) {
+        return PaymentPageResponse.from(payments.findAll(request.toSpecification(), request.toPageable()));
     }
 
     private Payment find(UUID id) {
