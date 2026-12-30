@@ -2,6 +2,8 @@ package com.payengine.payment.recovery;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
@@ -128,12 +130,16 @@ class RestartIT {
         SpringApplicationBuilder application = new SpringApplicationBuilder(PaymentServiceApplication.class)
                 .initializers(context -> ((GenericApplicationContext) context).registerBean("testClock",
                         Clock.class, () -> clock, definition -> definition.setPrimary(true)));
+        // Passed as arguments, because environment variables would override anything weaker. The
+        // instance could then use the development database instead of the test's container.
+        List<String> arguments = new ArrayList<>(List.of(
+                "--server.port=0", "--payengine.recovery.poll-interval=100ms",
+                "--payengine.recovery.enabled=" + recoveryEnabled, "--payengine.outbox.enabled=false"));
         for (String name : new String[] {"PAYMENT_DB_HOST", "POSTGRES_PORT", "PAYMENT_DB_PASSWORD",
                 "PAYMENT_DB_OWNER_PASSWORD", "ACCOUNT_SERVICE_URL", "LEDGER_SERVICE_URL", "FRAUD_SERVICE_URL"}) {
-            application.properties(name + "=" + environment.getRequiredProperty(name));
+            arguments.add("--" + name + "=" + environment.getRequiredProperty(name));
         }
-        return application.run("--server.port=0", "--payengine.recovery.poll-interval=100ms",
-                "--payengine.recovery.enabled=" + recoveryEnabled, "--payengine.outbox.enabled=false");
+        return application.run(arguments.toArray(String[]::new));
     }
 
     private static ResponseEntity<String> post(ConfigurableApplicationContext instance, String path, String key,

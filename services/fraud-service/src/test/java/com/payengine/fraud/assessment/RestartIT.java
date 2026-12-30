@@ -2,6 +2,8 @@ package com.payengine.fraud.assessment;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
@@ -84,12 +86,16 @@ class RestartIT {
         SpringApplicationBuilder application = new SpringApplicationBuilder(FraudServiceApplication.class)
                 .initializers(context -> ((GenericApplicationContext) context).registerBean("testClock",
                         Clock.class, () -> clock, definition -> definition.setPrimary(true)));
+        // Passed as arguments, because environment variables would override anything weaker. The
+        // instance could then use the development database instead of the test's container.
+        List<String> arguments = new ArrayList<>(List.of(
+                // Its own consumer group, so that it does not take partitions away from the other tests.
+                "--server.port=0", "--FRAUD_CONSUMER_GROUP=fraud-service-restart-test"));
         for (String name : new String[] {"FRAUD_DB_HOST", "POSTGRES_PORT", "FRAUD_DB_PASSWORD",
                 "FRAUD_DB_OWNER_PASSWORD", "KAFKA_BOOTSTRAP_SERVERS"}) {
-            application.properties(name + "=" + environment.getRequiredProperty(name));
+            arguments.add("--" + name + "=" + environment.getRequiredProperty(name));
         }
-        // Its own consumer group, so that it does not take partitions away from the other tests.
-        return application.run("--server.port=0", "--FRAUD_CONSUMER_GROUP=fraud-service-restart-test");
+        return application.run(arguments.toArray(String[]::new));
     }
 
     private static ResponseEntity<String> send(ConfigurableApplicationContext instance, HttpMethod method,
