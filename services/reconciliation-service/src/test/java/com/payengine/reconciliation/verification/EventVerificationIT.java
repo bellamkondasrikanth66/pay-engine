@@ -1,11 +1,14 @@
 package com.payengine.reconciliation.verification;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.payengine.reconciliation.projection.LedgerSnapshot;
 import com.payengine.reconciliation.projection.PaymentStatus;
+import com.payengine.reconciliation.projection.TransactionType;
 import com.payengine.reconciliation.support.EventStream;
 import com.payengine.reconciliation.support.IntegrationTest;
 import com.payengine.reconciliation.support.MutableClock;
@@ -121,11 +124,31 @@ class EventVerificationIT {
         assertThat(findings()).isNotEmpty().containsOnly("HELD_PAYMENT_WITH_POSTING");
     }
 
+    /** Nothing else reports a deposit, so its event would otherwise be believed without proof. */
+    @Test
+    void depositIsAcceptedOnlyIfTheLedgerKnowsIt() {
+        TestEvent known = deposited();
+        TestEvent unknown = deposited();
+        sources.put(new LedgerSnapshot(known.uuid("transactionId"), known.uuid("referenceId"),
+                TransactionType.DEPOSIT, new BigDecimal("1000.00"), "USD", null, null, payment.source,
+                clock.instant()));
+
+        stream.publishAndAwait(known);
+        stream.publishAndAwait(unknown);
+        clock.advance(properties.gracePeriod().plusSeconds(1));
+        worker.verifyDueSubjects();
+
+        assertThat(ledgerOutcome(known.uuid("transactionId"))).isEqualTo("EXPECTED");
+        assertThat(ledgerOutcome(unknown.uuid("transactionId"))).isEqualTo("INCONCLUSIVE");
+        assertThat(database.asOwner().queryForList("SELECT finding_type || ' ' || ledger_transaction_id || ' ' "
+                + "|| amount FROM reconciliation_findings", String.class))
+                .containsExactly("UNKNOWN_OR_INCONCLUSIVE " + unknown.uuid("transactionId") + " 1000.00");
+    }
+
     private void assertMatchedWithoutAsking() {
         assertThat(findings()).isEmpty();
         assertThat(outcome()).isEqualTo("MATCHED");
-        assertThat(database.asOwner().queryForObject("SELECT outcome FROM ledger_snapshots WHERE transaction_id = ?",
-                String.class, payment.snapshot().ledgerTransactionId())).isEqualTo("MATCHED");
+        assertThat(ledgerOutcome(payment.snapshot().ledgerTransactionId())).isEqualTo("MATCHED");
         assertThat(sources.requests("/")).isEmpty();
     }
 
@@ -140,6 +163,11 @@ class EventVerificationIT {
                 .setPayload("ledgerTransactionId", payment.snapshot().ledgerTransactionId());
     }
 
+    private TestEvent deposited() {
+        return TestEvent.posting("DEPOSIT_POSTED").set("occurredAt", clock.instant().toString())
+                .setPayload("amount", "1000.00");
+    }
+
     private TestEvent transferred() {
         UUID transaction = payment.snapshot().ledgerTransactionId();
         return TestEvent.posting("TRANSFER_POSTED").set("aggregateId", transaction)
@@ -150,6 +178,11 @@ class EventVerificationIT {
                         Map.of("accountId", payment.source, "entryType", "DEBIT", "amount", "200.00"),
                         Map.of("accountId", payment.destination, "entryType", "CREDIT", "amount",
                                 "200.00")));
+    }
+
+    private String ledgerOutcome(UUID transaction) {
+        return database.asOwner().queryForObject("SELECT outcome FROM ledger_snapshots WHERE transaction_id = ?",
+                String.class, transaction);
     }
 
     private String outcome() {

@@ -160,7 +160,7 @@ class RunWorker {
         for (ScannedRecord record : records) {
             Subject subject = payments ? Subject.payment(record.id()) : Subject.transaction(record.id());
             // The local copy of a record that its service did not return proves nothing.
-            Judgement judgement = record.returned() ? verifier.check(subject) : verifier.verify(subject);
+            Judgement judgement = record.returned() ? verifier.checkScanned(subject) : verifier.verify(subject);
             if (judgement.recheckAt() != null) {
                 queue.add(judgement.subject(), judgement.recheckAt());
             }

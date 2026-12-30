@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -64,15 +65,31 @@ public class Verifier {
     }
 
     /**
-     * Compares the local copies and asks the services only if those do not fit together, are
-     * incomplete, or already belong to an open finding.
+     * Verifies what an event reported. The local copies are enough only if both services have
+     * reported the same thing. Nothing confirms a deposit or a rejected payment in this way, so
+     * the services are asked, because an event alone does not prove that they still know it.
      *
      * @throws com.payengine.reconciliation.source.SourceUnavailableException if one did not answer
      */
     public Judgement check(Subject subject) {
+        return check(subject, Set.of(Outcome.MATCHED));
+    }
+
+    /**
+     * Verifies a record that its service has just returned. The services are asked again only if
+     * the local copies do not fit together, are incomplete, or belong to an open finding.
+     *
+     * @throws com.payengine.reconciliation.source.SourceUnavailableException if one did not answer
+     */
+    public Judgement checkScanned(Subject subject) {
+        return check(subject, Set.of(Outcome.MATCHED, Outcome.EXPECTED));
+    }
+
+    private Judgement check(Subject subject, Set<Outcome> sufficient) {
         if (subject.type() != Subject.Type.LEDGER) {
             Optional<Judgement> local = examine(subject, projections, true)
-                    .filter(examination -> examination.comparison().discrepancies().isEmpty())
+                    .filter(examination -> examination.comparison().discrepancies().isEmpty()
+                            && sufficient.contains(examination.comparison().outcome()))
                     .map(examination -> Judgement.consistent(examination.judged(),
                             examination.comparison().outcome(), examination.evidence()));
             if (local.isPresent() && store.recordConsistentCopies(subject, local.get())) {
@@ -145,7 +162,7 @@ public class Verifier {
                 return Optional.empty();
             }
             return Optional.of(payment.map(found -> examine(found, source))
-                    .orElseGet(() -> vanished(subject, "payment")));
+                    .orElseGet(() -> vanished(subject)));
         }
         List<LedgerSnapshot> related = findWithRelatives(subject.id(), source);
         LedgerSnapshot transaction = related.stream().filter(item -> item.id().equals(subject.id())).findFirst()
@@ -157,7 +174,7 @@ public class Verifier {
             // If a payment has recorded it, that is where it is missing.
             List<PaymentSnapshot> missing = source.findClaiming(List.of(), List.of(subject.id()));
             return Optional.of(missing.size() == 1 ? examine(missing.getFirst(), source)
-                    : vanished(subject, "ledger transaction"));
+                    : vanished(subject));
         }
         List<PaymentSnapshot> claiming = source.findClaiming(
                 related.stream().map(LedgerSnapshot::referenceId).toList(),
@@ -196,10 +213,25 @@ public class Verifier {
         return all;
     }
 
-    private static Examination vanished(Subject subject, String kind) {
-        return new Examination(subject, unclear(subject, "The service still knows this " + kind,
-                "The service does not know a " + kind + " that it reported earlier", BigDecimal.ZERO, "USD",
-                null), "The service that owns the record");
+    /** The local copy is no evidence, but it says what the record was about. */
+    private Examination vanished(Subject subject) {
+        Comparison comparison;
+        if (subject.type() == Subject.Type.PAYMENT) {
+            Optional<PaymentSnapshot> copy = projections.findPayment(subject.id());
+            comparison = unclear(subject, "A payment that the payment service knows",
+                    "The payment service does not know this payment, which an event or an earlier scan reported",
+                    copy.map(PaymentSnapshot::amount).orElse(BigDecimal.ZERO),
+                    copy.map(PaymentSnapshot::currency).orElse("USD"), null);
+        }
+        else {
+            Optional<LedgerSnapshot> copy = projections.findTransaction(subject.id());
+            comparison = unclear(subject, "A transaction that the ledger knows",
+                    "The ledger does not know this " + copy.map(item -> item.type().name()).orElse("transaction")
+                            + ", which an event or an earlier scan reported",
+                    copy.map(LedgerSnapshot::amount).orElse(BigDecimal.ZERO),
+                    copy.map(LedgerSnapshot::currency).orElse("USD"), subject.id());
+        }
+        return new Examination(subject, comparison, "The answer of the service that owns the record");
     }
 
     private static Examination contradictory(Subject subject, LedgerSnapshot transaction,
