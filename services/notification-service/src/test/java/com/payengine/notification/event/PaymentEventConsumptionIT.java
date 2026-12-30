@@ -82,6 +82,7 @@ class PaymentEventConsumptionIT {
             "PAYMENT_REJECTED, PAYMENT_REJECTED",
             "PAYMENT_FAILED, PAYMENT_FAILED",
             "PAYMENT_MANUAL_REVIEW, PAYMENT_UNDER_REVIEW",
+            "PAYMENT_FRAUD_REVIEW, PAYMENT_HELD_FOR_REVIEW",
             "REFUND_REJECTED, REFUND_REJECTED",
             "REFUND_FAILED, REFUND_FAILED",
             "REFUND_MANUAL_REVIEW, REFUND_UNDER_REVIEW"
@@ -206,9 +207,10 @@ class PaymentEventConsumptionIT {
         assertThat(database.notificationsFor(payment.id())).hasSize(2);
     }
 
-    @Test
-    void lateReviewNoticeIsOutdated() {
-        TestEvent review = TestEvent.of("PAYMENT_MANUAL_REVIEW");
+    @ParameterizedTest
+    @ValueSource(strings = {"PAYMENT_MANUAL_REVIEW", "PAYMENT_FRAUD_REVIEW"})
+    void lateReviewNoticeIsOutdated(String eventType) {
+        TestEvent review = TestEvent.of(eventType);
         TestEvent outcome = review.then("PAYMENT_COMPLETED");
 
         stream.publishAndAwait(outcome);

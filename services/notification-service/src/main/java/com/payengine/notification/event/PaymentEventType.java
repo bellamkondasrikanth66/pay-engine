@@ -16,6 +16,7 @@ enum PaymentEventType {
     PAYMENT_FAILED(NotificationType.PAYMENT_FAILED, null),
     PAYMENT_PENDING_CONFIRMATION(null, null),
     PAYMENT_MANUAL_REVIEW(NotificationType.PAYMENT_UNDER_REVIEW, null),
+    PAYMENT_FRAUD_REVIEW(NotificationType.PAYMENT_HELD_FOR_REVIEW, null),
     REFUND_INITIATED(null, null),
     REFUND_COMPLETED(NotificationType.REFUND_RECEIVED, NotificationType.REFUND_ISSUED),
     REFUND_REJECTED(NotificationType.REFUND_REJECTED, null),
@@ -49,6 +50,6 @@ enum PaymentEventType {
 
     /** Whether the event describes an open question that a later event of the payment answers. */
     boolean isProvisional() {
-        return this == PAYMENT_MANUAL_REVIEW || this == REFUND_MANUAL_REVIEW;
+        return this == PAYMENT_MANUAL_REVIEW || this == PAYMENT_FRAUD_REVIEW || this == REFUND_MANUAL_REVIEW;
     }
 }
