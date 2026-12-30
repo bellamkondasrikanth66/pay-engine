@@ -131,6 +131,18 @@ curl -s http://localhost:8082/actuator/metrics/payengine.outbox.pending
 A growing age is the best sign of a problem. The number of pending events also rises briefly
 during normal load.
 
+### Database session of a killed publisher
+
+PostgreSQL does not notice at once that a client is gone. If a publisher is killed while its
+last `UPDATE` waits for a row lock, that statement still runs when the lock becomes free, and
+the event is then marked as published by a process that no longer exists.
+
+This needs no intervention. The statement is sent only after Kafka acknowledged the event, so
+its content is true, and it changes nothing if another publisher has taken over the lease. The
+wait itself ends after the session's `lock_timeout` of 5 seconds. A test kills the connection
+in both situations. To see the lease expire in a manual crash test, do not hold a lock on the
+event's row: otherwise the abandoned statement completes as soon as the lock is released.
+
 ## Known limits
 
 - **Historical records** have no events. Payments and postings from before the outbox existed

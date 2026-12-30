@@ -1,6 +1,9 @@
 package com.payengine.outbox;
 
 import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -31,15 +34,20 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.postgresql.PGConnection;
 import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -82,6 +90,9 @@ class OutboxIT {
 
     @Autowired
     private MeterRegistry meters;
+
+    @Autowired
+    private JdbcConnectionDetails connection;
 
     private TransactionTemplate transaction;
 
@@ -277,6 +288,52 @@ class OutboxIT {
         Map<String, Object> published = row(id);
         assertThat(store.markFailed(stale, "stale")).isFalse();
         assertThat(row(id)).isEqualTo(published);
+    }
+
+    /**
+     * PostgreSQL finishes a statement whose client is gone. If the statement was waiting for a
+     * lock, it takes effect as soon as the lock is free, although its process is dead. That is
+     * harmless: Kafka had acknowledged the event, and the statement still checks the lease.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void lastStatementOfAKilledPublisherCountsOnlyWhileItsLeaseDoes(boolean takenOver) throws Exception {
+        UUID id = append(UUID.randomUUID(), "ONE");
+        OutboxEvent event = store.claimNext().orElseThrow();
+        UUID newOwner = UUID.randomUUID();
+        try (Connection blocker = connect(); Connection publisherSession = connect()) {
+            blocker.setAutoCommit(false);
+            JdbcTemplate blocking = new JdbcTemplate(new SingleConnectionDataSource(blocker, true));
+            blocking.queryForList("SELECT id FROM outbox_events WHERE id = ? FOR UPDATE", id);
+            int session = publisherSession.unwrap(PGConnection.class).getBackendPID();
+            OutboxStore killed = new OutboxStore(
+                    JdbcClient.create(new SingleConnectionDataSource(publisherSession, true)), clock,
+                    properties.leaseDuration());
+            CompletableFuture<Boolean> update = CompletableFuture.supplyAsync(() -> killed.markPublished(event));
+            org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).until(() -> sessions(session, "Lock") == 1);
+
+            publisherSession.abort(Runnable::run);
+            assertThatThrownBy(() -> update.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(DataAccessException.class);
+            assertThat(sessions(session, "Lock")).isEqualTo(1);
+            if (takenOver) {
+                blocking.update("UPDATE outbox_events SET lease_owner = ? WHERE id = ?", newOwner, id);
+            }
+            blocker.commit();
+            org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).until(() -> sessions(session, "%") == 0);
+        }
+
+        assertThat(row(id)).containsEntry("status", takenOver ? "PENDING" : "PUBLISHED")
+                .containsEntry("lease_owner", takenOver ? newOwner : null);
+    }
+
+    private Connection connect() throws SQLException {
+        return DriverManager.getConnection(connection.getJdbcUrl(), connection.getUsername(),
+                connection.getPassword());
+    }
+
+    private int sessions(int processId, String waitingFor) {
+        return database.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE pid = ? "
+                + "AND coalesce(wait_event_type, '') LIKE ?", Integer.class, processId, waitingFor);
     }
 
     @Test
