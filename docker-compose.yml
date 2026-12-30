@@ -27,6 +27,11 @@ services:
       NOTIFICATION_DB_OWNER_PASSWORD: ${NOTIFICATION_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
       NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-notification_service}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      FRAUD_DB_NAME: ${FRAUD_DB_NAME:-fraud_db}
+      FRAUD_DB_OWNER_USER: ${FRAUD_DB_OWNER_USER:-fraud_owner}
+      FRAUD_DB_OWNER_PASSWORD: ${FRAUD_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      FRAUD_DB_USER: ${FRAUD_DB_USER:-fraud_service}
+      FRAUD_DB_PASSWORD: ${FRAUD_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:

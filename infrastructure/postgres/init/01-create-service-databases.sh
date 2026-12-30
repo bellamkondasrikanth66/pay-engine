@@ -58,7 +58,7 @@ create_login "$LEDGER_DB_USER" "$LEDGER_DB_PASSWORD"
 create_database "$LEDGER_DB_NAME" "$LEDGER_DB_OWNER_USER"
 allow_connection "$LEDGER_DB_NAME" "$LEDGER_DB_USER"
 
-# The payment and notification services follow the same pattern.
+# The payment, notification and fraud services follow the same pattern.
 create_login "$PAYMENT_DB_OWNER_USER" "$PAYMENT_DB_OWNER_PASSWORD"
 create_login "$PAYMENT_DB_USER" "$PAYMENT_DB_PASSWORD"
 create_database "$PAYMENT_DB_NAME" "$PAYMENT_DB_OWNER_USER"
@@ -68,3 +68,8 @@ create_login "$NOTIFICATION_DB_OWNER_USER" "$NOTIFICATION_DB_OWNER_PASSWORD"
 create_login "$NOTIFICATION_DB_USER" "$NOTIFICATION_DB_PASSWORD"
 create_database "$NOTIFICATION_DB_NAME" "$NOTIFICATION_DB_OWNER_USER"
 allow_connection "$NOTIFICATION_DB_NAME" "$NOTIFICATION_DB_USER"
+
+create_login "$FRAUD_DB_OWNER_USER" "$FRAUD_DB_OWNER_PASSWORD"
+create_login "$FRAUD_DB_USER" "$FRAUD_DB_PASSWORD"
+create_database "$FRAUD_DB_NAME" "$FRAUD_DB_OWNER_USER"
+allow_connection "$FRAUD_DB_NAME" "$FRAUD_DB_USER"
