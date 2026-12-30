@@ -1,8 +1,9 @@
 # Service boundaries
 
 This document defines what each service is responsible for and which data it
-owns. The account service follows these boundaries today. The other services have
-no business functionality yet, so their boundaries are the target design.
+owns. The account and ledger services follow these boundaries today. The other
+services have no business functionality yet, so their boundaries are the target
+design.
 
 ## Rules
 
@@ -23,7 +24,7 @@ ownership is enforced.
 | `api-gateway`            | Routing and rate-limit configuration                         | Business data or business rules       |
 | `account-service`        | Customers, account metadata and account lifecycle            | Account balances                      |
 | `payment-service`        | Payments, refunds, payment status and idempotency records    | Balances or ledger entries            |
-| `ledger-service`         | Balances, transfers and immutable ledger entries             | Customer details or payment lifecycle |
+| `ledger-service`         | Balances, immutable ledger entries and its idempotency records | Customer details or payment lifecycle |
 | `fraud-service`          | Fraud rules, risk assessments and alerts                     | The decision to complete a payment    |
 | `notification-service`   | Notification records and delivery status                     | The events that trigger notifications |
 | `reconciliation-service` | Reconciliation runs and detected mismatches                  | Correction of financial records       |
@@ -50,8 +51,13 @@ The payment service has to
 
 ### Frozen accounts
 
-The account service records that an account is frozen. The payment service will be
-responsible for checking the status before it requests a transfer.
+The account service records that an account is frozen. The ledger service checks the
+status before each deposit or transfer and refuses if it cannot. The payment service
+will also check it, to reject a payment early.
+
+The ledger does not store the status. A freeze that happens while a transfer is being
+posted may therefore come too late to stop it. See
+[Consistency limits](financial-transaction-flow.md#account-status).
 
 ### Refunds
 
@@ -77,7 +83,7 @@ but does not repair them.
 | `api-gateway`            | Services with public APIs        | None                 |
 | `account-service`        | None                             | None                 |
 | `payment-service`        | Account, fraud and ledger        | None                 |
-| `ledger-service`         | None                             | None                 |
+| `ledger-service`         | Account                          | None                 |
 | `fraud-service`          | None                             | None                 |
 | `notification-service`   | None                             | Payment              |
 | `reconciliation-service` | Payment and ledger, when needed  | Payment and ledger   |
@@ -85,5 +91,6 @@ but does not repair them.
 Kafka will be introduced in a later phase, with reliable publishing through an
 outbox and consumers that tolerate duplicate events.
 
-The ledger service depends on no other service, so financial rules can be
-enforced and tested in isolation.
+The ledger service depends on the account service only to check accounts before it
+posts. Financial rules are enforced entirely within its own database, and reads and
+reversals work while the account service is down.

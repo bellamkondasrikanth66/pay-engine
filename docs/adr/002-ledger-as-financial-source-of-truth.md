@@ -25,8 +25,9 @@ The ledger service is the only authority on balances and money movement.
   against unauthorized negative balances.
 - If another service disagrees with the ledger, the ledger is correct.
 
-This decision is not implemented yet. The locking strategy and schema will be
-decided when the ledger is built.
+The ledger service implements this decision. [ADR 004](004-double-entry-accounting.md)
+covers the accounting model, [ADR 005](005-financial-concurrency-control.md) the
+locking strategy and [ADR 006](006-durable-idempotency.md) repeated requests.
 
 ## Alternatives considered
 

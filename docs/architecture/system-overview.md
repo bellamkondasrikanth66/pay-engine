@@ -12,10 +12,15 @@ all, even when requests are retried, services fail or events arrive twice.
 
 ## Current state
 
-Seven Spring Boot services build, start and expose `/actuator/health`. The
-account service manages customers and accounts in its own PostgreSQL database.
-The other services have no business functionality, and no service calls another
-yet.
+Seven Spring Boot services build, start and expose `/actuator/health`. Two of them
+have business functionality, each with its own PostgreSQL database:
+
+- The account service manages customers and accounts.
+- The ledger service posts simulated deposits, transfers and reversals, and calls the
+  account service to check accounts. See
+  [Financial transaction flow](financial-transaction-flow.md).
+
+The payment flow below does not exist yet.
 
 ## Payment flow
 
@@ -35,6 +40,7 @@ sequenceDiagram
     PAY->>ACC: Check account status
     PAY->>FRA: Assess risk
     PAY->>LED: Post transfer
+    LED->>ACC: Check that both accounts are active
     LED->>LED: Write debit, credit and balances atomically
     LED-->>PAY: Transfer posted
     PAY->>PAY: Complete payment and write outbox event
@@ -59,7 +65,8 @@ initiate a ledger posting directly.
 ## Consistency
 
 - **Within the ledger:** the debit entry, credit entry and balance updates of a
-  transfer commit in one transaction in the ledger service's database.
+  transfer commit in one transaction in the ledger service's database. This is
+  implemented.
 - **Between services:** there are no distributed transactions. The payment
   service tracks each payment's state and safely retries unfinished steps.
 - **Duplicate requests:** idempotency keys are stored durably. Repeating a
@@ -85,6 +92,10 @@ The payment workflow must therefore be able to recover:
    after its own restart.
 4. The ledger recognises the identifier and returns the original result without
    posting again.
+
+The ledger's part, step 4, is implemented through
+[idempotency keys](../adr/006-durable-idempotency.md). The payment service's part is
+planned.
 
 ```mermaid
 sequenceDiagram

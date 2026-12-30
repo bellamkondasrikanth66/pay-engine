@@ -145,8 +145,8 @@ stateDiagram-v2
   including `updatedAt`.
 - If two updates overlap, the first to commit succeeds and the other receives
   `409 CONCURRENT_MODIFICATION`. Get the account again before retrying.
-- Freezing only records the status for now. Payments will check it once the
-  payment service exists.
+- The [ledger service](ledger-service.md) rejects new deposits and transfers for a
+  frozen account.
 
 ## Errors
 

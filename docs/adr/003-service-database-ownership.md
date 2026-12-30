@@ -26,23 +26,24 @@ run in one PostgreSQL container.
 - Connection settings are configured per service, so a database can move to its
   own server without code changes.
 
-The account service is the first to follow this decision.
+The account and ledger services follow this decision. The ledger database goes further
+and has two logins: one owns the database and runs migrations, and the other, used by
+the running service, cannot change the schema or posted records.
 
 ## Adding a database
 
-1. Add the name, user and password to `.env.example`, `.env` and the `postgres`
-   service in `docker-compose.yml`.
-2. Add a `create_service_database` line to
+1. Add the name, users and passwords to `.env.example` and to the `postgres` service in
+   `docker-compose.yml`.
+2. Create the logins and the database in
    `infrastructure/postgres/init/01-create-service-databases.sh`.
-3. Apply it. PostgreSQL runs the script by itself only when the volume is empty, so
-   run it by hand on an existing one. It keeps existing data:
+3. Apply it. This also works for an existing installation and keeps its data:
 
    ```bash
-   docker compose up -d --wait
-   docker compose exec postgres /docker-entrypoint-initdb.d/01-create-service-databases.sh
+   ./scripts/provision-databases.sh
    ```
 
-The script also sets each login's password to the current value in `.env`.
+The script adds missing settings to `.env` without changing existing ones. It also sets
+each login's password to the current value in `.env`.
 
 ## Alternatives considered
 
@@ -70,5 +71,5 @@ development, and this decision does not prevent it later.
 - Data from several services must be combined through APIs or events.
 - Nothing guarantees that an identifier from another service still exists.
 - Locally, one PostgreSQL failure affects every service.
-- A service's login can both change its schema and use its data. Separate logins
-  for migrations and for normal use would be safer in production.
+- The account service's login can both change its schema and use its data. Separate
+  logins, as in the ledger service, would be safer.
