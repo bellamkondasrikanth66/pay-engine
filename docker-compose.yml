@@ -1,4 +1,4 @@
-# Local development infrastructure. Run ./scripts/init-env.sh once before the first start.
+# Local development infrastructure. Start it with ./scripts/provision-databases.sh.
 name: payengine
 
 services:
@@ -11,6 +11,11 @@ services:
       ACCOUNT_DB_NAME: ${ACCOUNT_DB_NAME:-account_db}
       ACCOUNT_DB_USER: ${ACCOUNT_DB_USER:-account_service}
       ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:?run ./scripts/init-env.sh to create .env}
+      LEDGER_DB_NAME: ${LEDGER_DB_NAME:-ledger_db}
+      LEDGER_DB_OWNER_USER: ${LEDGER_DB_OWNER_USER:-ledger_owner}
+      LEDGER_DB_OWNER_PASSWORD: ${LEDGER_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      LEDGER_DB_USER: ${LEDGER_DB_USER:-ledger_service}
+      LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:

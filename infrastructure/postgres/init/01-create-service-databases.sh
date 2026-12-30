@@ -1,16 +1,18 @@
 #!/bin/sh
-# Creates one database and one unprivileged login per service.
+# Creates the databases and unprivileged logins that each service needs.
 #
-# PostgreSQL runs this automatically when the data volume is empty. It is safe to
-# run again, which is how a database is added to an existing volume:
-#   docker compose up -d --wait
-#   docker compose exec postgres /docker-entrypoint-initdb.d/01-create-service-databases.sh
+# PostgreSQL runs this automatically when the data volume is empty. It never drops
+# or replaces anything, so it is also safe to run on an existing volume:
+#   ./scripts/provision-databases.sh
 set -eu
 
-create_service_database() {
-    DB_NAME="$1" DB_USER="$2" DB_PASSWORD="$3" \
-        psql --quiet --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<'SQL'
-\getenv db_name DB_NAME
+run_sql() {
+    psql --quiet --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres
+}
+
+# create_login <user> <password>
+create_login() {
+    DB_USER="$1" DB_PASSWORD="$2" run_sql <<'SQL'
 \getenv db_user DB_USER
 \getenv db_password DB_PASSWORD
 
@@ -18,14 +20,40 @@ SELECT format('CREATE ROLE %I', :'db_user')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'db_user') \gexec
 
 ALTER ROLE :"db_user" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'db_password';
+SQL
+}
 
-SELECT format('CREATE DATABASE %I OWNER %I', :'db_name', :'db_user')
+# create_database <name> <owner>
+create_database() {
+    DB_NAME="$1" DB_OWNER="$2" run_sql <<'SQL'
+\getenv db_name DB_NAME
+\getenv db_owner DB_OWNER
+
+SELECT format('CREATE DATABASE %I OWNER %I', :'db_name', :'db_owner')
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'db_name') \gexec
 
 -- By default every login may connect to every database.
 REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
 SQL
-    echo "Database '$1' is ready for '$2'"
+    echo "Database '$1' is ready"
 }
 
-create_service_database "$ACCOUNT_DB_NAME" "$ACCOUNT_DB_USER" "$ACCOUNT_DB_PASSWORD"
+# allow_connection <database> <user>
+allow_connection() {
+    DB_NAME="$1" DB_USER="$2" run_sql <<'SQL'
+\getenv db_name DB_NAME
+\getenv db_user DB_USER
+
+GRANT CONNECT ON DATABASE :"db_name" TO :"db_user";
+SQL
+}
+
+create_login "$ACCOUNT_DB_USER" "$ACCOUNT_DB_PASSWORD"
+create_database "$ACCOUNT_DB_NAME" "$ACCOUNT_DB_USER"
+
+# The ledger owner runs migrations. The service itself uses a second login that owns
+# nothing and receives only the table privileges granted by the ledger's migrations.
+create_login "$LEDGER_DB_OWNER_USER" "$LEDGER_DB_OWNER_PASSWORD"
+create_login "$LEDGER_DB_USER" "$LEDGER_DB_PASSWORD"
+create_database "$LEDGER_DB_NAME" "$LEDGER_DB_OWNER_USER"
+allow_connection "$LEDGER_DB_NAME" "$LEDGER_DB_USER"
