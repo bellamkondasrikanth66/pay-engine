@@ -1,6 +1,87 @@
 spring:
   application:
     name: reconciliation-service
+  datasource:
+    url: jdbc:postgresql://${RECONCILIATION_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${RECONCILIATION_DB_NAME:reconciliation_db}
+    username: ${RECONCILIATION_DB_USER:reconciliation_service}
+    password: ${RECONCILIATION_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      connection-init-sql: SET lock_timeout = '5s'
+      # Keeps a failed attempt to process an event much shorter than the time after which
+      # Kafka gives the partition to another consumer.
+      connection-timeout: 5000
+      data-source-properties:
+        # Keep row values out of logged database errors.
+        logServerErrorDetail: false
+  flyway:
+    # Migrations run as the database owner. The service's own login cannot change the
+    # schema or the history of an investigation.
+    user: ${RECONCILIATION_DB_OWNER_USER:reconciliation_owner}
+    password: ${RECONCILIATION_DB_OWNER_PASSWORD}
+    placeholders:
+      runtimeRole: ${spring.datasource.username}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # A new group starts with the oldest retained event, so none is missed.
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 50
+      # The listener parses the bytes itself. An unreadable event can then be handled like
+      # any other failure, and reaches the dead-letter topic unchanged.
+      key-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    listener:
+      # Commits the offset of each event after the listener has returned, which is after its
+      # database transaction was committed.
+      ack-mode: record
+    # Used only for the dead-letter topics.
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      acks: all
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    deserialization:
+      fail-on-unknown-properties: true
+      use-big-decimal-for-floats: true
+
+payengine:
+  verification:
+    enabled: ${RECONCILIATION_VERIFICATION_ENABLED:true}
+    # A payment and its ledger transaction are committed at different times. A difference
+    # counts only if nothing has changed for this long.
+    grace-period: ${RECONCILIATION_GRACE_PERIOD:2m}
+    poll-interval: ${RECONCILIATION_VERIFICATION_POLL_INTERVAL:5s}
+    batch-size: ${RECONCILIATION_VERIFICATION_BATCH_SIZE:50}
+    claim-duration: 60s
+    retry-delay: ${RECONCILIATION_VERIFICATION_RETRY_DELAY:30s}
+
+  consumer:
+    # Each topic has its own group, so neither affects the other or any other service.
+    payment-group: ${RECONCILIATION_PAYMENT_CONSUMER_GROUP:reconciliation-service-payments}
+    ledger-group: ${RECONCILIATION_LEDGER_CONSUMER_GROUP:reconciliation-service-ledger}
+    # For unexpected errors. Events that can never be processed are not retried, and an
+    # unavailable database is waited for without a limit.
+    max-attempts: ${RECONCILIATION_CONSUMER_MAX_ATTEMPTS:5}
+    initial-delay: ${RECONCILIATION_CONSUMER_INITIAL_DELAY:1s}
+    max-delay: ${RECONCILIATION_CONSUMER_MAX_DELAY:30s}
+
+springdoc:
+  # Error responses are described explicitly in OpenApiConfiguration.
+  override-with-generic-response: false
+  default-produces-media-type: application/json
 
 server:
   port: ${RECONCILIATION_SERVICE_PORT:8086}
@@ -9,4 +90,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
+
+logging:
+  structured:
+    format:
+      console: ecs
