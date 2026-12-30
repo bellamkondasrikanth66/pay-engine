@@ -28,6 +28,11 @@ class TestInfrastructure {
                 .withEnv("LEDGER_DB_OWNER_PASSWORD", "test")
                 .withEnv("LEDGER_DB_USER", "ledger_service")
                 .withEnv("LEDGER_DB_PASSWORD", "test")
+                .withEnv("PAYMENT_DB_NAME", "payment_db")
+                .withEnv("PAYMENT_DB_OWNER_USER", "payment_owner")
+                .withEnv("PAYMENT_DB_OWNER_PASSWORD", "test")
+                .withEnv("PAYMENT_DB_USER", "payment_service")
+                .withEnv("PAYMENT_DB_PASSWORD", "test")
                 .withCopyFileToContainer(
                         MountableFile.forHostPath(
                                 Path.of("../../infrastructure/postgres/init/01-create-service-databases.sh"), 0755),

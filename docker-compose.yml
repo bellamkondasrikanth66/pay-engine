@@ -16,6 +16,11 @@ services:
       LEDGER_DB_OWNER_PASSWORD: ${LEDGER_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
       LEDGER_DB_USER: ${LEDGER_DB_USER:-ledger_service}
       LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      PAYMENT_DB_NAME: ${PAYMENT_DB_NAME:-payment_db}
+      PAYMENT_DB_OWNER_USER: ${PAYMENT_DB_OWNER_USER:-payment_owner}
+      PAYMENT_DB_OWNER_PASSWORD: ${PAYMENT_DB_OWNER_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      PAYMENT_DB_USER: ${PAYMENT_DB_USER:-payment_service}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?run ./scripts/init-env.sh to update .env}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
