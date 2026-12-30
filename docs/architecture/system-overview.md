@@ -12,8 +12,10 @@ all, even when requests are retried, services fail or events arrive twice.
 
 ## Current state
 
-Seven Spring Boot services build, start and expose `/actuator/health`. They do
-not communicate with each other, store data or expose business APIs.
+Seven Spring Boot services build, start and expose `/actuator/health`. The
+account service manages customers and accounts in its own PostgreSQL database.
+The other services have no business functionality, and no service calls another
+yet.
 
 ## Payment flow
 
@@ -43,6 +45,10 @@ sequenceDiagram
 Notification and reconciliation consume the published events. Neither is on the
 request path, so an outage in either does not block payments.
 
+The payment service orchestrates the transfer, and the ledger service performs it.
+The API gateway may expose ledger data for reading, but external clients can never
+initiate a ledger posting directly.
+
 ## Communication
 
 | Style             | Used when                                       | Examples                              |
@@ -53,7 +59,7 @@ request path, so an outage in either does not block payments.
 ## Consistency
 
 - **Within the ledger:** the debit entry, credit entry and balance updates of a
-  transfer commit in one PostgreSQL transaction.
+  transfer commit in one transaction in the ledger service's database.
 - **Between services:** there are no distributed transactions. The payment
   service tracks each payment's state and safely retries unfinished steps.
 - **Duplicate requests:** idempotency keys are stored durably. Repeating a
@@ -62,6 +68,38 @@ request path, so an outage in either does not block payments.
   same transaction as its state change, and a separate step publishes it.
 - **Consuming events:** delivery is at least once, so consumers must recognise
   events they have already processed.
+
+## Ambiguous outcomes
+
+A failed call does not prove that nothing happened. The ledger may commit a
+transfer and the response may then be lost, so the payment service cannot tell
+success from failure. Treating this as a failure could charge a customer for a
+failed payment, and repeating it blindly could move the money twice.
+
+The payment workflow must therefore be able to recover:
+
+1. The payment service stores the transfer's identifier before calling the ledger.
+2. If the outcome is unknown, the payment stays unresolved. It is not marked as
+   failed.
+3. The payment service repeats the request with the same identifier, including
+   after its own restart.
+4. The ledger recognises the identifier and returns the original result without
+   posting again.
+
+```mermaid
+sequenceDiagram
+    participant PAY as payment-service
+    participant LED as ledger-service
+
+    PAY->>PAY: Store transfer ID
+    PAY->>LED: Post transfer
+    LED->>LED: Commit entries and balances
+    LED--xPAY: Response lost
+    Note over PAY: Outcome unknown, payment stays unresolved
+    PAY->>LED: Post transfer with the same ID
+    LED-->>PAY: Original result, nothing posted again
+    PAY->>PAY: Complete payment
+```
 
 ## Failure handling
 
