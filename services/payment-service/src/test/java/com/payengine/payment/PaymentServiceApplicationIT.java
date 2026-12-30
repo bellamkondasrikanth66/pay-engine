@@ -1,0 +1,50 @@
+package com.payengine.payment;
+
+import java.util.List;
+import java.util.Map;
+
+import com.payengine.payment.support.IntegrationTest;
+import com.payengine.payment.support.PaymentTestClient;
+import com.payengine.payment.support.PaymentTestClient.Response;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@IntegrationTest
+class PaymentServiceApplicationIT {
+
+    @Autowired
+    private PaymentTestClient payments;
+
+    @Test
+    void reportsHealthy() {
+        payments.read("/actuator/health").assertStatus(200, "UP");
+    }
+
+    @Test
+    void describesEveryEndpoint() {
+        Response description = payments.read("/v3/api-docs");
+
+        assertThat(description.<Map<String, Object>>get("$.paths")).containsOnlyKeys(
+                "/api/v1/payments",
+                "/api/v1/payments/summary",
+                "/api/v1/payments/{id}",
+                "/api/v1/payments/{id}/history",
+                "/api/v1/payments/{id}/refund",
+                "/api/v1/payments/{id}/refunds",
+                "/api/v1/refunds/{id}");
+        assertThat(description.<List<Object>>get("$.paths['/api/v1/payments'].post.parameters[?(@.name == "
+                + "'Idempotency-Key' && @.required == true && @.schema.type == 'string')]")).hasSize(1);
+        assertThat(description.<List<String>>get("$.paths['/api/v1/payments'].get.parameters[*].name"))
+                .containsExactlyInAnyOrder("status", "accountId", "reference", "from", "to", "minAmount",
+                        "maxAmount", "page", "size", "sort");
+        assertThat(payments.read("/swagger-ui/index.html").status()).isEqualTo(200);
+    }
+
+    @Test
+    void reportsUnknownPathsInTheSameFormat() {
+        payments.read("/api/v1/nothing").assertProblem(404, "NOT_FOUND");
+    }
+}
