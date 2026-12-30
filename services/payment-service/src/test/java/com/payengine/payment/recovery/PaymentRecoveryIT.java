@@ -239,19 +239,55 @@ class PaymentRecoveryIT {
         assertThat(payments.status(id)).isEqualTo("MANUAL_REVIEW");
     }
 
-    @Test
-    void crashingWorkersCannotRetryForever() {
-        database.failWhen("payments", "NEW.status IN ('VALIDATING', 'RETRY_SCHEDULED')");
-        String id = pay().assertStatus(202, "INITIATED").id();
+    /** Nothing is known about a payment that was never screened, so it is held and not failed. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "INITIATED  | NEW.status IN ('VALIDATING', 'RETRY_SCHEDULED')",
+            "VALIDATING | NEW.fraud_decision IS NOT NULL"
+    })
+    void crashingWorkersCannotRetryForever(String status, String crash) {
+        database.failWhen("payments", crash);
+        String id = pay().assertStatus(202, status).id();
 
-        for (int i = 0; i <= recovery.maxAttempts(); i++) {
-            assertThat(payments.status(id)).isEqualTo("INITIATED");
-            clock.advance(recovery.leaseDuration().plusSeconds(1));
-            worker.recoverDueWork();
-        }
+        crashUntilAttemptsRunOut(id, status);
+
+        Response payment = payments.read("/api/v1/payments/{id}", id).assertStatus(200, "FRAUD_REVIEW");
+        assertThat(payment.<String>get("$.failureCode")).isEqualTo("FRAUD_SCREENING_UNAVAILABLE");
+        assertThat(ledger.postingRequestsFor(source)).isEmpty();
+        assertThat(database.valueOf("fraud_decision", "payments", id, String.class)).isNull();
+    }
+
+    @Test
+    void approvedPaymentWhoseWorkersCrashBeforeSendingItFailsAndKeepsItsAssessment() {
+        database.failWhen("payments", "NEW.status = 'PROCESSING'");
+        String id = pay().assertStatus(202, "VALIDATING").id();
+
+        crashUntilAttemptsRunOut(id, "VALIDATING");
 
         assertThat(payments.status(id)).isEqualTo("FAILED");
         assertThat(ledger.postingRequestsFor(source)).isEmpty();
+        assertThat(database.valueOf("fraud_decision", "payments", id, String.class)).isEqualTo("ALLOW");
+    }
+
+    @Test
+    void paymentWhoseWorkersCrashAfterSendingItNeedsReview() {
+        ledger.lookupUnavailable(true);
+        database.failWhen("payments", "OLD.status = 'PROCESSING' AND NEW.status NOT IN ('PROCESSING', 'MANUAL_REVIEW')");
+        String id = pay().assertStatus(202, "PROCESSING").id();
+
+        crashUntilAttemptsRunOut(id, "PROCESSING");
+
+        assertThat(payments.read("/api/v1/payments/{id}", id).assertStatus(200, "MANUAL_REVIEW")
+                .<String>get("$.failureCode")).isEqualTo("LEDGER_OUTCOME_UNKNOWN");
+        assertThat(ledger.transfersFrom(source)).isEqualTo(1);
+    }
+
+    private void crashUntilAttemptsRunOut(String id, String status) {
+        for (int i = 0; i <= recovery.maxAttempts(); i++) {
+            assertThat(payments.status(id)).isEqualTo(status);
+            clock.advance(recovery.leaseDuration().plusSeconds(1));
+            worker.recoverDueWork();
+        }
     }
 
     @ParameterizedTest

@@ -32,11 +32,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PaymentStatusTest {
 
     private static final Map<PaymentStatus, Set<PaymentStatus>> ALLOWED = Map.ofEntries(
-            Map.entry(INITIATED, Set.of(VALIDATING, FAILED)),
+            Map.entry(INITIATED, Set.of(VALIDATING, FAILED, FRAUD_REVIEW)),
             Map.entry(VALIDATING, Set.of(PROCESSING, REJECTED, RETRY_SCHEDULED, FAILED, FRAUD_REVIEW)),
             Map.entry(PROCESSING,
                     Set.of(COMPLETED, REJECTED, FAILED, RETRY_SCHEDULED, PENDING_CONFIRMATION, MANUAL_REVIEW)),
-            Map.entry(RETRY_SCHEDULED, Set.of(VALIDATING, FAILED)),
+            Map.entry(RETRY_SCHEDULED, Set.of(VALIDATING, FAILED, FRAUD_REVIEW)),
             Map.entry(PENDING_CONFIRMATION, Set.of(COMPLETED, MANUAL_REVIEW)),
             Map.entry(COMPLETED, Set.of(REFUND_PENDING)),
             Map.entry(REFUND_PENDING, Set.of(REFUNDED, COMPLETED, MANUAL_REVIEW)),

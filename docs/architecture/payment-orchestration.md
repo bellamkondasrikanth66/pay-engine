@@ -41,7 +41,8 @@ stateDiagram-v2
 
 Less common changes are not drawn:
 
-- `INITIATED`, `VALIDATING` and `RETRY_SCHEDULED` can also end in `FAILED`.
+- `INITIATED`, `VALIDATING` and `RETRY_SCHEDULED` can also end in `FAILED`, or in `FRAUD_REVIEW`
+  if the payment could never be screened.
 - `PROCESSING` ends in `MANUAL_REVIEW` if the ledger's records contradict the payment.
 - `PENDING_CONFIRMATION` never ends in `REJECTED` or `FAILED`. See
   [A refusal does not settle an earlier request](payment-recovery.md#a-refusal-does-not-settle-an-earlier-request).

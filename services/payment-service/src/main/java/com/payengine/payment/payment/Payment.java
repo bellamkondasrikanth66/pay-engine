@@ -76,6 +76,10 @@ public class Payment extends LedgerOperation {
         fraudAssessment = assessment;
     }
 
+    boolean isAssessed() {
+        return fraudAssessment != null;
+    }
+
     /** Whether the fraud service has approved the payment. This never expires. */
     boolean isApproved() {
         return fraudAssessment != null && fraudAssessment.decision() == FraudDecision.ALLOW;

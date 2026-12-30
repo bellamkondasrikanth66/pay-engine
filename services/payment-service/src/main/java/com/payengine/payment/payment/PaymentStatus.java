@@ -31,11 +31,10 @@ public enum PaymentStatus {
 
     public Set<PaymentStatus> next() {
         return switch (this) {
-            case INITIATED -> Set.of(VALIDATING, FAILED);
+            case INITIATED, RETRY_SCHEDULED -> Set.of(VALIDATING, FAILED, FRAUD_REVIEW);
             case VALIDATING -> Set.of(PROCESSING, REJECTED, RETRY_SCHEDULED, FAILED, FRAUD_REVIEW);
             case PROCESSING -> Set.of(COMPLETED, REJECTED, FAILED, RETRY_SCHEDULED, PENDING_CONFIRMATION,
                     MANUAL_REVIEW);
-            case RETRY_SCHEDULED -> Set.of(VALIDATING, FAILED);
             // Never REJECTED or FAILED: a later refusal says nothing about the unanswered request.
             case PENDING_CONFIRMATION -> Set.of(COMPLETED, MANUAL_REVIEW);
             case COMPLETED -> Set.of(REFUND_PENDING);

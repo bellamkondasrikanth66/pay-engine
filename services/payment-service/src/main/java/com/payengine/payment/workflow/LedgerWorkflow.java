@@ -200,9 +200,19 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
                     "Automatic recovery ended without proof of the outcome. The ledger must be checked by hand."));
         }
         else {
-            work.fail(cause(lastResult == null ? "LEDGER_SERVICE_UNAVAILABLE" : lastResult.errorCode(),
-                    "The request could not be processed in time, so no money moved."));
+            endUnsent(work, lastResult);
         }
+    }
+
+    /**
+     * Ends work that certainly had no effect on the ledger.
+     *
+     * @param lastResult the problem of the last attempt, or null if workers kept stopping before
+     *     they could record one
+     */
+    protected void endUnsent(T work, ServiceResult<?> lastResult) {
+        work.fail(cause(lastResult == null ? "LEDGER_SERVICE_UNAVAILABLE" : lastResult.errorCode(),
+                "The request could not be processed in time, so no money moved."));
     }
 
     protected Cause cause(String code, String description) {

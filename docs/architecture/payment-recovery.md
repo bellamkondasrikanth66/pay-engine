@@ -184,8 +184,9 @@ curl -s "http://localhost:8083/internal/v1/ledger/postings/{ledger_reference_id}
   be taken over too early or too late, but the ownership check still prevents conflicting
   updates.
 - **Repeated crashes:** a payment whose workers stop before they can record anything ends in
-  `FAILED` after the last attempt, even if it was never screened. Nothing was sent, so this is
-  still true.
+  an end that says what is known. If it was never screened, it is held in `FRAUD_REVIEW` with
+  `FRAUD_SCREENING_UNAVAILABLE`. If it was allowed but never sent, it is `FAILED`. If it may
+  have been sent, it needs `MANUAL_REVIEW`.
 - **Events** do not take part in recovery. They tell other services about the result,
   including `PAYMENT_PENDING_CONFIRMATION` and `PAYMENT_MANUAL_REVIEW` for open outcomes. See
   [Kafka event contracts](kafka-event-contracts.md#payment-events).

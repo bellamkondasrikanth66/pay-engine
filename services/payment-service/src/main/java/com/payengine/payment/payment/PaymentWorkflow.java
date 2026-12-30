@@ -28,6 +28,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class PaymentWorkflow extends LedgerWorkflow<Payment> {
 
+    private static final String NOT_SCREENED_IN_TIME =
+            "The payment could not be screened in time and is held for review. No money was moved.";
+
     private final AccountClient accounts;
 
     private final FraudClient fraud;
@@ -107,11 +110,24 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
             payment.holdForFraudReview(cause(result.errorCode(), result.message()));
         }
         else if (isLastAttempt(payment)) {
-            payment.holdForFraudReview(cause(result.errorCode(),
-                    "The payment could not be screened in time and is held for review. No money was moved."));
+            payment.holdForFraudReview(cause(result.errorCode(), NOT_SCREENED_IN_TIME));
         }
         else {
             postpone(payment, result);
+        }
+    }
+
+    /**
+     * A payment that nobody could screen is held, and not called failed: nothing is known about
+     * it, and an operator can have the screening repeated.
+     */
+    @Override
+    protected void endUnsent(Payment payment, ServiceResult<?> lastResult) {
+        if (lastResult == null && !payment.isAssessed()) {
+            payment.holdForFraudReview(cause("FRAUD_SCREENING_UNAVAILABLE", NOT_SCREENED_IN_TIME));
+        }
+        else {
+            super.endUnsent(payment, lastResult);
         }
     }
 
