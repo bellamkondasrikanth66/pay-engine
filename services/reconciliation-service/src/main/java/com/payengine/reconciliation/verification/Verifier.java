@@ -151,7 +151,13 @@ public class Verifier {
         LedgerSnapshot transaction = related.stream().filter(item -> item.id().equals(subject.id())).findFirst()
                 .orElse(null);
         if (transaction == null) {
-            return copies ? Optional.empty() : Optional.of(vanished(subject, "ledger transaction"));
+            if (copies) {
+                return Optional.empty();
+            }
+            // If a payment has recorded it, that is where it is missing.
+            List<PaymentSnapshot> missing = source.findClaiming(List.of(), List.of(subject.id()));
+            return Optional.of(missing.size() == 1 ? examine(missing.getFirst(), source)
+                    : vanished(subject, "ledger transaction"));
         }
         List<PaymentSnapshot> claiming = source.findClaiming(
                 related.stream().map(LedgerSnapshot::referenceId).toList(),

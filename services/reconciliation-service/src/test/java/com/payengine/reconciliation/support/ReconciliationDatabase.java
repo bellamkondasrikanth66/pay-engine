@@ -34,6 +34,13 @@ public class ReconciliationDatabase {
         return asOwner().queryForObject("SELECT count(*) FROM " + table + " WHERE " + condition, Integer.class, values);
     }
 
+    /** Forgets all records, runs and findings. */
+    public void clear() {
+        asOwner().execute("DELETE FROM verification_queue; DELETE FROM reconciliation_findings; "
+                + "DELETE FROM reconciliation_runs; DELETE FROM refund_snapshots; DELETE FROM payment_snapshots; "
+                + "DELETE FROM ledger_snapshots; DELETE FROM ledger_integrity");
+    }
+
     public boolean isProcessed(UUID eventId) {
         return count("processed_events", "event_id = ?", eventId) == 1;
     }

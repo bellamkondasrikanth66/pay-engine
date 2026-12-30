@@ -168,6 +168,18 @@ public class Projections implements EvidenceSource {
                 .update();
     }
 
+    /** Remembers which run the payment service returned them to. */
+    public void markPaymentsScanned(UUID run, Collection<UUID> payments) {
+        jdbc.sql("UPDATE payment_snapshots SET scanned_by_run = :run WHERE payment_id = ANY(:payments)")
+                .param("run", run).param("payments", payments.toArray(UUID[]::new)).update();
+    }
+
+    /** Remembers which run the ledger returned them to. */
+    public void markTransactionsScanned(UUID run, Collection<UUID> transactions) {
+        jdbc.sql("UPDATE ledger_snapshots SET scanned_by_run = :run WHERE transaction_id = ANY(:transactions)")
+                .param("run", run).param("transactions", transactions.toArray(UUID[]::new)).update();
+    }
+
     @Override
     public Optional<PaymentSnapshot> findPayment(UUID id) {
         return withRefunds(jdbc.sql(PAYMENTS + "WHERE payment.payment_id = :id").param("id", id)

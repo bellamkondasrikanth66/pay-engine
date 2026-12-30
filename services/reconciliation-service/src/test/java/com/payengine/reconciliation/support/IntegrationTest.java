@@ -17,8 +17,11 @@ import org.springframework.context.annotation.Import;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {"payengine.consumer.initial-delay=50ms", "payengine.consumer.max-delay=200ms",
-        "spring.datasource.hikari.connection-timeout=1000", "payengine.verification.enabled=false"})
+        "spring.datasource.hikari.connection-timeout=1000", "payengine.verification.enabled=false",
+        "payengine.runs.enabled=false", "payengine.runs.page-size=3", "OPERATOR_MODE_ENABLED=true",
+        "OPERATOR_NAME=" + ReconciliationTestClient.OPERATOR,
+        "OPERATOR_PASSWORD=" + ReconciliationTestClient.OPERATOR_PASSWORD})
 @AutoConfigureMockMvc
-@Import({TestInfrastructure.class, EventStream.class})
+@Import({TestInfrastructure.class, EventStream.class, ReconciliationTestClient.class})
 public @interface IntegrationTest {
 }

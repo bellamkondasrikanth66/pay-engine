@@ -21,6 +21,11 @@ spring:
     password: ${RECONCILIATION_DB_OWNER_PASSWORD}
     placeholders:
       runtimeRole: ${spring.datasource.username}
+  task:
+    scheduling:
+      pool:
+        # A long run must not delay the verification of new events.
+        size: 2
   jpa:
     open-in-view: false
     hibernate:
@@ -58,6 +63,25 @@ spring:
       use-big-decimal-for-floats: true
 
 payengine:
+  operator:
+    # Protects local demonstrations only. It is no replacement for real authentication.
+    enabled: ${OPERATOR_MODE_ENABLED:false}
+    name: ${OPERATOR_NAME:}
+    password: ${OPERATOR_PASSWORD:}
+
+  runs:
+    enabled: ${RECONCILIATION_RUNS_ENABLED:true}
+    poll-interval: ${RECONCILIATION_RUN_POLL_INTERVAL:5s}
+    page-size: ${RECONCILIATION_PAGE_SIZE:100}
+    # Longer than the verification of one record, even if every request takes its full time.
+    lease-duration: 2m
+    retry-delay: ${RECONCILIATION_RUN_RETRY_DELAY:30s}
+    max-attempts: ${RECONCILIATION_RUN_MAX_ATTEMPTS:5}
+    overlap: ${RECONCILIATION_OVERLAP:5m}
+    # Zero switches the schedule off. Runs can still be requested by an operator.
+    incremental-interval: ${RECONCILIATION_INCREMENTAL_INTERVAL:15m}
+    full-interval: ${RECONCILIATION_FULL_INTERVAL:24h}
+
   services:
     payment:
       url: ${PAYMENT_SERVICE_URL:http://localhost:8082}
