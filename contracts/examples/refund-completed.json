@@ -1,0 +1,22 @@
+{
+  "eventId": "0f8fad5b-d9cb-469f-a165-708672895008",
+  "eventType": "REFUND_COMPLETED",
+  "schemaVersion": 1,
+  "aggregateType": "PAYMENT",
+  "aggregateId": "a4163029-84d7-40d9-87d8-2ff1bc58f4e0",
+  "aggregateSequence": 4,
+  "correlationId": "d65f17fb-76e4-4e76-b98d-d78527f7a64e",
+  "occurredAt": "2026-12-30T01:34:18.009860Z",
+  "source": "payment-service",
+  "payload": {
+    "paymentId": "a4163029-84d7-40d9-87d8-2ff1bc58f4e0",
+    "paymentReference": "PAY-89SSPQTHPF1A",
+    "refundId": "11db8277-86fe-4c51-8bbd-bac62c7e2bd9",
+    "refundReference": "REF-KMBJYKJNBFAX",
+    "sourceAccountId": "29c2b9ad-f251-457c-8912-faa5583060cd",
+    "destinationAccountId": "63064dd2-07e5-4cdf-99d8-3dfbcc1c5740",
+    "amount": "200.00",
+    "currency": "USD",
+    "ledgerTransactionId": "265c8504-2b64-49eb-a87d-3ed0a1acca66"
+  }
+}

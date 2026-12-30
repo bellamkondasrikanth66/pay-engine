@@ -1,0 +1,29 @@
+{
+  "eventId": "0f8fad5b-d9cb-469f-a165-708672895021",
+  "eventType": "DEPOSIT_POSTED",
+  "schemaVersion": 1,
+  "aggregateType": "LEDGER_TRANSACTION",
+  "aggregateId": "5b0f1c9e-3a51-4c0e-8a5e-0d5f3f0c7f11",
+  "aggregateSequence": 1,
+  "correlationId": "d65f17fb-76e4-4e76-b98d-d78527f7a64e",
+  "occurredAt": "2026-12-30T01:30:00.000001Z",
+  "source": "ledger-service",
+  "payload": {
+    "transactionId": "5b0f1c9e-3a51-4c0e-8a5e-0d5f3f0c7f11",
+    "referenceId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "amount": "200.00",
+    "currency": "USD",
+    "entries": [
+      {
+        "accountCode": "SYSTEM_FUNDING_USD",
+        "entryType": "DEBIT",
+        "amount": "200.00"
+      },
+      {
+        "accountId": "29c2b9ad-f251-457c-8912-faa5583060cd",
+        "entryType": "CREDIT",
+        "amount": "200.00"
+      }
+    ]
+  }
+}
