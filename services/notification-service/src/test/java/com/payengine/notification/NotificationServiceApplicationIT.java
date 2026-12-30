@@ -1,0 +1,59 @@
+package com.payengine.notification;
+
+import java.util.List;
+import java.util.Map;
+
+import com.payengine.notification.support.IntegrationTest;
+import com.payengine.notification.support.NotificationTestClient;
+import com.payengine.notification.support.NotificationTestClient.Response;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+@IntegrationTest
+class NotificationServiceApplicationIT {
+
+    @Autowired
+    private NotificationTestClient api;
+
+    @Test
+    void reportsHealthy() {
+        assertThat(api.read("/actuator/health").assertOk().<String>get("$.status")).isEqualTo("UP");
+    }
+
+    @Test
+    void exposesOnlyHealthAndMetrics() {
+        assertThat(api.read("/actuator").assertOk().<Map<String, Object>>get("$._links"))
+                .containsOnlyKeys("self", "health", "health-path", "metrics", "metrics-requiredMetricName");
+        assertThat(api.read("/actuator/metrics").<List<String>>get("$.names")).contains(
+                "payengine.notifications.events.consumed", "payengine.notifications.events.duplicates",
+                "payengine.notifications.created", "payengine.notifications.events.dead.lettered");
+    }
+
+    @Test
+    void describesEveryEndpoint() {
+        Response description = api.read("/v3/api-docs").assertOk();
+
+        assertThat(description.<Map<String, Object>>get("$.paths")).containsOnlyKeys(
+                "/api/v1/notifications",
+                "/api/v1/notifications/summary",
+                "/api/v1/notifications/accounts/{accountId}",
+                "/api/v1/notifications/{id}",
+                "/api/v1/notifications/{id}/read");
+        assertThat(description.<List<String>>get("$.paths['/api/v1/notifications'].get.parameters[*].name"))
+                .containsExactlyInAnyOrder("accountId", "read", "type", "from", "to", "page", "size", "sort");
+        assertThat(api.read("/swagger-ui/index.html").status()).isEqualTo(200);
+    }
+
+    @Test
+    void returnsCorrelationId() {
+        Response given = api.perform(get("/actuator/health").header("X-Correlation-Id", "test-1"));
+        Response unsafe = api.perform(get("/actuator/health").header("X-Correlation-Id", "a b\nc"));
+
+        assertThat(given.correlationId()).isEqualTo("test-1");
+        assertThat(unsafe.correlationId()).matches("[0-9a-f-]{36}");
+    }
+}
