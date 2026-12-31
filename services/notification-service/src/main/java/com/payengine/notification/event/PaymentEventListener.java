@@ -1,6 +1,7 @@
 package com.payengine.notification.event;
 
 import com.payengine.notification.correlation.CorrelationId;
+import com.payengine.workspace.WorkspaceContext;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +32,8 @@ class PaymentEventListener {
     @KafkaListener(id = "payment-events", idIsGroup = false, topics = TOPIC)
     void onEvent(ConsumerRecord<byte[], byte[]> record) {
         PaymentEvent event = reader.read(record.value());
-        try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId())) {
+        try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId());
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT)) {
             PaymentEventHandler.Result result = handler.handle(event);
             if (result.duplicate()) {
                 metrics.duplicates().increment();
