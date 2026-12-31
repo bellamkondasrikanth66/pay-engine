@@ -6,11 +6,11 @@ import type { HistoryEntry } from '../api';
 import { describePaymentStatus } from '../status';
 
 const DOTS: Record<Tone, string> = {
-  success: 'bg-success',
-  warning: 'bg-warning',
-  error: 'bg-destructive',
-  neutral: 'bg-(--chart-3)',
-  brand: 'bg-primary',
+  success: 'bg-(--status-completed)',
+  warning: 'bg-(--status-review)',
+  error: 'bg-(--status-declined)',
+  info: 'bg-(--status-refunded)',
+  neutral: 'bg-(--status-other)',
 };
 
 /** Every change of the status that the payment service has recorded, oldest first. */

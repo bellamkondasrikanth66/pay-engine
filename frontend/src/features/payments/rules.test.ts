@@ -119,6 +119,7 @@ describe('the payment form', () => {
         id === withoutWallet!.id ? { kind: 'missing' } : wallet('1.00'),
       ),
     ).toEqual(['source']);
+    expect(fields({}, () => ({ kind: 'opening' }))).toEqual(['source', 'destination']);
     // Nobody can say that an amount is too high if the balance is not known.
     expect(fields({}, () => ({ kind: 'unavailable' }))).toEqual([]);
   });

@@ -39,8 +39,29 @@ two values in this file and nothing else.
 `primary` as text on white has a contrast of only 3.2:1, and white text on it is no better. That is why
 text uses `brand-text`, and buttons have dark text.
 
-The segments of the status chart are `chart-1` to `chart-5`. The legend beside it names them and has the
-numbers, so nobody has to tell them apart by colour.
+### Colours of a status
+
+A payment has the same colour in lists, details, the timeline and the status chart:
+
+| Token              | Light     | Dark      | Means                                       |
+| ------------------ | --------- | --------- | ------------------------------------------- |
+| `status-completed` | `#249c74` | `#35aa76` | Completed                                   |
+| `status-review`    | `#c98510` | `#bd9121` | Under review, or waiting for a person       |
+| `status-declined`  | `#cc272e` | `#d02940` | Rejected or failed                          |
+| `status-refunded`  | `#4160a7` | `#6295d4` | Refunded, or a refund in progress           |
+| `status-other`     | `#8e8e98` | `#a1a1aa` | In progress                                 |
+
+- They colour dots and segments, which have a contrast of at least 3:1 to a card. The words beside them use the
+  darker or lighter `*-text` tokens, with at least 4.5:1.
+- The first four were checked in both themes for red-green and blue-yellow colour blindness. Every pair stays
+  apart. Still, a word is always beside the colour, and the chart has a legend with the numbers.
+- Burnt orange is not among them, because it means "selected" and "main action".
+
+### Charts
+
+- The line of the current period is burnt orange. The area under it fades out towards the axis.
+- Up to 12 points are marked with dots, so that a few payments do not look like a continuous development.
+- A line ends at the present. Hours and days without payments are zero, because that is what the service counted.
 
 ## Themes
 

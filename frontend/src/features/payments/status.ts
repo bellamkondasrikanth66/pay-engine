@@ -57,10 +57,10 @@ const DESCRIPTIONS: Record<PaymentStatus, Description> = {
   },
   REFUND_PENDING: {
     label: 'Refund pending',
-    tone: 'brand',
+    tone: 'info',
     explanation: 'The money has been transferred, and a refund is in progress.',
   },
-  REFUNDED: { label: 'Refunded', tone: 'neutral', explanation: 'The full amount was returned to the payer.' },
+  REFUNDED: { label: 'Refunded', tone: 'info', explanation: 'The full amount was returned to the payer.' },
 };
 
 /** A status that this version does not know yet is shown by its own name instead of hidden. */
@@ -76,21 +76,21 @@ export const STATUS_GROUPS = [
     key: 'completed',
     label: 'Completed',
     statuses: ['COMPLETED', 'REFUND_PENDING'],
-    colour: 'var(--chart-1)',
+    colour: 'var(--status-completed)',
   },
   {
     key: 'review',
     label: 'In review',
     statuses: ['FRAUD_REVIEW', 'MANUAL_REVIEW'],
-    colour: 'var(--chart-2)',
+    colour: 'var(--status-review)',
   },
-  { key: 'declined', label: 'Declined', statuses: ['REJECTED', 'FAILED'], colour: 'var(--chart-3)' },
-  { key: 'refunded', label: 'Refunded', statuses: ['REFUNDED'], colour: 'var(--chart-4)' },
+  { key: 'declined', label: 'Declined', statuses: ['REJECTED', 'FAILED'], colour: 'var(--status-declined)' },
+  { key: 'refunded', label: 'Refunded', statuses: ['REFUNDED'], colour: 'var(--status-refunded)' },
   {
     key: 'progress',
     label: 'In progress',
     statuses: ['INITIATED', 'VALIDATING', 'PROCESSING', 'RETRY_SCHEDULED', 'PENDING_CONFIRMATION'],
-    colour: 'var(--chart-5)',
+    colour: 'var(--status-other)',
   },
 ] as const satisfies { key: string; label: string; statuses: PaymentStatus[]; colour: string }[];
 

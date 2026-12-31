@@ -1,13 +1,13 @@
 import { cn } from '@/lib/utils';
 
-export type Tone = 'success' | 'warning' | 'error' | 'neutral' | 'brand';
+export type Tone = 'success' | 'warning' | 'error' | 'info' | 'neutral';
 
 const COLOURS: Record<Tone, string> = {
-  success: 'bg-success-tint text-success-text [--dot:var(--success)]',
-  warning: 'bg-warning-tint text-warning-text [--dot:var(--warning)]',
-  error: 'bg-destructive-tint text-destructive-text [--dot:var(--destructive)]',
-  neutral: 'bg-muted text-subtle-foreground [--dot:var(--chart-3)]',
-  brand: 'bg-brand-tint text-brand-text [--dot:var(--primary)]',
+  success: 'bg-success-tint text-success-text [--dot:var(--status-completed)]',
+  warning: 'bg-warning-tint text-warning-text [--dot:var(--status-review)]',
+  error: 'bg-destructive-tint text-destructive-text [--dot:var(--status-declined)]',
+  info: 'bg-info-tint text-info-text [--dot:var(--status-refunded)]',
+  neutral: 'bg-muted text-subtle-foreground [--dot:var(--status-other)]',
 };
 
 /** The words carry the meaning. The colour only makes it faster to find. */

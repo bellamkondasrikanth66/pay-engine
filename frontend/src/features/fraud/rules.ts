@@ -14,7 +14,7 @@ export const RULE_CODES = Object.keys(RULES);
 export const describeRule = (code: string) => RULES[code] ?? readable(code);
 
 export const DECISIONS = [
-  { key: 'ALLOW', label: 'Allowed', colour: 'var(--chart-1)' },
-  { key: 'REVIEW', label: 'Held for review', colour: 'var(--chart-2)' },
-  { key: 'BLOCK', label: 'Blocked', colour: 'var(--chart-4)' },
+  { key: 'ALLOW', label: 'Allowed', colour: 'var(--status-completed)' },
+  { key: 'REVIEW', label: 'Held for review', colour: 'var(--status-review)' },
+  { key: 'BLOCK', label: 'Blocked', colour: 'var(--status-declined)' },
 ] as const;

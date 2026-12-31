@@ -42,11 +42,20 @@
   --destructive-text: #b42121;
   --destructive-tint: #fcefee;
 
+  --info-text: #35508c;
+  --info-tint: #edf1f8;
+
+  /*
+   * What became of a payment, as a dot or as a part of a chart. The four stay apart for people who see
+   * colours differently, and have a contrast of at least 3:1 to a card. Text needs more than that.
+   */
+  --status-completed: #249c74;
+  --status-review: #c98510;
+  --status-declined: #cc272e;
+  --status-refunded: #4160a7;
+  --status-other: #8e8e98;
+
   --chart-1: #dc713f;
-  --chart-2: #303036;
-  --chart-3: #a1a1aa;
-  --chart-4: #e8b989;
-  --chart-5: #82553d;
   --chart-previous: #a1a1aa;
 
   --toggle-track: #f6f6f7;
@@ -86,11 +95,16 @@
   --destructive-text: #f98d8d;
   --destructive-tint: #351f1f;
 
+  --info-text: #a9c1ee;
+  --info-tint: #1f2735;
+
+  --status-completed: #35aa76;
+  --status-review: #bd9121;
+  --status-declined: #d02940;
+  --status-refunded: #6295d4;
+  --status-other: #a1a1aa;
+
   --chart-1: #dc713f;
-  --chart-2: #e4e4e7;
-  --chart-3: #a1a1aa;
-  --chart-4: #e8b989;
-  --chart-5: #96644a;
   --chart-previous: #7c7c85;
 
   --toggle-track: #212121;
@@ -132,6 +146,8 @@
   --color-warning: var(--warning);
   --color-warning-text: var(--warning-text);
   --color-warning-tint: var(--warning-tint);
+  --color-info-text: var(--info-text);
+  --color-info-tint: var(--info-tint);
   --color-destructive: var(--destructive);
   --color-destructive-text: var(--destructive-text);
   --color-destructive-tint: var(--destructive-tint);
