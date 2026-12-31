@@ -150,8 +150,8 @@ are already in progress, because the services never call each other through the 
 
 Only pages of the origins in `GATEWAY_ALLOWED_ORIGINS` may use the gateway. Patterns and `*` are refused
 at startup. A page from another origin than the gateway can never use a visitor's cookie. The frontend is
-served under the same origin as the API. A request from any other origin gets `403` before it is forwarded. This matters for a local system: without it, any website that the user
-visits could send payments to `localhost`.
+served under the same origin as the API. A request from any other origin gets `403` before it is forwarded. This
+matters for a local system: without it, any website that the user visits could send payments to `localhost`.
 
 This protects users of browsers. Other programs can send any `Origin` header.
 
@@ -202,20 +202,15 @@ of all six, and `API_GATEWAY_ADDRESS` that of the gateway.
 Never set it to a public address, and never publish the port of a service, of PostgreSQL, Kafka or Redis. In
 Docker, a published port also gets past the usual firewall rules of the server.
 
-There is no deployment configuration yet. These rules apply to the one that will come.
+There is no deployment yet. [Security architecture](security.md#private-network) has the rules for one, and
+[`deployment.env.example`](../../infrastructure/deployment.env.example) the settings.
 
 ## Before a public deployment
 
-The [demo workspaces](demo-workspaces.md) make it possible to let anonymous visitors in. There is no deployment yet,
-and at least these things are still missing for one:
+There is no deployment yet. [Security architecture](security.md#before-a-public-deployment) lists what is missing for
+one. For the gateway itself, these points remain:
 
 1. A reverse proxy with HTTPS that serves the frontend and the gateway under one origin, and its address in
    `GATEWAY_TRUSTED_PROXIES`.
-2. A private network, so that only the gateway can reach the services, Redis, Kafka and PostgreSQL. See
-   [Internal services stay private](#internal-services-stay-private).
-3. Real secrets, `LOCAL_DEVELOPMENT_ACCESS` and `OPERATOR_MODE_ENABLED` off, and `SESSION_COOKIE_SECURE` on.
-4. TLS for clients, and encryption and credentials between gateway, services and Redis.
-5. A trusted proxy with a [client identity](distributed-rate-limiting.md#who-is-a-client) that cannot be
-   forged, or quotas for each user.
-6. Protection against attacks from many addresses, which these rate limits do not provide.
-7. Redis with a standby instance, because clients cannot do anything without it.
+2. Protection against attacks from many addresses, which these rate limits do not provide.
+3. Redis with a standby instance, if the demo has to survive its failure. Clients cannot do anything without it.

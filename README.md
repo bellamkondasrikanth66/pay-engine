@@ -121,6 +121,7 @@ Further reading:
 - [Service boundaries](docs/architecture/service-boundaries.md)
 - [API gateway architecture](docs/architecture/api-gateway.md)
 - [Demo workspaces](docs/architecture/demo-workspaces.md)
+- [Security architecture](docs/architecture/security.md)
 - [Running on a small server](docs/architecture/small-server.md)
 - [Distributed rate limiting](docs/architecture/distributed-rate-limiting.md)
 - [Double-entry accounting](docs/architecture/double-entry-accounting.md)
