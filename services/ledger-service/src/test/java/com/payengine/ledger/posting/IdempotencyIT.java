@@ -13,6 +13,7 @@ import com.payengine.ledger.support.IntegrationTest;
 import com.payengine.ledger.support.LedgerDatabase;
 import com.payengine.ledger.support.LedgerTestClient;
 import com.payengine.ledger.support.LedgerTestClient.Response;
+import com.payengine.workspace.WorkspaceContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -154,7 +155,8 @@ class IdempotencyIT {
     void replaySurvivesRestart() {
         Response original = ledger.transfer(key, transferBody(sender, recipient, "10", reference));
 
-        try (ConfigurableApplicationContext restarted = restart("--payengine.outbox.enabled=false")) {
+        try (ConfigurableApplicationContext restarted = restart("--payengine.outbox.enabled=false");
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT)) {
             PostingResult replay = restarted.getBean(PostingService.class).transfer(new IdempotencyKey(key),
                     new TransferRequest(sender, recipient, new java.math.BigDecimal("10"), "USD", reference, "Rent"));
 

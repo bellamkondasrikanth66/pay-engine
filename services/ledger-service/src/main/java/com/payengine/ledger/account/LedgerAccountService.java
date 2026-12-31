@@ -23,7 +23,7 @@ public class LedgerAccountService {
 
     private static final Logger log = LoggerFactory.getLogger(LedgerAccountService.class);
 
-    private static final String SYSTEM_FUNDING_CODE = "SYSTEM_FUNDING_USD";
+    static final String SYSTEM_FUNDING_CODE = "SYSTEM_FUNDING_USD";
 
     private static final String UNIQUE_EXTERNAL_ACCOUNT = "uq_ledger_accounts_external_account_id";
 
