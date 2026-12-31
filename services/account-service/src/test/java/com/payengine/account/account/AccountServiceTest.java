@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.util.UUID;
 
 import com.payengine.account.customer.CustomerRepository;
+import com.payengine.account.wallet.WalletRequests;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class AccountServiceTest {
 
     @Mock
     private AccountNumberGenerator accountNumbers;
+
+    @Mock
+    private WalletRequests walletRequests;
 
     @Mock
     private PlatformTransactionManager transactionManager;

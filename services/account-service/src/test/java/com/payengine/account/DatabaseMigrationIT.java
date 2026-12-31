@@ -27,7 +27,7 @@ class DatabaseMigrationIT {
     void appliesEveryMigrationToCleanDatabase() {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2");
+                .containsExactly("1", "2", "3");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
     }
 
@@ -55,6 +55,14 @@ class DatabaseMigrationIT {
                 """, UUID.randomUUID(), number, UUID.randomUUID(), type, currency, status))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining(constraint);
+    }
+
+    @Test
+    void walletRequestsHoldNoFinancialData() {
+        assertThat(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'wallet_requests'", String.class))
+                .containsExactlyInAnyOrder("account_id", "correlation_id", "attempt_count", "requested_at",
+                        "next_attempt_at", "completed_at", "last_error");
     }
 
     @Test

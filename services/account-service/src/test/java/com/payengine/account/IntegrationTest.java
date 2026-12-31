@@ -9,11 +9,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
-/** Starts the whole application against a disposable PostgreSQL container. */
+/**
+ * Starts the whole application against a disposable PostgreSQL container and a simulated ledger
+ * service. Wallets are only requested when a test asks for it.
+ */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "payengine.wallet-provisioning.enabled=false")
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import(TestInfrastructure.class)
 public @interface IntegrationTest {
 }

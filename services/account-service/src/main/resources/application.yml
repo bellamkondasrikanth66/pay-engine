@@ -22,6 +22,22 @@ spring:
         # Otherwise a number such as 0 would be accepted as the first enum value.
         fail-on-numbers-for-enums: true
 
+payengine:
+  ledger-service:
+    url: ${LEDGER_SERVICE_URL:http://localhost:8083}
+    connect-timeout: 1s
+    # Longer than the ledger service needs to check the account here, which is at most 3 seconds.
+    response-timeout: 5s
+  # Every new account gets an empty wallet in the ledger service.
+  wallet-provisioning:
+    enabled: ${ACCOUNT_WALLET_PROVISIONING_ENABLED:true}
+    poll-interval: ${ACCOUNT_WALLET_PROVISIONING_POLL_INTERVAL:1s}
+    batch-size: 20
+    initial-delay: ${ACCOUNT_WALLET_PROVISIONING_INITIAL_DELAY:2s}
+    max-delay: ${ACCOUNT_WALLET_PROVISIONING_MAX_DELAY:5m}
+    # Longer than one call to the ledger service.
+    lease-duration: 30s
+
 springdoc:
   # Error responses are described explicitly in OpenApiConfiguration.
   override-with-generic-response: false

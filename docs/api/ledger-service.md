@@ -56,6 +56,9 @@ BOB=$(open_account Bob)
 
 ### Create their ledger wallets
 
+The account service [does this on its own](../adr/025-automatic-wallets.md) for every new account, about a second
+later. This request does the same without waiting. It is needed for accounts from before December 31, 2026.
+
 ```bash
 for account in "$ALICE" "$BOB"; do
   curl -s -X POST "$LEDGER/internal/v1/ledger/accounts" -H 'Content-Type: application/json' \

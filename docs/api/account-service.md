@@ -98,6 +98,19 @@ Returns `201 Created` with the account and a `Location` header:
 `customerName` is the current name of the customer. The service generates the account number. A customer can have several accounts,
 including several of the same type.
 
+The account can be used about a second later, when the ledger service has opened an empty wallet for it. If that service
+is down, the account is created all the same, and the account service tries again after 2 seconds and then ever less
+often, up to every 5 minutes. The answer says nothing about the wallet. To see whether it exists, ask the
+[ledger for the balance](ledger-service.md), which is `404` until then.
+
+| Variable                                    | Default                 | Meaning                                   |
+| ------------------------------------------- | ----------------------- | ----------------------------------------- |
+| `LEDGER_SERVICE_URL`                        | `http://localhost:8083` | Address of the ledger service             |
+| `ACCOUNT_WALLET_PROVISIONING_ENABLED`       | `true`                  | Whether this instance opens wallets       |
+| `ACCOUNT_WALLET_PROVISIONING_POLL_INTERVAL` | `1s`                    | Pause between two looks at the database   |
+| `ACCOUNT_WALLET_PROVISIONING_INITIAL_DELAY` | `2s`                    | Delay after the first failure             |
+| `ACCOUNT_WALLET_PROVISIONING_MAX_DELAY`     | `5m`                    | Longest delay between two attempts        |
+
 ### Get an account
 
 ```bash

@@ -7,8 +7,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.slf4j.MDC;
-
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -23,7 +21,7 @@ class CorrelationIdFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String correlationId = CorrelationId.fromHeader(request.getHeader(CorrelationId.HEADER));
         response.setHeader(CorrelationId.HEADER, correlationId);
-        try (MDC.MDCCloseable scope = CorrelationId.use(correlationId)) {
+        try (CorrelationId.Scope scope = CorrelationId.use(correlationId)) {
             chain.doFilter(request, response);
         }
     }

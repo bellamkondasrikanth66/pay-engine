@@ -20,7 +20,7 @@ ownership is enforced.
 | Service                  | Owns                                                         | Does not own                          |
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------- |
 | `api-gateway`            | The list of approved endpoints, and rate limits in Redis     | Business data or business rules       |
-| `account-service`        | Customers, account metadata and account lifecycle            | Account balances                      |
+| `account-service`        | Customers, account metadata, account lifecycle and requests for wallets | Account balances                      |
 | `payment-service`        | Payments, refunds, payment status, idempotency records, and operators' decisions about payments | Balances or ledger entries            |
 | `ledger-service`         | Balances, immutable ledger entries and its idempotency records | Customer details or payment lifecycle |
 | `fraud-service`          | Fraud rules, risk assessments, alerts and its record of payment attempts | The decision to complete a payment    |
@@ -40,6 +40,10 @@ directly, so the gateway has no part in a payment that has started.
 The account service knows who owns an account and whether it is active. The
 ledger service knows how much money it holds. The account service does not store
 a balance, because a second copy could disagree with the ledger.
+
+A new account needs a wallet in the ledger. The account service [asks for it](../adr/025-automatic-wallets.md) after
+the account exists and repeats this until the ledger confirms. The wallet is empty. The account service
+cannot deposit or move money.
 
 ### Payments and transfers
 
@@ -107,7 +111,7 @@ differences and cannot decide about payments. See [Manual review](manual-review.
 | Service                  | Calls synchronously              | Consumes events from |
 | ------------------------ | -------------------------------- | -------------------- |
 | `api-gateway`            | All services, approved endpoints only | None            |
-| `account-service`        | None                             | None                 |
+| `account-service`        | Ledger, only to open wallets     | None                 |
 | `payment-service`        | Account, fraud and ledger        | None                 |
 | `ledger-service`         | Account                          | None                 |
 | `fraud-service`          | None                             | Payment              |
@@ -125,4 +129,5 @@ The services share no business code. The shared modules are purely technical:
 
 The ledger service depends on the account service only to check accounts before it
 posts. Financial rules are enforced entirely within its own database, and reads and
-reversals work while the account service is down.
+reversals work while the account service is down. The account service in turn creates accounts while the ledger
+service is down, and their wallets follow.

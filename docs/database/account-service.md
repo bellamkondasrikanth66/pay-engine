@@ -9,6 +9,7 @@ may connect to it. See
 ```mermaid
 erDiagram
     customers ||--o{ accounts : owns
+    accounts ||--o| wallet_requests : needs
 
     customers {
         uuid id PK
@@ -31,10 +32,24 @@ erDiagram
         timestamptz updated_at
         bigint version
     }
+
+    wallet_requests {
+        uuid account_id PK, FK
+        varchar correlation_id
+        integer attempt_count
+        timestamptz requested_at
+        timestamptz next_attempt_at "until completed"
+        timestamptz completed_at
+        varchar last_error
+    }
 ```
 
-Every column is required. There are deliberately no balance, transaction or ledger
+Every column of customers and accounts is required. There are deliberately no balance, transaction or ledger
 columns, because the ledger service owns financial data.
+
+`wallet_requests` remembers which accounts still need a [wallet in the ledger](../adr/025-automatic-wallets.md). It says
+that a wallet was asked for and confirmed, and nothing about its content. Accounts from before this table have no
+row in it.
 
 ## Rules enforced by the database
 
@@ -53,16 +68,19 @@ validation is bypassed or two requests race.
 | `ck_accounts_account_type`         | Type is `CHECKING` or `SAVINGS`                      |
 | `ck_accounts_currency`             | Currency is `USD`                                    |
 | `ck_accounts_status`               | Status is `ACTIVE` or `FROZEN`                       |
+| `pk_wallet_requests`               | An account asks for one wallet                       |
+| `ck_wallet_requests_open_or_completed` | A request is completed or has a time for its next attempt |
 
 ## Indexes
 
 Primary keys and unique constraints create their own indexes. Two more support
-listing accounts:
+listing accounts, and one finds wallets that are due:
 
 | Index                                | Supports                                               |
 | ------------------------------------ | ------------------------------------------------------ |
 | `ix_accounts_customer_id_created_at` | One customer's accounts, and the foreign key           |
 | `ix_accounts_created_at`             | All accounts in the default order                      |
+| `ix_wallet_requests_due`             | Requests that are not completed, by their next attempt |
 
 `status` and `account_type` have no index. Each has only two values, so an index
 would rarely be faster than the ones above.
@@ -76,6 +94,8 @@ would rarely be faster than the ones above.
   tries again with a new number in a new transaction, up to five times.
 - **Updates:** `version` provides optimistic locking. An update succeeds only if
   the row still has the version that was read.
+- **Wallet requests:** an instance claims one with `FOR UPDATE SKIP LOCKED` and a lease, and calls the ledger
+  service after that transaction has ended.
 
 ## Schema changes
 
@@ -84,7 +104,7 @@ Flyway applies the scripts in
 when the service starts. Hibernate only checks that its entities match the schema
 and never changes it.
 
-- Add a new script, such as `V3__describe_the_change.sql`, for every change.
+- Add a new script, such as `V4__describe_the_change.sql`, for every change.
 - Never edit a script that has been applied. Flyway detects the change and the
   service will not start.
 
@@ -92,4 +112,10 @@ and never changes it.
 
 ```bash
 docker compose exec postgres sh -c 'psql -U "$ACCOUNT_DB_USER" -d "$ACCOUNT_DB_NAME" -c "\d accounts"'
+```
+
+Which accounts are still waiting for their wallet, and why:
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$ACCOUNT_DB_USER" -d "$ACCOUNT_DB_NAME" -c "SELECT account_id, attempt_count, next_attempt_at, last_error FROM wallet_requests WHERE completed_at IS NULL"'
 ```

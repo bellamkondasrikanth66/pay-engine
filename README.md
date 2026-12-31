@@ -26,6 +26,7 @@ shows all of this and makes payments through the gateway.
 | Local PostgreSQL with Docker Compose                      | Implemented |
 | Customer creation and retrieval                           | Implemented |
 | Account creation, retrieval, search, freeze and reactivate | Implemented |
+| Automatic, empty ledger wallets for new accounts          | Implemented |
 | OpenAPI documentation for the six business services       | Implemented |
 | Double-entry ledger, balances and simulated deposits      | Implemented |
 | Atomic transfers and full reversals                       | Implemented |
@@ -177,6 +178,7 @@ Further reading:
 - [ADR 022: Rate limiting with Redis](docs/adr/022-redis-rate-limiting.md)
 - [ADR 023: Failure handling in the gateway](docs/adr/023-gateway-failure-handling.md)
 - [ADR 024: Read endpoints for the frontend](docs/adr/024-read-endpoints-for-the-frontend.md)
+- [ADR 025: Automatic wallets for new accounts](docs/adr/025-automatic-wallets.md)
 
 ## Services
 

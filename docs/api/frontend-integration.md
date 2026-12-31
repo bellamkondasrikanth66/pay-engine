@@ -28,11 +28,11 @@ amount as a string, such as `"200.00"`, to keep it exact.
 
 ## Accounts
 
-Creating a customer and an account works through the gateway. **A new account cannot receive or send
-money yet**, because its wallet and its simulated deposits can only be created
-[on the local computer](payment-service.md#prepare-two-accounts), or together with
-[demo data](../frontend/demo-data.md). Until then, its balance is
-`404` and a payment is rejected with `LEDGER_ACCOUNT_NOT_FOUND`.
+Creating a customer and an account works through the gateway. The account gets an **empty** wallet
+[about a second later](../adr/025-automatic-wallets.md). Until then, its balance is `404` and a payment is rejected with
+`LEDGER_ACCOUNT_NOT_FOUND`, so ask for the balance until it is there. Then the account can receive payments.
+Simulated deposits can only be made [on the local computer](payment-service.md#prepare-two-accounts), or together with
+[demo data](../frontend/demo-data.md).
 
 To follow the examples, run that preparation first. It sets `ALICE` and `BOB`. Then:
 
@@ -312,6 +312,6 @@ the payment service.
 
 ## Not available to a page
 
-Wallets, deposits, account freezes, reviews, recovery, fraud rules and investigations stay with
+Deposits, account freezes, reviews, recovery, fraud rules and investigations stay with
 [local tools](api-gateway.md#restricted-endpoints). A page must not contain operator credentials. The
 gateway would drop them, and the browser already refuses to send them.

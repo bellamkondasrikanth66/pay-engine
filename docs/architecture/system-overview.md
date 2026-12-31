@@ -18,7 +18,8 @@ functionality, each with its own PostgreSQL database. The seventh is the gateway
 - The [frontend](../frontend/frontend-architecture.md) is a web application that uses only the API gateway.
 - The API gateway forwards approved requests of clients and limits their number with Redis. See
   [API gateway architecture](api-gateway.md).
-- The account service manages customers and accounts.
+- The account service manages customers and accounts, and has the ledger service open a wallet for each new
+  account. See [ADR 025](../adr/025-automatic-wallets.md).
 - The ledger service posts simulated deposits, transfers and reversals, and calls the
   account service to check accounts. See
   [Financial transaction flow](financial-transaction-flow.md).
@@ -141,7 +142,7 @@ All of this is implemented.
 | Redis unavailable                          | The gateway refuses new requests. Payments in progress continue            |
 | Response of the payment service is lost    | The client learns that the outcome is unknown and repeats the request with the same key |
 | Transfer request times out                 | Outcome is unknown, so look it up and retry with the same identifier       |
-| Ledger unavailable                         | Payment stays incomplete and no money moves                                |
+| Ledger unavailable                         | Payment stays incomplete and no money moves. Wallets of new accounts are opened later |
 | Fraud service unavailable                  | New payments wait and no money moves. They are held for review after the last attempt |
 | Kafka unavailable                          | Events wait in the outbox and payments continue                            |
 | Notification or reconciliation unavailable | Events are processed after recovery                                        |

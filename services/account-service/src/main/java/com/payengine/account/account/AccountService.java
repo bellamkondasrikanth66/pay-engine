@@ -9,6 +9,7 @@ import com.payengine.account.customer.CustomerName;
 import com.payengine.account.customer.CustomerNotFoundException;
 import com.payengine.account.customer.CustomerRepository;
 import com.payengine.account.exception.ConstraintViolations;
+import com.payengine.account.wallet.WalletRequests;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,18 +35,25 @@ public class AccountService {
 
     private final AccountNumberGenerator accountNumbers;
 
+    private final WalletRequests walletRequests;
+
     private final TransactionTemplate transaction;
 
     public AccountService(AccountRepository accounts, CustomerRepository customers,
-            AccountNumberGenerator accountNumbers, PlatformTransactionManager transactionManager) {
+            AccountNumberGenerator accountNumbers, WalletRequests walletRequests,
+            PlatformTransactionManager transactionManager) {
         this.accounts = accounts;
         this.customers = customers;
         this.accountNumbers = accountNumbers;
+        this.walletRequests = walletRequests;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
     /**
-     * Retries with a new number if the generated one is taken. Each attempt needs its own
+     * Also requests the wallet, which the ledger service opens a moment later. An account can be
+     * created while that service is unavailable.
+     *
+     * <p>Retries with a new number if the generated one is taken. Each attempt needs its own
      * transaction, because PostgreSQL aborts a transaction after a constraint violation.
      */
     public AccountResponse create(CreateAccountRequest request) {
@@ -106,7 +114,9 @@ public class AccountService {
             throw new CustomerNotFoundException(request.customerId());
         }
         Account account = new Account(accountNumber, request.customerId(), request.accountType(), request.currency());
-        return describe(accounts.saveAndFlush(account));
+        accounts.saveAndFlush(account);
+        walletRequests.add(account.getId());
+        return describe(account);
     }
 
     private AccountResponse describe(Account account) {
