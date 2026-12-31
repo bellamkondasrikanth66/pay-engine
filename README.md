@@ -8,14 +8,14 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 7 are implemented.** The account service manages customers and
+**Phases 1 to 8 are implemented.** The account service manages customers and
 accounts, the ledger service holds their balances in a double-entry ledger, and the
 payment service pays and refunds by coordinating the two. The fraud service assesses every
 payment with configurable demonstration rules before any money moves. The payment and ledger
 services announce what happened in Apache Kafka, and the notification service turns payment
 events into simulated notifications. The reconciliation service independently checks that payments
-and the ledger agree, and operators decide about held and unclear payments. The API gateway
-starts and reports its health but contains no business functionality yet.
+and the ledger agree, and operators decide about held and unclear payments. The API gateway is the
+entrance for clients. It forwards approved requests only and limits them with Redis.
 
 | Area                                                      | Status      |
 | --------------------------------------------------------- | ----------- |
@@ -23,7 +23,7 @@ starts and reports its health but contains no business functionality yet.
 | Local PostgreSQL with Docker Compose                      | Implemented |
 | Customer creation and retrieval                           | Implemented |
 | Account creation, retrieval, search, freeze and reactivate | Implemented |
-| OpenAPI documentation for these six services              | Implemented |
+| OpenAPI documentation for the six business services       | Implemented |
 | Double-entry ledger, balances and simulated deposits      | Implemented |
 | Atomic transfers and full reversals                       | Implemented |
 | Idempotent ledger postings                                | Implemented |
@@ -44,11 +44,13 @@ starts and reports its health but contains no business functionality yet.
 | Separate metrics for confirmed, inconclusive and acknowledged findings | Implemented |
 | Findings, investigation cases and permanent audit         | Implemented |
 | Local protection of operator functions                    | Implemented |
-| Gateway routing and rate limiting                         | Planned     |
+| Gateway with an explicit list of approved endpoints        | Implemented |
+| Rate limits shared by all gateway instances               | Implemented |
+| Timeouts, circuit breakers and unknown outcomes at the gateway | Implemented |
 | Financial dashboard and Simulation Lab                    | Planned     |
 | Dashboards, tracing, CI/CD and deployment                 | Planned     |
 
-There is no authentication for customers. Operator functions are off by default and protected by
+There is no authentication for customers, and the rate limits are no replacement for it. Operator functions are off by default and protected by
 [local credentials](docs/architecture/manual-review.md#operator-protection), which are no replacement
 for it. Run the services on your own machine only.
 
@@ -72,15 +74,19 @@ goal for a later phase.
 
 ## Architecture
 
-Parts with a dashed border are planned. Everything else exists.
+The web frontend with the dashed border is planned. Everything else exists.
 
 ```mermaid
 flowchart TB
     UI["Web frontend"] --> GW["api-gateway"]
+    GW <-->|"rate limits"| RED[("Redis")]
 
     GW --> ACC["account-service"]
     GW --> PAY["payment-service"]
     GW -->|"read only"| LED["ledger-service"]
+    GW -->|"read only"| FRA
+    GW --> NOT
+    GW -->|"summary only"| REC
 
     PAY -->|"validate accounts"| ACC
     PAY -->|"assess risk"| FRA["fraud-service"]
@@ -98,19 +104,21 @@ flowchart TB
     OP -->|"investigate"| REC
 
     classDef planned stroke-dasharray: 5 5
-    class UI,GW planned
+    class UI planned
 ```
 
 Solid arrows are synchronous HTTP calls and dotted arrows are asynchronous
 events. Each service that stores data owns a separate PostgreSQL database.
 Events are written to an outbox in the same transaction as the change they describe,
-so an outage of Kafka never stops or loses a payment. Until the gateway exists, clients
-call the services directly. The gateway will expose ledger data for reading only.
+so an outage of Kafka never stops or loses a payment. Clients use the gateway, which offers ledger data
+for reading only. Operators work on the local computer and never through the gateway.
 
 Further reading:
 
 - [System overview](docs/architecture/system-overview.md)
 - [Service boundaries](docs/architecture/service-boundaries.md)
+- [API gateway architecture](docs/architecture/api-gateway.md)
+- [Distributed rate limiting](docs/architecture/distributed-rate-limiting.md)
 - [Double-entry accounting](docs/architecture/double-entry-accounting.md)
 - [Financial transaction flow](docs/architecture/financial-transaction-flow.md)
 - [Payment orchestration](docs/architecture/payment-orchestration.md)
@@ -123,6 +131,8 @@ Further reading:
 - [Transactional outbox](docs/architecture/transactional-outbox.md)
 - [Kafka event contracts](docs/architecture/kafka-event-contracts.md)
 - [Event delivery guarantees](docs/architecture/event-delivery-guarantees.md)
+- [API gateway](docs/api/api-gateway.md)
+- [Frontend integration](docs/api/frontend-integration.md)
 - [Account service API](docs/api/account-service.md)
 - [Ledger service API](docs/api/ledger-service.md)
 - [Payment service API](docs/api/payment-service.md)
@@ -156,12 +166,15 @@ Further reading:
 - [ADR 018: Historical reconciliation](docs/adr/018-historical-reconciliation.md)
 - [ADR 019: Verified test artifacts](docs/adr/019-verified-test-artifacts.md)
 - [ADR 020: Integration test isolation](docs/adr/020-integration-test-isolation.md)
+- [ADR 021: Centralized API gateway](docs/adr/021-centralized-api-gateway.md)
+- [ADR 022: Rate limiting with Redis](docs/adr/022-redis-rate-limiting.md)
+- [ADR 023: Failure handling in the gateway](docs/adr/023-gateway-failure-handling.md)
 
 ## Services
 
 | Service                  | Port | Responsibility                                               |
 | ------------------------ | ---- | ------------------------------------------------------------ |
-| `api-gateway`            | 8080 | Request routing, rate limiting and correlation IDs           |
+| `api-gateway`            | 8080 | Approved endpoints, rate limits and correlation IDs          |
 | `account-service`        | 8081 | Customer profiles, account metadata and account status       |
 | `payment-service`        | 8082 | Payment orchestration, idempotency, lifecycle and refunds    |
 | `ledger-service`         | 8083 | Balances, double-entry ledger and atomic transfers           |
@@ -169,7 +182,7 @@ Further reading:
 | `notification-service`   | 8085 | Asynchronous simulated notifications                         |
 | `reconciliation-service` | 8086 | Payment and ledger consistency verification                  |
 
-The gateway does not implement its responsibility yet. All others do. The frontend will use port 5173.
+The frontend will use port 5173.
 
 ## Technology stack
 
@@ -178,8 +191,8 @@ The gateway does not implement its responsibility yet. All others do. The fronte
 | Area           | Technologies                                                            |
 | -------------- | ----------------------------------------------------------------------- |
 | Backend        | Java 21, Spring Boot 4.2.1, Spring Data JPA, Spring Kafka, Flyway, Springdoc OpenAPI |
-| Gateway        | Spring Cloud Gateway (Spring Cloud 2026.0.1)                            |
-| Infrastructure | PostgreSQL 18, Apache Kafka 4.4 in KRaft mode, Docker Compose           |
+| Gateway        | Spring Cloud Gateway (Spring Cloud 2026.0.1), Spring Data Redis, Resilience4j |
+| Infrastructure | PostgreSQL 18, Apache Kafka 4.4 in KRaft mode, Redis 8.2, Docker Compose |
 | Testing        | JUnit, Mockito, Testcontainers, WireMock, JSON Schema validation        |
 | Metrics        | Spring Boot Actuator, Micrometer                                        |
 | Build          | Maven 3.10.3 through the Maven Wrapper                                  |
@@ -188,8 +201,6 @@ The gateway does not implement its responsibility yet. All others do. The fronte
 
 | Area           | Technologies                                                          |
 | -------------- | --------------------------------------------------------------------- |
-| Backend        | Resilience4j                                                          |
-| Infrastructure | Redis                                                                 |
 | Frontend       | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query      |
 | Testing        | REST Assured, k6, Playwright                                          |
 | Observability  | Prometheus, Grafana, OpenTelemetry, Zipkin                |
@@ -200,7 +211,7 @@ The gateway does not implement its responsibility yet. All others do. The fronte
 ### Prerequisites
 
 - JDK 21 or later. The build always targets Java 21.
-- Docker with Docker Compose, for PostgreSQL, Kafka and the integration tests.
+- Docker with Docker Compose, for PostgreSQL, Kafka, Redis and the integration tests.
 - Git.
 
 Maven is not required because the wrapper downloads it. Run every command from
@@ -218,21 +229,23 @@ ignores the file. If it already exists, the script adds only the settings that a
 missing and keeps every existing line.
 
 If port 5432 is already in use, change `POSTGRES_PORT` in `.env`. For Kafka's port 9092,
-change both `KAFKA_PORT` and `KAFKA_BOOTSTRAP_SERVERS`.
+change both `KAFKA_PORT` and `KAFKA_BOOTSTRAP_SERVERS`. If you already run a Redis of your own on
+port 6379, change `REDIS_PORT`.
 
-### 2. Start PostgreSQL and Kafka
+### 2. Start PostgreSQL, Kafka and Redis
 
 ```bash
 ./scripts/provision-databases.sh
 ./scripts/provision-kafka.sh
+docker compose up -d --wait redis
 ```
 
-The scripts start both and create any database or topic that is missing. They are safe to
+The scripts start the first two and create any database or topic that is missing. They are safe to
 repeat, and they also upgrade an installation from an earlier phase without losing data.
-Afterwards, `docker compose up -d --wait` is enough to start both.
+Redis needs no preparation. Afterwards, `docker compose up -d --wait` is enough to start all three.
 
-PostgreSQL and Kafka accept connections from this machine only. Their data is kept in
-Docker volumes. `docker compose stop` and `docker compose down` both preserve the
+They accept connections from this machine only. Redis holds nothing but rate limits, which a restart
+resets. The data of PostgreSQL and Kafka is kept in Docker volumes. `docker compose stop` and `docker compose down` both preserve the
 data, but `docker compose down -v` **permanently deletes it**.
 
 ### 3. Start the services
@@ -280,10 +293,18 @@ set -a; source .env; set +a
 ./mvnw -pl services/reconciliation-service -am spring-boot:run
 ```
 
+And the gateway, which is the address for clients, in one more:
+
+```bash
+set -a; source .env; set +a
+./mvnw -pl services/api-gateway -am spring-boot:run
+```
+
 `-am` also builds the shared libraries that a service needs.
 Flyway creates or updates each service's tables during startup. In another terminal:
 
 ```bash
+curl http://localhost:8080/actuator/health
 curl http://localhost:8081/actuator/health
 curl http://localhost:8082/actuator/health
 curl http://localhost:8083/actuator/health
@@ -300,6 +321,10 @@ curl http://localhost:8086/actuator/health
 | Fraud   | <http://localhost:8084/swagger-ui.html> | [Examples](docs/api/fraud-service.md)    |
 | Notification | <http://localhost:8085/swagger-ui.html> | [Examples](docs/api/notification-service.md) |
 | Reconciliation | <http://localhost:8086/swagger-ui.html> | [Examples](docs/api/reconciliation-service.md) |
+
+The gateway offers the approved endpoints of all services at <http://localhost:8080>. Its
+[API guide](docs/api/api-gateway.md) lists them, and the [frontend guide](docs/api/frontend-integration.md#pay)
+pays through it. The guides of the services call them directly.
 
 The [payment guide](docs/api/payment-service.md#try-it) walks through a complete payment
 and refund. The [fraud guide](docs/api/fraud-service.md#try-it) holds and blocks payments, and
@@ -336,13 +361,15 @@ The reconciliation service needs only the payment and ledger services, and Kafka
 results. It can run from time to time instead of always. After a start, it reads the events that
 Kafka kept and requests the runs that are due.
 
-### Run the gateway
+The gateway needs only Redis. Start just the services behind the endpoints that you use. Requests to the
+others get `503`, and the rest works:
 
-The gateway needs no database or configuration yet:
-
-```bash
-./mvnw -pl services/api-gateway -am spring-boot:run
-```
+| To use                        | Start in addition to PostgreSQL, Redis and the gateway |
+| ----------------------------- | ------------------------------------------------------ |
+| Customers and accounts        | Account service                                        |
+| Payments, refunds and balances | Account, ledger, payment and fraud services           |
+| Notifications                 | Notification service and Kafka                         |
+| Reconciliation summary        | Reconciliation service                                 |
 
 ### Build and test
 
@@ -350,8 +377,8 @@ The gateway needs no database or configuration yet:
 ./mvnw clean verify
 ```
 
-Docker must be running. The integration tests start their own temporary PostgreSQL and
-Kafka containers.
+Docker must be running. The integration tests start their own temporary PostgreSQL, Kafka and
+Redis containers.
 
 | Command                                                     | Runs                                 |
 | ----------------------------------------------------------- | ------------------------------------ |
@@ -364,13 +391,14 @@ local stubs, which can lose responses, refuse connections and answer slowly. The
 cover crashes, restarts and several service instances sharing one database. Tests of events
 use a real broker, which they pause and make refuse messages. The reconciliation service's
 tests create differences between a stub of both services and their own temporary database.
+The gateway's tests use a real Redis, which they stop and freeze, and stubs in place of the services.
 
 #### Tests never touch the development data
 
 This holds for Maven, for a single test in an IDE and for a shell in which `.env` is loaded:
 
 - Applications in tests ignore inherited environment variables.
-- A database, broker or service that a test does not name gets the address
+- A database, broker, Redis or service that a test does not name gets the address
   `test-must-name-this-dependency.invalid` instead of the default on `localhost`.
 - This also applies to further instances that a test starts or restarts.
 
@@ -384,6 +412,11 @@ configuration or variable is needed. See
 | --------------------------------------------- | --------------------------------------------------------------------------- |
 | `password authentication failed` at startup   | `.env` was not loaded into this shell. Repeat step 3.                       |
 | `password authentication failed` for one service only | Its database does not exist yet. Repeat step 2.                     |
+| `503 RATE_LIMITER_UNAVAILABLE`                | The gateway cannot use Redis. Start it, and load `.env` before the gateway. |
+| `503 SERVICE_UNAVAILABLE` from the gateway    | The service behind this endpoint does not run. After its start, wait up to 10 seconds. |
+| `404 ENDPOINT_NOT_AVAILABLE`                  | The endpoint is not [approved](docs/api/api-gateway.md#approved-endpoints) for clients, or an ID is not a UUID. |
+| `429 RATE_LIMIT_EXCEEDED`                     | Wait for the seconds in `Retry-After`.                                      |
+| `403` for a web page                          | Its address is not in `GATEWAY_ALLOWED_ORIGINS`.                            |
 | A payment stays in `FRAUD_REVIEW`             | It is held on purpose. An operator can [decide about it](docs/api/operator-review.md). |
 | `403 OPERATOR_MODE_DISABLED`                  | Operator functions are off. [Enable them](docs/api/operator-review.md#enable-operator-mode). |
 | `payengine.operator.password must be ...` at startup | Operator mode is on without a strong password. Run `./scripts/init-env.sh`. |
@@ -396,7 +429,7 @@ configuration or variable is needed. See
 | Payments succeed but no notifications appear  | Kafka or the notification service is not running. Start it and wait.        |
 | `UNKNOWN_TOPIC_OR_PARTITION` in a log         | The topics do not exist yet. Run `./scripts/provision-kafka.sh`.            |
 | Notifications are missing for one payment     | [Look for a dead letter](docs/architecture/event-delivery-guarantees.md#replaying-a-dead-letter). |
-| `address already in use` from Docker          | Another program uses the port. Change `POSTGRES_PORT` or `KAFKA_PORT` in `.env`. |
+| `address already in use` from Docker          | Another program uses the port. Change `POSTGRES_PORT`, `KAFKA_PORT` or `REDIS_PORT` in `.env`. |
 | `required variable ... is missing a value`    | `.env` is missing or from an earlier phase. Repeat step 1.                  |
 | `NoClassDefFoundError` or missing test classes | An IDE rebuilt `target` during the build. Run the command again.            |
 
@@ -410,11 +443,11 @@ pay-engine/
 │   ├── api/            API guides
 │   ├── architecture/   System and service documentation
 │   └── database/       Database documentation
-├── infrastructure/     Database and topic initialization scripts
+├── infrastructure/     Database, topic and Redis start scripts
 ├── libs/               Shared technical code: transactional outbox, operator access, test isolation
 ├── scripts/            Local setup, provisioning and dead-letter replay, test evidence
 ├── services/           One Maven module per service
-├── docker-compose.yml  Local PostgreSQL and Kafka
+├── docker-compose.yml  Local PostgreSQL, Kafka and Redis
 ├── .env.example        Supported environment variables
 ├── mvnw, mvnw.cmd      Maven Wrapper
 └── pom.xml             Parent project and dependency versions
@@ -431,7 +464,7 @@ pay-engine/
 | 5     | Kafka, transactional outbox and notifications       | Complete |
 | 6     | Fraud detection engine                              | Complete |
 | 7     | Failure recovery and reconciliation                 | Complete |
-| 8     | API gateway, Redis and rate limiting                | Planned  |
+| 8     | API gateway, Redis and rate limiting                | Complete |
 | 9     | React financial dashboard                           | Planned  |
 | 10    | Interactive Simulation Lab                          | Planned  |
 | 11    | Monitoring, tracing and performance testing         | Planned  |
