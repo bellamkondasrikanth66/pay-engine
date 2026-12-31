@@ -41,11 +41,20 @@ PAYMENTS='1|Alex|Olivia|1250.00|Rent for December|
 19|Olivia|Noah|150.00|Birthday present|
 20|Alex|Olivia|39.99|Subscription|'
 
+# payment number | type of the notification that stays unread
+# One of each kind that is worth a look. The other notifications of these payments are marked as read,
+# because nobody would look through dozens of them.
+UNREAD='12|PAYMENT_REJECTED
+16|REFUND_RECEIVED
+17|PAYMENT_HELD_FOR_REVIEW
+20|PAYMENT_RECEIVED'
+
 if [ "${1:-}" != --apply ] || [ $# -ne 1 ]; then
     sed -n '2,10p' "$0" | cut -c3-
     printf '\nCustomers and opening deposits in USD:\n'
     echo "$CUSTOMERS" | sed 's/^/  /; s/|/: /'
     printf '\n%s payments between them, and 2 refunds.\n' "$(echo "$PAYMENTS" | wc -l | tr -d ' ')"
+    printf '%s of their notifications stay unread.\n' "$(echo "$UNREAD" | wc -l | tr -d ' ')"
     [ $# -eq 0 ] && exit 0 || exit 2
 fi
 for tool in curl jq openssl; do
@@ -62,11 +71,12 @@ accounts=$(address ACCOUNT_SERVICE_PORT 8081)
 payments=$(address PAYMENT_SERVICE_PORT 8082)
 ledger=$(address LEDGER_SERVICE_PORT 8083)
 fraud=$(address FRAUD_SERVICE_PORT 8084)
+notifications=$(address NOTIFICATION_SERVICE_PORT 8085)
 gateway=$(address API_GATEWAY_PORT 8080)
 
-for service in "$accounts" "$payments" "$ledger" "$fraud" "$gateway"; do
+for service in "$accounts" "$payments" "$ledger" "$fraud" "$notifications" "$gateway"; do
     if ! curl -sf -m 5 -o /dev/null "$service/actuator/health/readiness"; then
-        echo "$service is not ready. Start the account, ledger, fraud and payment service and the gateway." >&2
+        echo "$service is not ready. Start all services except reconciliation, and the gateway." >&2
         exit 1
     fi
 done
@@ -171,6 +181,7 @@ while IFS='|' read -r name amount; do
     open_account "$name" "$(echo "$name" | tr 'A-Z ' 'a-z.')"
     echo "$account" > "$tmp/people/$first"
 
+    # The account service asks for the wallet as well. Asking twice does no harm and saves waiting.
     call POST "$ledger/internal/v1/ledger/accounts" "{\"accountId\": \"$account\"}" "wallet-$account"
     case "$status" in 200 | 201) ;; *) fail "The wallet of $name could not be opened" ;; esac
 
@@ -233,9 +244,55 @@ while IFS='|' read -r number payer recipient amount description reason; do
         result=$(get .status)
     fi
     printf '  %2d  %-7s to %-7s %10s  %s\n' "$number" "$payer" "$recipient" "$amount" "$result"
+    echo "$number $id $result" >> "$tmp/payments"
 done <<EOF
 $PAYMENTS
 EOF
+
+# list_notifications: writes "<id> <payment number> <type> <read or unread>" for each notification of
+# the payments above. Notifications of other payments are never looked at any further.
+list_notifications() {
+    : > "$tmp/notifications"
+    for file in "$tmp"/people/*; do
+        page=0
+        while :; do
+            call GET "$notifications/api/v1/notifications/accounts/$(cat "$file")?size=100&page=$page"
+            [ "$status" = 200 ] || fail "The notifications could not be read"
+            get '.content[] | "\(.id) \(.paymentId) \(.type) \(if .readAt then "read" else "unread" end)"' \
+                | awk 'NR == FNR { number[$2] = $1; next } $2 in number { print $1, number[$2], $3, $4 }' \
+                    "$tmp/payments" - >> "$tmp/notifications"
+            page=$((page + 1))
+            [ "$page" -lt "$(get .totalPages)" ] || break
+        done
+    done
+}
+
+# Both sides hear of a transfer and of its refund, and only the payer of anything else. The events
+# need a moment to arrive.
+expected=$(awk '{ n += $3 == "REFUNDED" ? 4 : $3 == "COMPLETED" ? 2 : 1 } END { print n }' "$tmp/payments")
+tries=0
+while :; do
+    list_notifications
+    [ "$(wc -l < "$tmp/notifications")" -lt "$expected" ] || break
+    tries=$((tries + 1))
+    if [ "$tries" -ge 15 ]; then
+        echo "Not all notifications have arrived. Run this script again later to mark the rest as read." >&2
+        break
+    fi
+    sleep 2
+done
+echo "$UNREAD" | tr '|' ' ' > "$tmp/unread"
+awk 'NR == FNR { keep[$1 " " $2]; next } $4 == "unread" && !(($2 " " $3) in keep) { print $1 }' \
+    "$tmp/unread" "$tmp/notifications" > "$tmp/to-read"
+while read -r id; do
+    call PATCH "$notifications/api/v1/notifications/$id/read"
+    [ "$status" = 200 ] || fail "A notification could not be marked as read"
+done < "$tmp/to-read"
+list_notifications
+
+echo "Notifications"
+echo "  $(wc -l < "$tmp/notifications" | tr -d ' ') for these payments, of which" \
+    "$(grep -c ' unread$' "$tmp/notifications" || true) are unread"
 
 integrity
 query=$(for file in "$tmp"/people/*; do printf 'accountId=%s&' "$(cat "$file")"; done)

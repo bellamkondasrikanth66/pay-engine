@@ -8,7 +8,7 @@ payments between them. It never runs on its own.
 
 ## Run it
 
-Start all services except notification and reconciliation, which are optional, and the gateway. Then:
+Start all services, the gateway and Kafka. Only the reconciliation service is optional. Then:
 
 ```bash
 ./scripts/seed-demo-data.sh            # explains what would be created
@@ -43,6 +43,21 @@ These are the results with the [default rules](../architecture/risk-scoring.md) 
 these accounts. The script sends ordinary payments and shows what the services decide. It changes no rule.
 All payments have the time at which the script ran, so the chart shows a single day at first.
 
+## Notifications
+
+The payments and refunds lead to 40 notifications. The script marks 36 of them as read, so that a new environment starts with
+four that are worth opening:
+
+| For    | Unread notification                          |
+| ------ | -------------------------------------------- |
+| Olivia | Payment 12 was declined                      |
+| Alex   | The refund of payment 16                     |
+| Noah   | Payment 17 is held for review                |
+| Olivia | Payment 20 has arrived                       |
+
+They are real notifications of these payments. Only those of the demo payments are marked, and none of anybody
+else.
+
 ## Why a second run is safe
 
 | Step     | Stable identification                                                               |
@@ -52,6 +67,7 @@ All payments have the time at which the script ran, so the chart shows a single 
 | Deposit  | Reference and idempotency key are derived from the account ID                       |
 | Payment  | The idempotency key is derived from its number and the account that pays            |
 | Refund   | The same                                                                            |
+| Notification | The payment and the kind. Marking one as read twice changes nothing             |
 
 A second run gets the stored results of the first one and changes nothing. A run that was interrupted
 continues where it stopped. If it stopped between a customer and the account, the customer stays without an
