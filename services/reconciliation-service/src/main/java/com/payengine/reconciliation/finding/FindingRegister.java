@@ -89,6 +89,11 @@ public class FindingRegister {
                     // Something that is still changing proves neither one nor the other.
                     .filter(finding -> judgement.settling().stream().noneMatch(finding::isAbout))
                     .forEach(finding -> {
+                        if (finding.getTestRunId() != null) {
+                            finding.contradictTestArtifact(judgement.evidence(), evidenceAt);
+                            applied(finding, FindingChange.CHANGED);
+                            return;
+                        }
                         finding.resolve(judgement.evidence(), evidenceAt);
                         applied(finding, FindingChange.RESOLVED);
                     });

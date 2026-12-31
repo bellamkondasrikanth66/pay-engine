@@ -83,6 +83,9 @@ public class Finding {
     @Column(nullable = false)
     private boolean reversedExactly;
 
+    /** The test run that posted it. Set only while it is acknowledged for this reason. */
+    private UUID testRunId;
+
     @Column(nullable = false)
     private int occurrences;
 
@@ -133,6 +136,7 @@ public class Finding {
         confirmedAt(newEvidence, now);
         if (change != FindingChange.UNCHANGED) {
             status = FindingStatus.CONFIRMED;
+            testRunId = null;
             resolvedAt = null;
         }
         if (change == FindingChange.REAPPEARED) {
@@ -150,6 +154,20 @@ public class Finding {
     }
 
     /**
+     * The services know a record that was classified as a test artifact. That was wrong, so it
+     * needs a person again, even if everything fits together now.
+     */
+    void contradictTestArtifact(String newEvidence, Instant now) {
+        status = FindingStatus.CONFIRMED;
+        testRunId = null;
+        severity = Severity.HIGH;
+        expectedValue = "A transaction of an automated test, which the services do not know";
+        observedValue = "The services know this transaction or its payment, although it was classified as a "
+                + "test artifact";
+        confirmedAt(newEvidence, now);
+    }
+
+    /**
      * Only an operator does this, and only for a transfer or reversal that the ledger itself
      * has undone completely.
      */
@@ -162,6 +180,21 @@ public class Finding {
 
     public boolean isAcknowledgeable() {
         return status == FindingStatus.CONFIRMED && reversedExactly;
+    }
+
+    /** Only an operator does this. The database requires that the test run names this transaction. */
+    public void classifyAsTestArtifact(UUID testRun) {
+        if (!isInconclusiveTransaction()) {
+            throw new IllegalStateException("Finding " + id + " cannot be a test artifact");
+        }
+        status = FindingStatus.ACKNOWLEDGED;
+        testRunId = testRun;
+    }
+
+    /** Whether it is about a ledger transaction whose evidence is missing or contradicts itself. */
+    public boolean isInconclusiveTransaction() {
+        return status == FindingStatus.CONFIRMED && findingType == DiscrepancyType.UNKNOWN_OR_INCONCLUSIVE
+                && subjectType == Subject.Type.LEDGER_TRANSACTION;
     }
 
     private void confirmedAt(String newEvidence, Instant now) {
@@ -248,6 +281,10 @@ public class Finding {
 
     public String getCurrency() {
         return currency;
+    }
+
+    public UUID getTestRunId() {
+        return testRunId;
     }
 
     public int getOccurrences() {

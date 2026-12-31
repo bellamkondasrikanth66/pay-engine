@@ -42,15 +42,18 @@ class CaseService {
 
     private final Verifier verifier;
 
+    private final TestRuns testRuns;
+
     private final Clock clock;
 
     CaseService(CaseRepository cases, CaseHistory history, FindingRegister findings, OperatorActions actions,
-            Verifier verifier, Clock clock) {
+            Verifier verifier, TestRuns testRuns, Clock clock) {
         this.cases = cases;
         this.history = history;
         this.findings = findings;
         this.actions = actions;
         this.verifier = verifier;
+        this.testRuns = testRuns;
         this.clock = clock;
     }
 
@@ -132,6 +135,64 @@ class CaseService {
         });
     }
 
+    /**
+     * Accepts a transaction that only an event ever reported, because the report of a test run
+     * proves that a test posted it. That neither service knows it is required, but proves nothing:
+     * it is also what a lost posting would look like.
+     *
+     * @param version the version that the operator has seen
+     */
+    Recorded classifyAsTestArtifact(OperatorCommand command, long version, UUID testRunId) {
+        Optional<Recorded> earlier = actions.findEarlier(command);
+        if (earlier.isPresent()) {
+            return earlier.get();
+        }
+        Finding before = findings.find(findingOf(command.targetId())).orElseThrow();
+        String undecided = verifyAgain(before.getId());
+        boolean unknown = false;
+        if (undecided == null && before.isInconclusiveTransaction()) {
+            try {
+                unknown = verifier.isUnknownToServices(before.getSubject().id());
+            }
+            catch (SourceUnavailableException ex) {
+                undecided = noAnswer(ex);
+            }
+        }
+        String refusal = undecided;
+        boolean unknownToServices = unknown;
+        return perform(command, (found, now) -> {
+            if (refusal != null) {
+                return Result.refused(ErrorCode.VERIFICATION_UNAVAILABLE, refusal);
+            }
+            if (found.getVersion() != version) {
+                return versionConflict();
+            }
+            Finding finding = found.getFinding();
+            if (!finding.isInconclusiveTransaction() || !unknownToServices) {
+                return Result.refused(ErrorCode.CLASSIFICATION_NOT_ALLOWED, "Only a transaction that an event has "
+                        + "reported, and that neither service knows, can be a test artifact.");
+            }
+            Optional<TestRunEvidence> evidence = testRuns.findNaming(finding.getSubject().id()).stream()
+                    .filter(run -> run.testRunId().equals(testRunId) && run.matching()).findFirst();
+            if (evidence.isEmpty()) {
+                return Result.refused(ErrorCode.TEST_EVIDENCE_MISSING, "The report of this test run does not prove "
+                        + "that a test has posted the transaction. The record stays inconclusive.");
+            }
+            CaseStatus previous = found.getStatus();
+            finding.classifyAsTestArtifact(testRunId);
+            found.close(CaseStatus.ACKNOWLEDGED_EXCEPTION, Resolution.VERIFIED_TEST_ARTIFACT, now);
+            return record(found, previous, EntryType.CLASSIFIED_AS_TEST_ARTIFACT, command,
+                    "%s Evidence: test run %s, report %s".formatted(command.reason(), testRunId,
+                            evidence.get().reportSha256()), now);
+        });
+    }
+
+    /** The registered test runs whose reports name the case's transaction. */
+    @Transactional(readOnly = true)
+    public List<TestRunEvidence> findTestRuns(UUID id) {
+        return testRuns.findNaming(findings.find(findingOf(id)).orElseThrow().getSubject().id());
+    }
+
     /** @return why nothing could be decided, or null if the finding reflects the current evidence */
     private String verifyAgain(UUID findingId) {
         try {
@@ -140,8 +201,12 @@ class CaseService {
                     ? "The records are still changing." : null;
         }
         catch (SourceUnavailableException ex) {
-            return ex.service() + " did not answer. This says nothing about the finding.";
+            return noAnswer(ex);
         }
+    }
+
+    private static String noAnswer(SourceUnavailableException ex) {
+        return ex.service() + " did not answer. This says nothing about the finding.";
     }
 
     private Recorded perform(OperatorCommand command, BiFunction<InvestigationCase, Instant, Result> effect) {

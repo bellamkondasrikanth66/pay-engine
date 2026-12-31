@@ -69,7 +69,8 @@ class SummaryQueries {
                         count(*) FILTER (WHERE category = 'FINANCIAL_DISCREPANCY'
                             AND severity IN ('HIGH', 'CRITICAL')) AS high,
                         count(*) FILTER (WHERE category = 'INCONCLUSIVE') AS inconclusive,
-                        count(*) FILTER (WHERE category = 'HISTORICAL_EXCEPTION') AS historical
+                        count(*) FILTER (WHERE category = 'HISTORICAL_EXCEPTION') AS historical,
+                        count(*) FILTER (WHERE category = 'VERIFIED_TEST_ARTIFACT') AS test_artifacts
                     FROM reconciliation_findings
                 ), case_counts AS (
                     SELECT count(*) FILTER (WHERE closed_at IS NULL) AS open_cases,
@@ -91,10 +92,11 @@ class SummaryQueries {
                         row.getLong("payments_examined"), row.getLong("postings_examined"), row.getLong("matched"),
                         row.getLong("reversals"), row.getLong("expected"), row.getLong("pending"),
                         row.getLong("financial"), row.getLong("high"), row.getLong("inconclusive"),
-                        row.getLong("historical"), row.getLong("open_cases"), row.getLong("resolved_cases"),
-                        row.getLong("acknowledged_cases"),
+                        row.getLong("historical"), row.getLong("test_artifacts"), row.getLong("open_cases"),
+                        row.getLong("resolved_cases"), row.getLong("acknowledged_cases"),
                         amounts.get(FindingCategory.FINANCIAL_DISCREPANCY), amounts.get(FindingCategory.INCONCLUSIVE),
                         amounts.get(FindingCategory.HISTORICAL_EXCEPTION),
+                        amounts.get(FindingCategory.VERIFIED_TEST_ARTIFACT),
                         instant(row, "successful"), instant(row, "full_run"), row.getString("latest_result"),
                         ledger)).single();
     }
@@ -114,7 +116,8 @@ class SummaryQueries {
                     FROM reconciliation_findings
                     WHERE category <> 'RESOLVED'
                     ORDER BY currency, root_id, array_position(
-                        ARRAY['FINANCIAL_DISCREPANCY', 'INCONCLUSIVE', 'HISTORICAL_EXCEPTION'], category::text),
+                        ARRAY['FINANCIAL_DISCREPANCY', 'INCONCLUSIVE', 'HISTORICAL_EXCEPTION',
+                            'VERIFIED_TEST_ARTIFACT'], category::text),
                         amount DESC
                 )
                 SELECT category, currency, sum(amount) AS amount FROM money

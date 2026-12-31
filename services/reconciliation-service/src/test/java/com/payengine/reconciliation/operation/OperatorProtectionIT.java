@@ -53,7 +53,7 @@ class OperatorProtectionIT {
 
     @ParameterizedTest
     @ValueSource(strings = {"runs", "cases/{id}/investigation", "cases/{id}/notes", "cases/{id}/recheck",
-            "cases/{id}/acknowledgement"})
+            "cases/{id}/acknowledgement", "cases/{id}/test-artifact"})
     void everyChangeNeedsValidCredentialsFromThisComputer(String action) {
         String path = "/api/v1/reconciliation/" + action.replace("{id}", caseId);
         String body = "{\"actionId\": \"" + UUID.randomUUID() + "\", \"reason\": \"Test\"}";
@@ -73,7 +73,7 @@ class OperatorProtectionIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"investigation", "notes", "recheck", "acknowledgement"})
+    @ValueSource(strings = {"investigation", "notes", "recheck", "acknowledgement", "test-artifact"})
     void everyChangeNeedsAReason(String action) {
         for (String reason : new String[] {"", ", \"reason\": \"  \"", ", \"reason\": \"a\\nb\"",
                 ", \"reason\": \"" + "x".repeat(256) + "\"", ", \"reason\": \"x\", \"operator\": \"mallory\""}) {

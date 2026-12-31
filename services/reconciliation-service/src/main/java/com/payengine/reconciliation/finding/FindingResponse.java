@@ -29,6 +29,8 @@ public record FindingResponse(
         String currency,
         @Schema(description = "Whether an operator may acknowledge it, because the ledger itself has undone the "
                 + "transaction completely") boolean acknowledgeable,
+        @Schema(description = "The registered test run that posted the transaction; only for the category "
+                + "VERIFIED_TEST_ARTIFACT") UUID testRunId,
         @Schema(description = "More than 1 if it was resolved and came back") int occurrences,
         Instant firstDetectedAt,
         Instant lastDetectedAt,
@@ -39,9 +41,9 @@ public record FindingResponse(
         return new FindingResponse(finding.getId(), finding.getFindingType(), finding.getSeverity(),
                 finding.getStatus(), finding.getCategory(), finding.getSubject(), finding.getPaymentId(),
                 finding.getPaymentReference(), finding.getRefundId(), finding.getLedgerTransactionId(),
-                finding.getExpectedValue(),
-                finding.getObservedValue(), finding.getEvidence(), finding.getAmount(), finding.getCurrency(),
-                finding.isAcknowledgeable(), finding.getOccurrences(), finding.getFirstDetectedAt(),
-                finding.getLastDetectedAt(), finding.getLastVerifiedAt(), finding.getResolvedAt());
+                finding.getExpectedValue(), finding.getObservedValue(), finding.getEvidence(), finding.getAmount(),
+                finding.getCurrency(), finding.isAcknowledgeable(), finding.getTestRunId(), finding.getOccurrences(),
+                finding.getFirstDetectedAt(), finding.getLastDetectedAt(), finding.getLastVerifiedAt(),
+                finding.getResolvedAt());
     }
 }

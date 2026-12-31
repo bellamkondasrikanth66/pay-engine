@@ -15,6 +15,7 @@ import com.payengine.reconciliation.support.ReconciliationTestClient;
 import com.payengine.reconciliation.support.ReconciliationTestClient.Response;
 import com.payengine.reconciliation.support.SourceStub;
 import com.payengine.reconciliation.support.TestPayment;
+import com.payengine.reconciliation.support.TestReport;
 import com.payengine.reconciliation.verification.Verifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -153,6 +154,25 @@ class RunApiIT {
         api.startRun("FULL").assertStatus(202);
         worker.work();
         assertThat(api.read("/summary").<String>get("$.latestRunResult")).isEqualTo("DISCREPANCIES");
+        assertThat(isClean()).isFalse();
+    }
+
+    @Test
+    void runWithNothingButTestArtifactsIsNotReportedAsClean() {
+        LedgerSnapshot artifact = TestPayment.deposit("100.00", clock.instant().minus(Duration.ofDays(1)));
+        projections.saveFromEvent(artifact, UUID.randomUUID());
+        verifier.verify(Subject.transaction(artifact.id()));
+        String caseId = api.read("/cases").get("$.content[0].id");
+        api.classify(caseId, UUID.randomUUID(), 0, TestReport.register(database, TestReport.naming(artifact)),
+                "Published by a restarted test instance").assertStatus(200);
+
+        Response requested = api.startRun("FULL").assertStatus(202);
+        worker.work();
+
+        Response run = api.read("/runs/{id}", requested.<String>get("$.id"));
+        assertThat(run.<String>get("$.result")).isEqualTo("ACKNOWLEDGED_EXCEPTIONS");
+        assertThat(run.<Integer>get("$.counts.inconclusive")).isOne();
+        assertThat(run.<Integer>get("$.acknowledgedFindings")).isOne();
         assertThat(isClean()).isFalse();
     }
 

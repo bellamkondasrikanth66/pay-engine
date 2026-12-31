@@ -58,6 +58,8 @@ class ReconciliationServiceApplicationIT {
                 "/api/v1/reconciliation/cases/{id}/notes",
                 "/api/v1/reconciliation/cases/{id}/recheck",
                 "/api/v1/reconciliation/cases/{id}/acknowledgement",
+                "/api/v1/reconciliation/cases/{id}/test-runs",
+                "/api/v1/reconciliation/cases/{id}/test-artifact",
                 "/api/v1/reconciliation/summary");
         assertThat(description.<List<String>>get("$.paths['/api/v1/reconciliation/cases'].get.parameters[*].name"))
                 .containsExactlyInAnyOrder("status", "severity", "type", "paymentReference", "from", "to", "page",

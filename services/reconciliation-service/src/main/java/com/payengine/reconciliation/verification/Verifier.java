@@ -162,7 +162,7 @@ public class Verifier {
                 return Optional.empty();
             }
             return Optional.of(payment.map(found -> examine(found, source))
-                    .orElseGet(() -> vanished(subject)));
+                    .orElseGet(() -> vanished(subject, source)));
         }
         List<LedgerSnapshot> related = findWithRelatives(subject.id(), source);
         LedgerSnapshot transaction = related.stream().filter(item -> item.id().equals(subject.id())).findFirst()
@@ -174,7 +174,7 @@ public class Verifier {
             // If a payment has recorded it, that is where it is missing.
             List<PaymentSnapshot> missing = source.findClaiming(List.of(), List.of(subject.id()));
             return Optional.of(missing.size() == 1 ? examine(missing.getFirst(), source)
-                    : vanished(subject));
+                    : vanished(subject, source));
         }
         List<PaymentSnapshot> claiming = source.findClaiming(
                 related.stream().map(LedgerSnapshot::referenceId).toList(),
@@ -214,7 +214,7 @@ public class Verifier {
     }
 
     /** The local copy is no evidence, but it says what the record was about. */
-    private Examination vanished(Subject subject) {
+    private Examination vanished(Subject subject, EvidenceSource source) {
         Comparison comparison;
         if (subject.type() == Subject.Type.PAYMENT) {
             Optional<PaymentSnapshot> copy = projections.findPayment(subject.id());
@@ -227,11 +227,35 @@ public class Verifier {
             Optional<LedgerSnapshot> copy = projections.findTransaction(subject.id());
             comparison = unclear(subject, "A transaction that the ledger knows",
                     "The ledger does not know this " + copy.map(item -> item.type().name()).orElse("transaction")
-                            + ", which an event or an earlier scan reported",
+                            + ", which an event or an earlier scan reported" + copy.map(item -> traces(item, source))
+                                    .filter(traces -> !traces.isEmpty())
+                                    .map(traces -> traces.stream().limit(MAX_TRANSACTIONS_IN_EVIDENCE)
+                                            .collect(Collectors.joining(" and ", ", but it is related to ", "")))
+                                    .orElse(""),
                     copy.map(LedgerSnapshot::amount).orElse(BigDecimal.ZERO),
                     copy.map(LedgerSnapshot::currency).orElse("USD"), subject.id());
         }
         return new Examination(subject, comparison, "The answer of the service that owns the record");
+    }
+
+    /** Whatever the services know about the reference or the ID of a transaction. */
+    private static List<String> traces(LedgerSnapshot copy, EvidenceSource source) {
+        return Stream.concat(
+                source.findRelated(List.of(copy.referenceId()), List.of(copy.id())).stream()
+                        .map(found -> "transaction " + found.id()),
+                source.findClaiming(List.of(copy.referenceId()), List.of(copy.id())).stream()
+                        .map(found -> "payment " + found.id())).toList();
+    }
+
+    /**
+     * Asks both services whether they know anything about a transaction that was only reported by an
+     * event: its ID, its reference, a reversal of it, or a payment or refund that claims it.
+     *
+     * @throws com.payengine.reconciliation.source.SourceUnavailableException if one did not answer
+     */
+    public boolean isUnknownToServices(UUID transaction) {
+        return traces(projections.findTransaction(transaction).orElseThrow(),
+                new RemoteEvidence(paymentService, ledgerService)).isEmpty();
     }
 
     private static Examination contradictory(Subject subject, LedgerSnapshot transaction,

@@ -26,6 +26,8 @@ record SummaryResponse(
         @Schema(description = "Historical transactions without a payment that the ledger has undone completely and "
                 + "that an operator accepted")
         long acknowledgedExceptions,
+        @Schema(description = "Transactions that neither service knows and that the report of a test run proves to be "
+                + "from a test") long acknowledgedTestArtifacts,
         @Schema(description = "Cases that are neither resolved nor acknowledged, whatever the category of their "
                 + "finding") long openCases,
         @Schema(description = "Cases that evidence has resolved") long resolvedCases,
@@ -36,6 +38,8 @@ record SummaryResponse(
         List<Amount> inconclusiveAmounts,
         @Schema(description = "The money that acknowledgedExceptions are about")
         List<Amount> acknowledgedExceptionAmounts,
+        @Schema(description = "The simulated money that acknowledgedTestArtifacts are about. It never moved")
+        List<Amount> acknowledgedTestArtifactAmounts,
         @Schema(description = "When the latest run that examined its whole scope ended")
         Instant lastSuccessfulRunAt,
         @Schema(description = "The same for runs that covered all records") Instant lastFullRunAt,

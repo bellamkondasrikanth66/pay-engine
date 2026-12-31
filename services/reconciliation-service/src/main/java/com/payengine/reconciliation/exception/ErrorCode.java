@@ -12,6 +12,8 @@ public enum ErrorCode {
     CASE_VERSION_CONFLICT(HttpStatus.CONFLICT, "Case version conflict"),
     CASE_STATUS_CONFLICT(HttpStatus.CONFLICT, "Case status conflict"),
     ACKNOWLEDGEMENT_NOT_ALLOWED(HttpStatus.CONFLICT, "Acknowledgement not allowed"),
+    CLASSIFICATION_NOT_ALLOWED(HttpStatus.CONFLICT, "Classification not allowed"),
+    TEST_EVIDENCE_MISSING(HttpStatus.CONFLICT, "Test evidence missing"),
     OPERATOR_ACTION_CONFLICT(HttpStatus.CONFLICT, "Operator action conflict"),
     VERIFICATION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Verification unavailable"),
     RECONCILIATION_SERVICE_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Reconciliation service busy");

@@ -11,6 +11,8 @@ public enum FindingCategory {
     INCONCLUSIVE,
     /** An operator accepted a transaction that the ledger itself has undone completely. */
     HISTORICAL_EXCEPTION,
+    /** Neither service knows the transaction, and the report of a test run proves that a test posted it. */
+    VERIFIED_TEST_ARTIFACT,
     /** The services no longer show the difference. */
     RESOLVED
 }

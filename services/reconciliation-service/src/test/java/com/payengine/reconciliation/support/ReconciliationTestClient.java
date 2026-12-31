@@ -61,6 +61,13 @@ public class ReconciliationTestClient {
                 """.formatted(actionId, version == null ? "" : "\"version\": " + version + ", ", reason));
     }
 
+    /** @param testRunId the evidence */
+    public Response classify(String caseId, UUID actionId, int version, UUID testRunId, String reason) {
+        return send(asOperator(post(PATH + "/cases/{id}/test-artifact", caseId)), """
+                {"actionId": "%s", "version": %d, "testRunId": "%s", "reason": "%s"}
+                """.formatted(actionId, version, testRunId, reason));
+    }
+
     /** @param path below the common start of all paths */
     public Response read(String path, Object... variables) {
         return perform(get(PATH + path, variables));

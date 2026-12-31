@@ -16,6 +16,7 @@ public record OperatorCommand(UUID actionId, Type type, UUID targetId, String pa
         START_INVESTIGATION,
         ADD_NOTE,
         RECHECK_FINDING,
-        ACKNOWLEDGE_EXCEPTION
+        ACKNOWLEDGE_EXCEPTION,
+        CLASSIFY_TEST_ARTIFACT
     }
 }

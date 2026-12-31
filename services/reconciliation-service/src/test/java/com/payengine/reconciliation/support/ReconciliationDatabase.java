@@ -40,7 +40,7 @@ public class ReconciliationDatabase {
                 + "DELETE FROM case_history; DELETE FROM investigation_cases; DELETE FROM reconciliation_findings; "
                 + "DELETE FROM operator_actions; DELETE FROM reconciliation_runs; DELETE FROM verification_queue; "
                 + "DELETE FROM refund_snapshots; DELETE FROM payment_snapshots; DELETE FROM ledger_snapshots; "
-                + "DELETE FROM ledger_integrity");
+                + "DELETE FROM ledger_integrity; DELETE FROM test_run_postings; DELETE FROM test_runs");
     }
 
     public boolean isProcessed(UUID eventId) {

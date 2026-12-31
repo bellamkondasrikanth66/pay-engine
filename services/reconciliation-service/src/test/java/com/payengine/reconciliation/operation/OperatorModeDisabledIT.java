@@ -25,6 +25,9 @@ class OperatorModeDisabledIT {
                     .assertProblem(403, "OPERATOR_MODE_DISABLED");
         }
 
+        api.classify(UUID.randomUUID().toString(), UUID.randomUUID(), 0, UUID.randomUUID(), "Not allowed by default")
+                .assertProblem(403, "OPERATOR_MODE_DISABLED");
+
         api.read("/runs").assertStatus(200);
         api.read("/summary").assertStatus(200);
     }

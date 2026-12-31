@@ -7,7 +7,10 @@ public enum CaseStatus {
     AWAITING_EVIDENCE,
     /** The services no longer show the difference. Nobody can set this by hand. */
     RESOLVED,
-    /** The difference is still there, but it has no effect on any balance and an operator accepted it. */
+    /**
+     * The difference is still there, but it has no effect on any balance and an operator accepted
+     * it. The resolution tells why.
+     */
     ACKNOWLEDGED_EXCEPTION;
 
     boolean isClosed() {

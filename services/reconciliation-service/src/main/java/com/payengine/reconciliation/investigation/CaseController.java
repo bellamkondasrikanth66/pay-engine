@@ -123,6 +123,35 @@ class CaseController {
                 "version " + request.version(), operator.name(), request.reason()), request.version()));
     }
 
+    @Operation(summary = "List the test runs that name the case's transaction",
+            description = "Read from the registered reports of test runs. The list is empty if no report names the "
+                    + "transaction. It then has to stay inconclusive.")
+    @ApiResponse(responseCode = "200", description = "The evidence")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "500", ref = "InternalError")
+    @GetMapping("/{id}/test-runs")
+    List<TestRunEvidence> findTestRuns(@PathVariable UUID id) {
+        return cases.findTestRuns(id);
+    }
+
+    @Operation(summary = "Classify a transaction as a verified test artifact",
+            description = "Available only in local operator mode. Only for a transaction that an event has "
+                    + "reported and that neither service knows. The report of a registered test run must name it. "
+                    + "Everything is verified again first. The finding stays visible, and new evidence reopens "
+                    + "the case.")
+    @CaseActionResponses
+    @ApiResponse(responseCode = "503", ref = "Unavailable")
+    @SecurityRequirement(name = "operator")
+    @OperatorOnly
+    @PostMapping("/{id}/test-artifact")
+    ResponseEntity<CaseResponse> classifyAsTestArtifact(@PathVariable UUID id,
+            @Valid @RequestBody TestArtifactRequest request, @Parameter(hidden = true) Operator operator) {
+        return respond(cases.classifyAsTestArtifact(new OperatorCommand(request.actionId(),
+                Type.CLASSIFY_TEST_ARTIFACT, id, "version " + request.version() + ", test run "
+                + request.testRunId(), operator.name(), request.reason()), request.version(), request.testRunId()));
+    }
+
     private ResponseEntity<CaseResponse> respond(Recorded recorded) {
         return ResponseEntity.ok()
                 .header(OperatorActions.REPLAYED_HEADER, Boolean.toString(recorded.replayed()))
