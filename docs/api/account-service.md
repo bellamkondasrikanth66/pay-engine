@@ -80,6 +80,7 @@ Returns `201 Created` with the account and a `Location` header:
   "id": "8d8e1841-ee24-4f2e-9f8d-d12189ffe3fa",
   "accountNumber": "PE300983251325",
   "customerId": "d0c037b5-de55-4534-b107-6b0b9d1e194a",
+  "customerName": "John Smith",
   "accountType": "CHECKING",
   "currency": "USD",
   "status": "ACTIVE",
@@ -94,7 +95,7 @@ Returns `201 Created` with the account and a `Location` header:
 | `accountType` | Required, `CHECKING` or `SAVINGS`   |
 | `currency`    | Required, `USD` only                |
 
-The service generates the account number. A customer can have several accounts,
+`customerName` is the current name of the customer. The service generates the account number. A customer can have several accounts,
 including several of the same type.
 
 ### Get an account
@@ -111,6 +112,8 @@ curl -s "http://localhost:8081/api/v1/accounts?customerId=$CUSTOMER_ID&status=AC
 
 | Parameter     | Default          | Rules                                                                                                                       |
 | ------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | None             | UUID. Repeat it for up to 50 accounts                                                                                       |
+| `search`      | None             | Part of the customer's name or the beginning of the account number, at most 100 characters. Upper and lower case do not matter |
 | `customerId`  | None             | UUID                                                                                                                        |
 | `status`      | None             | `ACTIVE` or `FROZEN`                                                                                                        |
 | `accountType` | None             | `CHECKING` or `SAVINGS`                                                                                                     |

@@ -1,7 +1,11 @@
 package com.payengine.account.account;
 
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
+import com.payengine.account.customer.CustomerName;
 import com.payengine.account.customer.CustomerNotFoundException;
 import com.payengine.account.customer.CustomerRepository;
 import com.payengine.account.exception.ConstraintViolations;
@@ -9,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,12 +71,13 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public AccountResponse get(UUID id) {
-        return AccountResponse.from(find(id));
+        return describe(find(id));
     }
 
     @Transactional(readOnly = true)
     public AccountPageResponse search(AccountSearchRequest request) {
-        return AccountPageResponse.from(accounts.findAll(request.toSpecification(), request.toPageable()));
+        Page<Account> page = accounts.findAll(request.toSpecification(), request.toPageable());
+        return AccountPageResponse.from(page, findNames(page.map(Account::getCustomerId).toSet()));
     }
 
     /**
@@ -83,7 +89,7 @@ public class AccountService {
         Account account = find(id);
         AccountStatus previous = account.getStatus();
         if (previous == status) {
-            return AccountResponse.from(account);
+            return describe(account);
         }
         account.changeStatus(status);
         accounts.saveAndFlush(account);
@@ -92,7 +98,7 @@ public class AccountService {
                 .addKeyValue("previousStatus", previous)
                 .addKeyValue("newStatus", status)
                 .log("Account status changed");
-        return AccountResponse.from(account);
+        return describe(account);
     }
 
     private AccountResponse insert(CreateAccountRequest request, String accountNumber) {
@@ -100,7 +106,18 @@ public class AccountService {
             throw new CustomerNotFoundException(request.customerId());
         }
         Account account = new Account(accountNumber, request.customerId(), request.accountType(), request.currency());
-        return AccountResponse.from(accounts.saveAndFlush(account));
+        return describe(accounts.saveAndFlush(account));
+    }
+
+    private AccountResponse describe(Account account) {
+        UUID customerId = account.getCustomerId();
+        return AccountResponse.from(account, findNames(Set.of(customerId)).get(customerId));
+    }
+
+    /** One query for a whole page, whatever its size. */
+    private Map<UUID, String> findNames(Set<UUID> customerIds) {
+        return customers.findNames(customerIds).stream()
+                .collect(Collectors.toMap(CustomerName::customerId, CustomerName::fullName));
     }
 
     private Account find(UUID id) {

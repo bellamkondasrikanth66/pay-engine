@@ -55,6 +55,7 @@ class AccountApiIT {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accountNumber", matchesPattern("PE[0-9]{12}")))
                 .andExpect(jsonPath("$.customerId").value(customerId.toString()))
+                .andExpect(jsonPath("$.customerName").value("John Smith"))
                 .andExpect(jsonPath("$.accountType").value("CHECKING"))
                 .andExpect(jsonPath("$.currency").value("USD"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -165,8 +166,50 @@ class AccountApiIT {
         search("status=FROZEN").andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    @Test
+    void findsSeveralAccountsAtOnceWithTheNamesOfTheirCustomers() throws Exception {
+        UUID other = customers.save(new Customer("Zoë", "Müller", UUID.randomUUID() + "@example.com")).getId();
+        String first = read(create(customerId, "CHECKING", "USD"), "$.id");
+        String second = read(create(other, "SAVINGS", "USD"), "$.id");
+        create(customerId, "CHECKING", "USD");
+
+        ResultActions found = mvc.perform(get("/api/v1/accounts?sort=createdAt&id={a}&id={b}&id={c}&id=", first,
+                second, UUID.randomUUID())).andExpect(status().isOk());
+
+        assertThat(AccountApiIT.<List<String>>read(found, "$.content[*].id")).containsExactly(first, second);
+        assertThat(AccountApiIT.<List<String>>read(found, "$.content[*].customerName"))
+                .containsExactly("John Smith", "Zoë Müller");
+    }
+
+    @Test
+    void searchesByNameAndAccountNumber() throws Exception {
+        // Letters only, so that it cannot be part of another test's name.
+        String unique = UUID.randomUUID().toString().replaceAll("[^a-f]", "") + "xyz";
+        UUID owner = customers.save(new Customer("Mary%", unique + "_Jones", unique + "@example.com")).getId();
+        String account = create(owner, "CHECKING", "USD").andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(account, "$.id");
+        String number = JsonPath.read(account, "$.accountNumber");
+
+        assertThat(searchAll(unique)).containsExactly(id);
+        assertThat(searchAll("mary% " + unique.toUpperCase())).containsExactly(id);
+        assertThat(searchAll(unique + "_jo")).containsExactly(id);
+        assertThat(searchAll(unique + "%jo")).as("% is an ordinary character").isEmpty();
+        assertThat(searchAll(number)).containsExactly(id);
+        assertThat(searchAll(number.toLowerCase().substring(0, 10))).contains(id);
+        assertThat(searchAll(number.substring(2))).as("only the beginning of the number counts").isEmpty();
+        assertThat(searchAll(unique + "@example.com")).as("email addresses are private").isEmpty();
+    }
+
+    @Test
+    void refusesTooManyIds() throws Exception {
+        String ids = ("id=" + UUID.randomUUID() + "&").repeat(51);
+        mvc.perform(get("/api/v1/accounts?" + ids)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("id"));
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
+            "id=1                | id",
             "size=101            | size",
             "size=0              | size",
             "page=-1             | page",
@@ -182,6 +225,11 @@ class AccountApiIT {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors", hasSize(1)))
                 .andExpect(jsonPath("$.errors[0].field").value(field));
+    }
+
+    private List<String> searchAll(String text) throws Exception {
+        return read(mvc.perform(get("/api/v1/accounts?size=100&search={text}", text)).andExpect(status().isOk()),
+                "$.content[*].id");
     }
 
     private ResultActions create(UUID owner, String type, String currency) throws Exception {
