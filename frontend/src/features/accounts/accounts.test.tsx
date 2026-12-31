@@ -31,7 +31,7 @@ describe('the accounts', () => {
     const grace = await row('Grace Kim');
     expect(within(grace).getAllByText('No wallet')).not.toHaveLength(0);
     expect(grace).not.toHaveTextContent('$');
-    // One request for all balances of the page.
+    // One request for all balances of the page, and no waiting for wallets of old accounts.
     expect(gateway.received('GET', '/api/v1/ledger/balances')).toHaveLength(1);
   });
 
@@ -67,7 +67,7 @@ describe('the accounts', () => {
     expect(await screen.findByRole('combobox', { name: 'From account' })).toHaveTextContent('Alex Morgan');
     unmount();
     renderApp(`/accounts/${uuid(1, 7)}`);
-    expect(await screen.findByText('This account has no wallet yet')).toBeVisible();
+    expect(await screen.findByText('This account has no wallet')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'New payment' })).toBeNull();
   });
 
@@ -98,16 +98,40 @@ describe('a new account', () => {
     expect(await screen.findByText('Account created')).toBeVisible();
   });
 
-  it('creates the customer and the account, and says that there is no wallet', async () => {
+  it('creates the customer and the account, and follows its wallet', async () => {
     const app = await openDialog();
     await fill(app);
     await app.user.click(within(app.dialog).getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('Account created')).toBeVisible();
-    expect(app.dialog).toHaveTextContent('It has no wallet yet');
+    expect(app.dialog).toHaveTextContent('Its wallet is being opened.');
+    await waitFor(() => expect(app.dialog).toHaveTextContent('Its wallet is ready and empty.'), {
+      timeout: 5000,
+    });
     await app.user.click(screen.getByRole('link', { name: 'View account' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Mia Sullivan' })).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Nobody gave it any money.
+    expect(await screen.findByText('$0.00')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'New payment' })).toBeVisible();
   });
+
+  it('waits for a wallet that the ledger cannot open yet', async () => {
+    const gateway = new FakeGateway();
+    gateway.opensWallets = false;
+    const app = await openDialog(gateway);
+    await fill(app);
+    await app.user.click(within(app.dialog).getByRole('button', { name: 'Create account' }));
+    await app.user.click(await screen.findByRole('link', { name: 'View account' }));
+    expect(await screen.findByText('The wallet is being opened')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'New payment' })).toBeNull();
+    expect(screen.queryByText('This account has no wallet')).toBeNull();
+
+    gateway.opensWallets = true;
+    await waitFor(() => expect(screen.queryByText('The wallet is being opened')).toBeNull(), {
+      timeout: 8000,
+    });
+    expect(await screen.findByText('$0.00')).toBeVisible();
+  }, 15_000);
 
   it('does not create the customer again if only the account failed', async () => {
     const gateway = new FakeGateway().on('POST', '/api/v1/accounts', () =>

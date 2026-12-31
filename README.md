@@ -459,7 +459,8 @@ configuration or variable is needed. See
 | `Unable to load ...MacOSDnsServerAddressStreamProvider` in the gateway's log | Harmless. The gateway uses the name resolution of the operating system instead. |
 | `403` for a web page                          | Its address is not in `GATEWAY_ALLOWED_ORIGINS`.                            |
 | The frontend says that the API gateway cannot be reached | The gateway does not run, or the page was not opened as `http://localhost:5173`. |
-| "No wallet" at an account                      | The ledger does not know it yet. [Create a wallet](docs/api/ledger-service.md#create-their-ledger-wallets). |
+| "Opening wallet" stays at a new account       | The ledger service cannot be reached. Start it and wait up to 5 minutes. After 10 minutes, the page says "No wallet" instead. |
+| "No wallet" at an account                      | As above, or it is older than the automatic wallets. Then [create one](docs/api/ledger-service.md#create-their-ledger-wallets). |
 | A payment stays in `FRAUD_REVIEW`             | It is held on purpose. An operator can [decide about it](docs/api/operator-review.md). |
 | `403 OPERATOR_MODE_DISABLED`                  | Operator functions are off. [Enable them](docs/api/operator-review.md#enable-operator-mode). |
 | `payengine.operator.password must be ...` at startup | Operator mode is on without a strong password. Run `./scripts/init-env.sh`. |

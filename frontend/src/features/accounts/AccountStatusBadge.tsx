@@ -11,6 +11,9 @@ export function AccountStatusBadge({ status, wallet }: { status: string; wallet?
   if (status === 'FROZEN') {
     return <StatusBadge tone="error">Frozen</StatusBadge>;
   }
+  if (wallet?.kind === 'opening') {
+    return <StatusBadge tone="neutral">Opening wallet</StatusBadge>;
+  }
   if (wallet?.kind === 'missing') {
     return <StatusBadge tone="warning">No wallet</StatusBadge>;
   }

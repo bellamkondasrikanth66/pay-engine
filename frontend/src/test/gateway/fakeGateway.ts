@@ -60,6 +60,9 @@ export class FakeGateway {
   refunds: Refund[] = createRefunds(this.payments);
   notifications: Notification[] = this.payments.slice(0, 45).map(toNotification);
   reconciliation: ReconciliationSummary = RECONCILIATION;
+  /** Whether the services open wallets for new accounts, which is a moment after the account. */
+  opensWallets = true;
+  private readonly withoutWallet = new Set<string>();
   private readonly overrides: Route[] = [];
   private readonly answers = new Map<string, { request: string; body: unknown }>();
   private created = 0;
@@ -111,17 +114,18 @@ export class FakeGateway {
         'CUSTOMER_NOT_FOUND',
       ),
     ),
-    this.route('GET', '/api/v1/ledger/balances', ({ query }) => ({
-      status: 200,
-      body: this.accounts
+    this.route('GET', '/api/v1/ledger/balances', ({ query }) => {
+      const body = this.accounts
         .filter(({ id, cents }) => cents !== null && query.getAll('accountId').includes(id))
         .map(({ id, cents }) => ({
           accountId: id,
           balance: fromCents(cents ?? 0n),
           currency: 'USD',
           updatedAt: NOW.toISOString(),
-        })),
-    })),
+        }));
+      this.openWallets();
+      return { status: 200, body };
+    }),
     this.route('GET', '/api/v1/ledger/accounts/:id/entries', (request) => this.searchEntries(request)),
     this.route('GET', '/api/v1/ledger/transactions/:id', ({ path }) => this.getTransaction(last(path))),
     this.route('GET', '/api/v1/payments', (request) => this.searchPayments(request)),
@@ -230,7 +234,16 @@ export class FakeGateway {
       cents: null,
     };
     this.accounts.unshift(account);
+    this.withoutWallet.add(account.id);
     return { status: 201, body: withoutCents(account) };
+  }
+
+  private openWallets() {
+    if (this.opensWallets) {
+      this.accounts
+        .filter(({ id }) => this.withoutWallet.delete(id))
+        .forEach((account) => (account.cents = 0n));
+    }
   }
 
   private paymentsBetween(query: URLSearchParams): Payment[] {

@@ -129,7 +129,7 @@ export function AccountsPage() {
 function AccountTable({ accounts, stale }: { accounts: Account[]; stale: boolean }) {
   const location = useLocation();
   const back = `${location.pathname}${location.search}`;
-  const { wallet, isError, refetch } = useWallets(accounts.map(({ id }) => id));
+  const { wallet, isError, refetch } = useWallets(accounts);
   const columns = createColumns(wallet, back);
 
   return (

@@ -117,8 +117,10 @@ midnight, so a day with a clock change has 23 or 25 hours. The date range includ
 ## Known limitations
 
 - There is no login. The page shows the data of all customers, so it must stay on the local computer.
-- An account needs a wallet before it can pay, and no page can open one. The
-  [ledger API](../api/ledger-service.md#create-their-ledger-wallets) or the [demo data](demo-data.md) can.
+- The wallet of a new account opens [on its own](../adr/025-automatic-wallets.md) and is empty. No page can deposit money.
+  The account can pay after it has received a payment.
+- Accounts from before the automatic wallets need the
+  [ledger API](../api/ledger-service.md#create-their-ledger-wallets).
 - Only USD exists.
 - Held payments are visible, but deciding about them needs the
   [local operator tools](../api/operator-review.md).

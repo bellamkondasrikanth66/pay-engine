@@ -60,7 +60,7 @@ function AccountDetails({ account }: { account: Account }) {
   const { id, status, customerId } = account;
   const [page, setPage] = useState(0);
   const customer = useQuery(customerQuery(customerId));
-  const { wallet: walletOf, refetch } = useWallets([id]);
+  const { wallet: walletOf, refetch } = useWallets([account]);
   const wallet = walletOf(id);
 
   return (
@@ -88,11 +88,18 @@ function AccountDetails({ account }: { account: Account }) {
           <p>It cannot send or receive payments.</p>
         </Notice>
       )}
+      {wallet.kind === 'opening' && (
+        <Notice kind="info" title="The wallet is being opened" className="mb-5">
+          <p>
+            This happens automatically and usually takes a second. If the ledger is not available, it is tried
+            again until it works.
+          </p>
+        </Notice>
+      )}
       {wallet.kind === 'missing' && (
-        <Notice kind="warning" title="This account has no wallet yet" className="mb-5">
+        <Notice kind="warning" title="This account has no wallet" className="mb-5">
           <p>
             The ledger does not know this account, so it has no balance and cannot send or receive payments.
-            Wallets are opened by the operator of the ledger.
           </p>
         </Notice>
       )}

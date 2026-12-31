@@ -87,6 +87,7 @@ no idempotency key. If its answer is lost, the page asks the user to look at the
 | One part of a page cannot be loaded | An error with "Try again" in this place. The rest keeps working    |
 | A refresh fails                    | The earlier data stays                                              |
 | A balance cannot be read           | "Not available", never $0.00                                        |
+| A new account has no wallet yet    | "Opening wallet". The page asks again every 2 seconds for up to 10 minutes after the account was created |
 | An account has no wallet           | "No wallet", and it cannot be chosen for a payment                  |
 | The object does not exist          | "Payment not found", without "Try again"                            |
 | A defect of the page               | An error page with the navigation                                   |
@@ -103,5 +104,5 @@ later.
 
 ## Not a part of the page
 
-There is no login, so the page must not suggest that data is protected. It offers no reviews, investigations,
-deposits or wallets, and it contains no credentials. The gateway would refuse all of this as well.
+There is no login, so the page must not suggest that data is protected. It offers no reviews, investigations
+or deposits, and it contains no credentials. The gateway would refuse all of this as well.

@@ -29,7 +29,7 @@ export function PaymentForm({ initial, rejection, onReview, onCancel }: PaymentF
   const { errors } = formState;
   const [source, destination] = useWatch({ control, name: ['source', 'destination'] });
   const { wallet, isError, refetch } = useWallets(
-    [source?.id, destination?.id].filter((id) => id !== undefined),
+    [source, destination].filter((account) => account !== null),
   );
 
   function review(draft: PaymentDraft) {
@@ -156,6 +156,8 @@ function AvailableBalance({ wallet }: { wallet: WalletState }) {
           <MoneyDisplay amount={wallet.balance.balance} className="font-medium text-foreground" />
         </>
       );
+    case 'opening':
+      return 'The wallet of this account is being opened.';
     case 'missing':
       return 'This account has no wallet yet.';
     case 'unavailable':

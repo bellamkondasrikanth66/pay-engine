@@ -66,8 +66,13 @@ export function checkAccounts(
   ] as const) {
     if (status !== 'ACTIVE') {
       rejections.push({ field, message: 'This account is frozen and cannot be used for payments.' });
+    } else if (walletOf(id).kind === 'opening') {
+      rejections.push({
+        field,
+        message: 'The wallet of this account is being opened. Try again in a moment.',
+      });
     } else if (walletOf(id).kind === 'missing') {
-      rejections.push({ field, message: 'This account has no wallet yet and cannot be used for payments.' });
+      rejections.push({ field, message: 'This account has no wallet and cannot be used for payments.' });
     }
   }
   const wallet = walletOf(source.id);

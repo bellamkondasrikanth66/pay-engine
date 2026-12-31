@@ -75,7 +75,7 @@ export function LedgerPage() {
 }
 
 function CurrentBalance({ account }: { account: Account }) {
-  const { wallet } = useWallets([account.id]);
+  const { wallet } = useWallets([account]);
   const state = wallet(account.id);
   return (
     <div className="flex items-end justify-between gap-4 md:justify-end md:gap-8">

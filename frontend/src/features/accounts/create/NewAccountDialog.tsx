@@ -22,7 +22,7 @@ import { readable } from '@/lib/text';
 import { cn } from '@/lib/utils';
 
 import { type Account, ACCOUNT_TYPES, createAccount, createCustomer, type Customer } from '../api';
-import { accountKeys } from '../queries';
+import { accountKeys, useWallets } from '../queries';
 import { AccountSelect } from '../AccountSelect';
 
 const text = (max: number, required: string) =>
@@ -135,9 +135,9 @@ function NewAccountForm({ onBusy, onClose }: { onBusy: (busy: boolean) => void; 
       <>
         <Notice kind="success" title="Account created" live>
           <p>
-            {created.customerName} has the account {created.accountNumber}. It has no wallet yet, so it cannot
-            send or receive money. Wallets are opened by the operator of the ledger.
+            {created.customerName} has the account {created.accountNumber}.
           </p>
+          <NewWallet account={created} />
         </Notice>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -236,6 +236,20 @@ function NewAccountForm({ onBusy, onClose }: { onBusy: (busy: boolean) => void; 
       </DialogFooter>
     </form>
   );
+}
+
+/** Follows the wallet of the new account, which the services open on their own. */
+function NewWallet({ account }: { account: Account }) {
+  const { wallet } = useWallets([account]);
+  switch (wallet(account.id).kind) {
+    case 'available':
+      return <p>Its wallet is ready and empty. The account can receive payments.</p>;
+    case 'unavailable':
+    case 'missing':
+      return <p>Its wallet could not be checked. It will be opened automatically.</p>;
+    default:
+      return <p>Its wallet is being opened.</p>;
+  }
 }
 
 type ChoiceProps<T extends string> = {

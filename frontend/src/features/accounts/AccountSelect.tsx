@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 
 import type { Account } from './api';
 import { describeAccount } from './text';
-import { accountListQuery, useWallets, type WalletState } from './queries';
+import { accountListQuery, hasNoWallet, useWallets, type WalletState } from './queries';
 
 type AccountSelectProps = {
   id?: string;
@@ -94,7 +94,7 @@ function Options({ value, forPayment = false, excludeId, onChoose }: OptionsProp
   const search = useDebounced(text.trim());
   const { data, error } = useQuery(accountListQuery({ search, page: 0, size: MAX_OPTIONS }));
   const accounts = data?.content.filter((account) => account.id !== excludeId) ?? [];
-  const { wallet } = useWallets(data?.content.map((account) => account.id) ?? []);
+  const { wallet } = useWallets(data?.content ?? []);
 
   return (
     <Command shouldFilter={false} label="Accounts">
@@ -105,7 +105,7 @@ function Options({ value, forPayment = false, excludeId, onChoose }: OptionsProp
         </CommandEmpty>
         {accounts.map((account) => {
           const state = wallet(account.id);
-          const usable = !forPayment || (account.status === 'ACTIVE' && state.kind !== 'missing');
+          const usable = !forPayment || (account.status === 'ACTIVE' && !hasNoWallet(state));
           return (
             <CommandItem
               key={account.id}
@@ -143,6 +143,9 @@ function OptionState({ account, wallet }: { account: Account; wallet: WalletStat
   }
   if (wallet.kind === 'available') {
     return <MoneyDisplay amount={wallet.balance.balance} className="font-medium" />;
+  }
+  if (wallet.kind === 'opening') {
+    return <span>Opening wallet</span>;
   }
   return wallet.kind === 'missing' ? <span>No wallet</span> : null;
 }

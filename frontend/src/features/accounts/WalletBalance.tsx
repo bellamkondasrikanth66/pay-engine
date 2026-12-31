@@ -8,6 +8,8 @@ export function WalletBalance({ wallet, className }: { wallet: WalletState; clas
   switch (wallet.kind) {
     case 'available':
       return <MoneyDisplay amount={wallet.balance.balance} className={className} />;
+    case 'opening':
+      return <span className="text-muted-foreground">Opening wallet</span>;
     case 'missing':
       return <span className="text-muted-foreground">No wallet</span>;
     case 'unavailable':
