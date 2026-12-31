@@ -32,18 +32,26 @@ class RequireNamedDependencies implements EnvironmentPostProcessor, Ordered {
     /** For example {@code ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}}. */
     private static final Pattern VARIABLE_WITH_DEFAULT = Pattern.compile("\\$\\{([^:${}]+):([^${}]*)}");
 
-    /** Spring Boot's own default, for an application that does not configure it. */
+    /** Spring Boot's own defaults, for an application that does not configure them. */
     private static final String KAFKA = "spring.kafka.bootstrap-servers";
+
+    private static final String REDIS = "spring.data.redis.host";
+
+    /** Where an application listens. This is not something that it depends on. */
+    private static final String OWN_ADDRESS = "server.address";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         Map<String, Object> replacements = new TreeMap<>();
         replacements.put(KAFKA, UNNAMED_HOST + ":9092");
+        replacements.put(REDIS, UNNAMED_HOST);
         for (PropertySource<?> source : environment.getPropertySources()) {
             if (source.getName().startsWith("Config resource")
                     && source instanceof EnumerablePropertySource<?> file) {
                 for (String property : file.getPropertyNames()) {
-                    replaceDefaults(property, String.valueOf(file.getProperty(property)), replacements);
+                    if (!property.equals(OWN_ADDRESS)) {
+                        replaceDefaults(property, String.valueOf(file.getProperty(property)), replacements);
+                    }
                 }
             }
         }

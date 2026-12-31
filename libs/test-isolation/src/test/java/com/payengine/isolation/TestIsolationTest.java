@@ -31,7 +31,7 @@ class TestIsolationTest {
             "EXAMPLE_DB_PASSWORD", "development", "KAFKA_BOOTSTRAP_SERVERS", "localhost:9092",
             "OTHER_SERVICE_URL", "http://localhost:8081", "SPRING_KAFKA_BOOTSTRAP_SERVERS", "localhost:9092",
             "SPRING_DATASOURCE_URL", "jdbc:postgresql://localhost:5433/development_db",
-            "SPRING_PROFILES_ACTIVE", "local");
+            "SPRING_DATA_REDIS_HOST", "localhost", "SPRING_PROFILES_ACTIVE", "local");
 
     @Configuration(proxyBeanMethods = false)
     static class Application {
@@ -46,7 +46,8 @@ class TestIsolationTest {
             assertThat(environment.getProperty("EXAMPLE_DB_NAME")).isNull();
             assertThat(environment.getActiveProfiles()).isEmpty();
             assertThat(List.of(environment.getProperty("spring.datasource.url"),
-                    environment.getProperty("spring.kafka.bootstrap-servers"), environment.getProperty("other.url")))
+                    environment.getProperty("spring.kafka.bootstrap-servers"),
+                    environment.getProperty("spring.data.redis.host"), environment.getProperty("other.url")))
                     .noneMatch(address -> address.contains("localhost") || address.contains("5433")
                             || address.contains("127.0.0.1"));
         }
@@ -83,10 +84,20 @@ class TestIsolationTest {
     }
 
     @Test
-    void springBootsOwnDefaultIsReplacedAsWell() {
+    void springBootsOwnDefaultsAreReplacedAsWell() {
         try (ConfigurableApplicationContext application = start("--spring.config.name=none")) {
+            assertThat(application.getEnvironment().getProperty("spring.data.redis.host"))
+                    .isEqualTo("test-must-name-this-dependency.invalid");
             assertThat(application.getEnvironment().getProperty("spring.kafka.bootstrap-servers"))
                     .isEqualTo("test-must-name-this-dependency.invalid:9092");
+        }
+    }
+
+    /** An application that listens on this computer only does not depend on anything there. */
+    @Test
+    void ownAddressIsKept() {
+        try (ConfigurableApplicationContext application = start("--spring.config.name=own-address")) {
+            assertThat(application.getEnvironment().getProperty("server.address")).isEqualTo("127.0.0.1");
         }
     }
 
