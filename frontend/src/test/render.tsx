@@ -27,7 +27,8 @@ export function stubGateway(gateway = new FakeGateway()): FakeGateway {
     if (answer === 'no-answer') {
       throw new TypeError('Failed to fetch');
     }
-    return new Response(toJson(answer.body ?? null), { status: answer.status, headers: answer.headers });
+    const body = answer.status === 204 ? null : toJson(answer.body ?? null);
+    return new Response(body, { status: answer.status, headers: answer.headers });
   });
   return gateway;
 }

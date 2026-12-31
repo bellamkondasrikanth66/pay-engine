@@ -6,7 +6,8 @@ contract itself.
 ## Requests
 
 All requests go through [client.ts](../../frontend/src/api/client.ts). A lint rule forbids `fetch` anywhere
-else.
+else. The API has the same address as the page, under `/api/v1`. During development, Vite passes these
+requests on to the gateway.
 
 | Property        | Reads                                      | Writes                                   |
 | --------------- | ------------------------------------------ | ---------------------------------------- |
@@ -17,6 +18,42 @@ else.
 A [Zod](https://zod.dev) schema checks every answer. An answer that does not match is an error and is not
 shown as if it were data. New fields and new statuses are accepted: an unknown status appears with its own
 name.
+
+## The session
+
+The browser holds the [session of a visitor](../api/demo-sessions.md) in a cookie that no script can read. The
+page only knows what each request has to repeat, and keeps it in memory:
+
+| Header                         | With                                                           |
+| ------------------------------ | -------------------------------------------------------------- |
+| `X-Workspace-Generation`       | Every request, so that an old tab never gets data of a new workspace |
+| `X-CSRF-Token`                 | Every request that changes something                           |
+| `X-Development-Access: true`   | Everything, if this tab shows the development workspace        |
+
+```mermaid
+stateDiagram-v2
+    [*] --> Welcome: no session
+    [*] --> Dashboard: session found
+    Welcome --> Preparing: Launch Interactive Demo
+    Preparing --> Dashboard: status READY
+    Preparing --> Failed: status FAILED
+    Failed --> Preparing: Try again
+    Dashboard --> Preparing: Reset Demo
+    Dashboard --> Welcome: Exit Demo, or the session ends
+```
+
+- **Launching twice** leads to one workspace. All attempts use the same key until one of them succeeds.
+- **The progress** is the stage that the backend reports. The page asks for it every 0.7 seconds.
+- **Clicks and keys extend the session**, at most once a minute. Loading data never does. Two minutes before the
+  end, a dialog asks whether to continue. Nobody can continue beyond the end of the two hours.
+- **When the workspace changes**, the page gives up all running requests, deletes everything that was loaded
+  and every payment that waits for its outcome, and only then shows the next workspace. An answer that arrives
+  too late is thrown away. Nothing is sent again.
+- **All tabs** share the cookie. A tab that resets or leaves tells the others through a `BroadcastChannel`. A tab
+  that missed it gets a `401` or `409` with its next request and asks for the state of the session.
+- **The theme** stays, because it does not belong to a workspace.
+
+The server decides about all of this. The page only follows, so changing it gives nobody more access.
 
 ## Endpoints
 
@@ -29,9 +66,10 @@ name.
 | Fraud Monitor   | `fraud/summary`, `fraud/alerts`                                                           |
 | Reconciliation  | `reconciliation/summary`                                                                  |
 | Notifications   | `notifications`, `notifications/summary`                                                  |
+| All of them     | `demo/sessions/current`, once a minute                                                    |
 
-Changes are `POST customers`, `POST accounts`, `POST payments`, `POST payments/{id}/refund` and
-`PATCH notifications/{id}/read`. That is everything the page can change.
+Changes are `POST customers`, `POST accounts`, `POST payments`, `POST payments/{id}/refund`,
+`PATCH notifications/{id}/read` and those of the session. That is everything the page can change.
 
 Payments contain account IDs. One more request, `accounts?id=…&id=…`, gets all names of a table. A page
 needs 2 to 6 requests.
@@ -74,8 +112,8 @@ stateDiagram-v2
 5. If an earlier attempt had no answer, a later `429` does not turn it into "not sent". The earlier one may
    still have worked.
 
-A request that was stored is deleted as soon as its outcome is known, and by the browser when the tab
-is closed. Nothing else about payments is stored in the browser.
+A request that was stored is deleted as soon as its outcome is known or the workspace changes, and by the
+browser when the tab is closed. Nothing else about payments is stored in the browser.
 
 A refund works the same way, with a key of its own for each payment. Creating a customer or an account has
 no idempotency key. If its answer is lost, the page asks the user to look at the list before trying again.
@@ -91,6 +129,9 @@ no idempotency key. If its answer is lost, the page asks the user to look at the
 | An account has no wallet           | "No wallet", and it cannot be chosen for a payment                  |
 | The object does not exist          | "Payment not found", without "Try again"                            |
 | A defect of the page               | An error page with the navigation                                   |
+| All workspaces are in use          | "All demo workspaces are currently in use. Please try again shortly." |
+| The session has ended              | The welcome page, with the reason                                   |
+| A limit of the demo is reached     | The [explanation](../adr/032-demo-limits.md) of the service         |
 
 Messages come from `detail` of the [error format](../api/frontend-integration.md#errors). Errors of requests
 also show the correlation ID with a button that copies it.
@@ -104,5 +145,5 @@ later.
 
 ## Not a part of the page
 
-There is no login, so the page must not suggest that data is protected. It offers no reviews, investigations
-or deposits, and it contains no credentials. The gateway would refuse all of this as well.
+There are no accounts with a password, because a demo needs none. The page offers no reviews,
+investigations or deposits, and it contains no credentials. The gateway would refuse all of this as well.

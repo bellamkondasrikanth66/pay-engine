@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import { changeAccess } from '@/api/access';
+
 import { NOW } from './gateway/data';
 import { setMediaQueries } from './media';
 
@@ -31,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  changeAccess({ workspace: null });
   localStorage.clear();
   sessionStorage.clear();
   document.documentElement.className = '';

@@ -1,7 +1,8 @@
-import type * as z from 'zod';
+import * as z from 'zod';
 
 import { parseExactJson } from '@/lib/json';
 
+import { currentAccess, reportRefusal } from './access';
 import { ApiError, toApiError } from './errors';
 
 type QueryValue = string | number | boolean | Date | null | undefined;
@@ -42,6 +43,10 @@ export function post<T>(schema: z.ZodType<T>, path: string, options: WriteOption
   return write(schema, 'POST', path, options);
 }
 
+export async function remove(path: string): Promise<void> {
+  await write(z.undefined(), 'DELETE', path, {});
+}
+
 export function patch<T>(schema: z.ZodType<T>, path: string): Promise<Answer<T>> {
   return write(schema, 'PATCH', path, {});
 }
@@ -71,6 +76,7 @@ async function send<T>(
   { timeout, signal }: { timeout: number; signal?: AbortSignal },
 ): Promise<Answer<T>> {
   const correlationId = init.headers?.['X-Correlation-Id'] ?? null;
+  const access = currentAccess();
   const expired = AbortSignal.timeout(timeout);
   let response: Response;
   let body: string;
@@ -78,12 +84,17 @@ async function send<T>(
     // The page and the API have the same origin. Otherwise, the browser would not send the session.
     response = await fetch(path, {
       ...init,
-      headers: { Accept: 'application/json, application/problem+json', ...init.headers },
-      signal: signal ? AbortSignal.any([signal, expired]) : expired,
+      headers: {
+        Accept: 'application/json, application/problem+json',
+        ...(init.method === 'GET' ? access.readHeaders : access.writeHeaders),
+        ...init.headers,
+      },
+      signal: AbortSignal.any([expired, access.signal, ...(signal ? [signal] : [])]),
     });
     body = await response.text();
+    access.signal.throwIfAborted();
   } catch (error) {
-    if (signal?.aborted) {
+    if (signal?.aborted || access.signal.aborted) {
       throw error; // The page no longer needs the answer.
     }
     throw expired.aborted
@@ -92,7 +103,9 @@ async function send<T>(
   }
 
   if (!response.ok) {
-    throw toApiError(response, body, correlationId);
+    const error = toApiError(response, body, correlationId);
+    reportRefusal(access, error.code);
+    throw error;
   }
   return {
     data: read(schema, body, response),
@@ -103,7 +116,7 @@ async function send<T>(
 
 function read<T>(schema: z.ZodType<T>, body: string, response: Response): T {
   try {
-    return schema.parse(parseExactJson(body));
+    return schema.parse(body === '' ? undefined : parseExactJson(body));
   } catch {
     throw new ApiError('invalid-response', 'The answer could not be understood.', {
       status: response.status,

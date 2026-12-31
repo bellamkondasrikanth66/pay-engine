@@ -5,10 +5,13 @@ services behind the [API gateway](../architecture/api-gateway.md) calculate ever
 
 ```mermaid
 flowchart LR
-    P["Pages and dialogs"] --> Q["TanStack Query"]
+    G["Session gate"] -->|"workspace is ready"| P["Pages and dialogs"]
+    G --> W["Welcome page"]
+    P --> Q["TanStack Query"]
     Q --> A["API functions of a feature"]
     A --> C["API client"]
     C -->|"HTTP"| GW["api-gateway"]
+    G --> C
     C --> S["Schemas"]
     P --> F["Submission of a payment"]
     F --> A
@@ -21,7 +24,7 @@ flowchart LR
 frontend/
 ├── e2e/              Browser tests
 └── src/
-    ├── api/          Client, errors and settings for all requests
+    ├── api/          Client, errors and access for all requests
     ├── app/          Layout, navigation, routes and theme
     ├── components/
     │   ├── ui/       shadcn/ui components, adapted to the design
@@ -39,6 +42,10 @@ A feature may use the data and components of another one, for example `payments`
 Everything in `components`, `hooks` and `lib` knows no feature.
 
 ## Pages
+
+Without a workspace, every address leads to the welcome page. The
+[session gate](../../frontend/src/features/session/SessionGate.tsx) decides that, and the dashboard is loaded
+only after it. With a workspace:
 
 | Address           | Shows                                                              | Can change                      |
 | ----------------- | ------------------------------------------------------------------ | ------------------------------- |
@@ -64,6 +71,9 @@ navigation usable.
 | A form                              | The form             | Nobody else needs it                                        |
 | A payment or refund without an answer | `sessionStorage`   | It has to [survive a reload](api-integration.md#payments-and-refunds) |
 | The chosen theme                    | `localStorage`       | It applies to the next visit                                |
+| The session                          | An `HttpOnly` cookie | No script can read it                                       |
+| Its CSRF token                       | Memory               | It is asked for again after a reload                        |
+| Which workspace a tab showed         | `sessionStorage`     | To explain after a reload that the demo has ended. It opens nothing |
 
 ## Freshness
 
@@ -73,6 +83,7 @@ navigation usable.
 | Recent payments of the overview        | Every 30 seconds                                             |
 | Number of unread notifications         | Every 60 seconds                                             |
 | A payment in progress                  | After 1, 2, 4 and 8 seconds, then every 15 seconds, for about 10 minutes |
+| The session                            | Every 60 seconds, and when the window gets the focus. This does not extend it |
 | Everything else                        | When a page is opened or the window gets the focus, if it is older than 15 seconds |
 | Names of accounts                      | Rarely, because they hardly change                           |
 | Transactions of the ledger             | Never, because they cannot change                            |
@@ -121,7 +132,8 @@ midnight, so a day with a clock change has 23 or 25 hours. The date range includ
 
 ## Known limitations
 
-- There is no login. The page shows the data of all customers, so it must stay on the local computer.
+- A workspace belongs to a browser. Nobody can continue it on another computer.
+- The time left is a calculation of the browser. If it is wrong, the gateway still ends the session in time.
 - The wallet of a new account opens [on its own](../adr/025-automatic-wallets.md) and is empty. No page can deposit money.
   The account can pay after it has received a payment.
 - Accounts from before the automatic wallets need the

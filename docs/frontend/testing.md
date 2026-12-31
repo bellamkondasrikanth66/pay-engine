@@ -16,7 +16,8 @@ that project's browsers.
 
 The first two commands never send a request to a real address. A [fake gateway](../../frontend/src/test/gateway/fakeGateway.ts)
 answers inside the test. It keeps accounts, payments, balances and idempotency keys in memory, so a payment
-in a test changes the balance, the list and the statistics, and a repeated key returns the same payment.
+in a test changes the balance, the list and the statistics, and a repeated key returns the same payment. It
+also has a session: a request without the CSRF token or for an old workspace is refused, as in reality.
 
 A test can replace any endpoint, for example to lose the answer to a payment that was made:
 
@@ -41,6 +42,8 @@ same pages work with the original.
 | Periods           | Time zones, clock changes, unfinished days, custom ranges                                   |
 | Payments          | Validation, confirmation, double clicks, one key for all attempts, lost answers, reloads, `429` with a countdown, `503`, holds, rejections, polling |
 | Refunds           | Reason, double clicks, lost answers, a recipient without enough money                       |
+| Welcome page      | Texts, launch, double clicks, lost answers, all workspaces in use, progress, failed preparation |
+| Sessions          | Reset, exit, warning, end, longest duration, extension by activity only, several tabs, late answers of an old workspace, no credentials in the storage |
 | Overview          | Figures, comparison, other figures without one, hours for a short history, chart as a table, empty periods, failure of one part |
 | Lists             | Search, filters, pages, the way back, phones                                                |
 | Accounts          | No wallet, a wallet that is being opened, frozen, ledger unavailable, a customer whose account could not be created        |
@@ -60,18 +63,27 @@ repository:
 
 The script starts PostgreSQL, Kafka, Redis and all seven services on ports of their own, as a separate Compose
 project with random passwords. It creates the [demo data](demo-data.md) twice to prove that the second time
-adds nothing and that the expected notifications are unread, runs the tests in Chromium and removes the environment with its volumes. This takes two to three
-minutes and a few gigabytes of memory. After a failure, it prints where the logs are.
+adds nothing and that the expected notifications are unread, runs the tests in Chromium and removes the
+environment with its volumes. This takes two to three minutes and a few gigabytes of memory. After a failure,
+it prints where the logs are.
+
+| Tests | Workspace | What they check |
+| ----- | --------- | --------------- |
+| [workflows.spec.ts](../../frontend/e2e/backend/workflows.spec.ts) | Development workspace with the demo data | Pages, payments, refunds, lost answers, holds and new accounts |
+| [visitors.spec.ts](../../frontend/e2e/backend/visitors.spec.ts) | Two visitors in browser contexts of their own | $25,000 each, nothing shared, the same idempotency key in both, reset in all tabs, exit, no data without a session |
 
 `npm run e2e:backend` alone runs the same tests against `E2E_GATEWAY_URL` and refuses port 8080. The fraud
 rules are real too: they hold large daily totals, so every run needs new demo data.
 
 ## Pictures
 
-`npm run screenshots` renews the pictures in `docs/frontend/images`. They show the data of the fake gateway.
+`npm run screenshots` renews the pictures in `docs/frontend/images` and the one on the welcome page. They show
+the data of the fake gateway.
 
 | Page | Picture |
 | ---- | ------- |
+| Welcome page | [light](images/welcome-light.png), [dark](images/welcome-dark.png), [phone](images/welcome-mobile.png) |
+| Session | [menu](images/session-menu.png), [reset](images/session-reset.png), [warning](images/session-warning.png) |
 | Overview | [light](images/overview-light.png), [dark](images/overview-dark.png), [phone](images/overview-mobile.png) |
 | Accounts | [accounts](images/accounts.png) |
 | Payments | [list](images/payments.png), [new payment](images/new-payment.png), [details](images/payment.png) |

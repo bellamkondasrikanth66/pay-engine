@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
 
 import { Logo } from '@/components/shared/Logo';
-import { SandboxBadge } from '@/components/shared/SandboxBadge';
 import { ThemeSwitcher } from '@/components/shared/ThemeSwitcher';
 import { NotificationDropdown } from '@/features/notifications/NotificationDropdown';
+import { SessionMenu } from '@/features/session/SessionMenu';
 
 import { MainNavigation } from './MainNavigation';
 import { MobileNavigation } from './MobileNavigation';
@@ -23,7 +23,7 @@ export function AppHeader() {
         <MainNavigation />
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <NotificationDropdown />
-          <SandboxBadge className="hidden sm:inline-flex" />
+          <SessionMenu className="hidden sm:block" />
           <ThemeSwitcher />
         </div>
       </div>

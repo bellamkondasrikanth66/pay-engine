@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { NavLink } from 'react-router';
 
 import { MAIN_NAVIGATION } from '@/app/router/navigation';
-import { SandboxBadge } from '@/components/shared/SandboxBadge';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -13,6 +12,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { SessionMenu } from '@/features/session/SessionMenu';
 import { cn } from '@/lib/utils';
 
 export function MobileNavigation() {
@@ -59,7 +59,7 @@ export function MobileNavigation() {
           </ul>
         </nav>
         <div className="mt-auto p-6">
-          <SandboxBadge />
+          <SessionMenu />
         </div>
       </SheetContent>
     </Sheet>

@@ -1,10 +1,10 @@
+import type { ReactNode } from 'react';
+
 import { cn } from '@/lib/utils';
 
-/** Reminds everybody that no real money is involved. */
-export function SandboxBadge({ className }: { className?: string }) {
+export function SandboxBadge({ className, children }: { className?: string; children?: ReactNode }) {
   return (
     <span
-      title="Simulated payments with virtual money"
       className={cn(
         'inline-flex h-7.5 items-center gap-1.5 rounded-full bg-brand-tint px-2.5 font-medium text-brand-text',
         className,
@@ -12,6 +12,7 @@ export function SandboxBadge({ className }: { className?: string }) {
     >
       <span className="size-1.75 rounded-full bg-primary" aria-hidden="true" />
       Sandbox
+      {children}
     </span>
   );
 }

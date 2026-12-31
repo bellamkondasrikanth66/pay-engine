@@ -1,9 +1,12 @@
 # PayEngine frontend
 
-The web application of [PayEngine](../README.md). It shows accounts, payments, the ledger, fraud screening,
-reconciliation and notifications, and it makes and refunds payments. All money is virtual.
+The web application of [PayEngine](../README.md). A visitor launches a demo and gets a temporary workspace.
+There, the application shows accounts, payments, the ledger, fraud screening, reconciliation and
+notifications, and it makes and refunds payments. All money is virtual.
 
 It talks to the API gateway and to nothing else.
+
+![The welcome page](../docs/frontend/images/welcome-light.png)
 
 ![The overview in the light theme](../docs/frontend/images/overview-light.png)
 
@@ -18,10 +21,13 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The gateway accepts requests from this origin only, so the port is fixed.
+Open <http://localhost:5173> and choose "Launch Interactive Demo". The services then prepare a workspace with
+accounts and payments, which takes a few seconds.
 
-An empty database shows empty pages. To have something to look at, create the
-[demo data](../docs/frontend/demo-data.md).
+"Open it" below the buttons leads to the development workspace of this computer, with everything that was
+there before. The gateway offers it only with
+[`LOCAL_DEVELOPMENT_ACCESS=true`](../docs/api/demo-sessions.md#development-access), and only to this computer.
+It is empty at first, until you create the [demo data](../docs/frontend/demo-data.md).
 
 ## Commands
 

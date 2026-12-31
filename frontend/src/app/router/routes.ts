@@ -1,16 +1,22 @@
+import { lazy } from 'react';
 import type { RouteObject } from 'react-router';
 
 import { LoadingPage } from '@/components/shared/LoadingSkeleton';
+import { SessionGate } from '@/features/session/SessionGate';
 
-import { AppLayout } from '../layouts/AppLayout';
 import { ErrorPage } from '../pages/ErrorPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+
+/** The router does not wait for this one, because the welcome page has the same address. */
+const OverviewPage = lazy(async () => ({
+  default: (await import('@/features/dashboard/OverviewPage')).OverviewPage,
+}));
 
 /** Every page is loaded when it is first opened. */
 export const routes: RouteObject[] = [
   {
     path: '/',
-    Component: AppLayout,
+    Component: SessionGate,
     HydrateFallback: LoadingPage,
     ErrorBoundary: ErrorPage,
     children: [
@@ -18,12 +24,7 @@ export const routes: RouteObject[] = [
         // A defect of one page leaves the navigation usable.
         ErrorBoundary: ErrorPage,
         children: [
-          {
-            index: true,
-            lazy: async () => ({
-              Component: (await import('@/features/dashboard/OverviewPage')).OverviewPage,
-            }),
-          },
+          { index: true, Component: OverviewPage },
           {
             path: 'accounts',
             lazy: async () => ({

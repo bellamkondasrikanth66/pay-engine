@@ -1,7 +1,10 @@
 # Demo data
 
 [seed-demo-data.sh](../../scripts/seed-demo-data.sh) creates five made-up customers with virtual money and 20
-payments between them. It never runs on its own.
+payments between them in the development workspace. It never runs on its own.
+
+It has nothing to do with the workspaces of visitors. The services prepare those
+[by themselves](../architecture/demo-workspaces.md), with $25,000.00 each.
 
 > **It writes into the databases of the services that are running, and financial records cannot be deleted
 > again.** Without `--apply`, it only explains itself.

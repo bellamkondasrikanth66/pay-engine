@@ -16,6 +16,7 @@ import {
   NOW,
   uuid,
 } from './data';
+import { FakeSessions } from './fakeSessions';
 
 export type FakeRequest = {
   method: string;
@@ -54,6 +55,7 @@ export const problem = (
  */
 export class FakeGateway {
   readonly requests: FakeRequest[] = [];
+  readonly sessions = new FakeSessions();
   readonly accounts;
   readonly customers;
   payments: Payment[] = createPayments();
@@ -93,9 +95,16 @@ export class FakeGateway {
 
   async handle(request: FakeRequest): Promise<Answer> {
     this.requests.push(request);
+    const refusal = request.path.startsWith('/api/') ? this.sessions.refuse(request) : null;
+    if (refusal) {
+      return problem(refusal.status, refusal.code, refusal.detail);
+    }
     const matches = (route: Route) => route.method === request.method && route.pattern.test(request.path);
     const route = this.overrides.find(matches) ?? this.routes.find(matches);
-    return route ? await route.handler(request) : problem(404, 'NOT_FOUND', 'There is no such endpoint.');
+    if (route) {
+      return route.handler(request);
+    }
+    return this.sessions.handle(request) ?? problem(404, 'NOT_FOUND', 'There is no such endpoint.');
   }
 
   private readonly routes: Route[] = [
