@@ -88,7 +88,8 @@ ready reconciliation-service 18086 && ready api-gateway 18080
 
 ./scripts/seed-demo-data.sh --apply
 echo "Repeating it, which must not add anything"
-./scripts/seed-demo-data.sh --apply | grep 'this run added \$0\.00'
+./scripts/seed-demo-data.sh --apply | tee "$work/repeated" | grep 'this run added \$0\.00'
+grep 'of which 4 are unread' "$work/repeated"
 
 cd frontend
 E2E_GATEWAY_URL=http://localhost:18080 npm run e2e:backend

@@ -41,13 +41,13 @@ same pages work with the original.
 | Periods           | Time zones, clock changes, unfinished days, custom ranges                                   |
 | Payments          | Validation, confirmation, double clicks, one key for all attempts, lost answers, reloads, `429` with a countdown, `503`, holds, rejections, polling |
 | Refunds           | Reason, double clicks, lost answers, a recipient without enough money                       |
-| Overview          | Figures, comparison, chart as a table, empty periods, failure of one part                  |
+| Overview          | Figures, comparison, other figures without one, hours for a short history, chart as a table, empty periods, failure of one part |
 | Lists             | Search, filters, pages, the way back, phones                                                |
-| Accounts          | No wallet, frozen, ledger unavailable, a customer whose account could not be created        |
+| Accounts          | No wallet, a wallet that is being opened, frozen, ledger unavailable, a customer whose account could not be created        |
 | Reconciliation    | Undecided and acknowledged amounts stay apart, no all-clear without the service's own       |
 | Themes            | System, choice, reload, other tabs, no flash                                                |
 | Layout            | All pages at 1920, 1440, 1280, 768, 390 and 360 pixels: nothing overflows, no amount is cut off |
-| Accessibility     | axe-core on all pages and in dialogs in both themes, a payment with the keyboard alone, focus after dialogs |
+| Accessibility     | axe-core on all pages and in dialogs in both themes, a payment with the keyboard alone, focus in the header and after dialogs |
 
 ## Tests with real services
 
@@ -60,7 +60,7 @@ repository:
 
 The script starts PostgreSQL, Kafka, Redis and all seven services on ports of their own, as a separate Compose
 project with random passwords. It creates the [demo data](demo-data.md) twice to prove that the second time
-adds nothing, runs the tests in Chromium and removes the environment with its volumes. This takes two to three
+adds nothing and that the expected notifications are unread, runs the tests in Chromium and removes the environment with its volumes. This takes two to three
 minutes and a few gigabytes of memory. After a failure, it prints where the logs are.
 
 `npm run e2e:backend` alone runs the same tests against `E2E_GATEWAY_URL` and refuses port 8080. The fraud

@@ -61,7 +61,12 @@ async function balanceOf(page: Page, name: string): Promise<number> {
 
 test('every page shows the data of the services', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /^Net volume.*\$[\d,]+\.\d{2}/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notifications, 4 unread' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Net volume.*\$[\d,]+\.\d{2} before refunds$/ }),
+  ).toBeVisible();
+  // All demo payments are new, so they are shown by the hour.
+  await expect(page.getByRole('button', { name: 'Hourly' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('table', { name: 'Recent payments' })).toContainText('Olivia Bennett');
   for (const [link, content] of [
     ['Accounts', 'Alex Morgan'],
@@ -153,7 +158,7 @@ test('held and declined payments move nothing', async ({ page }) => {
   expect(await balanceOf(page, 'Ethan Parker')).toBe(before);
 });
 
-test('a new account exists and has no wallet', async ({ page }) => {
+test('a new account gets an empty wallet and can then receive a payment', async ({ page }) => {
   const last = `Example ${Date.now()}`;
   await page.goto('/accounts');
   await page.getByRole('button', { name: 'New account' }).click();
@@ -161,7 +166,13 @@ test('a new account exists and has no wallet', async ({ page }) => {
   await page.getByLabel('Last name').fill(last);
   await page.getByLabel('Email').fill(`taylor.${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('Its wallet is ready and empty.')).toBeVisible({ timeout: 15_000 });
   await page.getByRole('link', { name: 'View account' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Taylor ${last}`);
-  await expect(page.getByText('This account has no wallet yet')).toBeVisible();
+  expect(await balanceOf(page, last)).toBe(0);
+
+  await page.goto('/payments');
+  await pay(page, 'Olivia Bennett', `Taylor ${last}`, '3.21');
+  await expect(page.getByText('Payment completed')).toBeVisible();
+  expect(await balanceOf(page, last)).toBe(321);
 });
