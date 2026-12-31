@@ -9,13 +9,23 @@ type MetricCardProps = {
   label: string;
   value: string;
   comparison: Comparison | null;
+  /** Takes the place of the comparison if there is nothing to compare with. */
+  detail: string;
   sparkline: number[] | null;
   selected: boolean;
   onSelect: () => void;
 };
 
 /** A number for the whole period. Choosing it shows its development in the large chart. */
-export function MetricCard({ label, value, comparison, sparkline, selected, onSelect }: MetricCardProps) {
+export function MetricCard({
+  label,
+  value,
+  comparison,
+  detail,
+  sparkline,
+  selected,
+  onSelect,
+}: MetricCardProps) {
   return (
     <button
       type="button"
@@ -42,7 +52,7 @@ export function MetricCard({ label, value, comparison, sparkline, selected, onSe
         </span>
       </span>
       <span className="mt-auto pt-1.5 text-sm">
-        {comparison && <ComparisonText comparison={comparison} />}
+        {comparison && <ComparisonText comparison={comparison} detail={detail} />}
       </span>
     </button>
   );
@@ -54,11 +64,11 @@ const DIRECTIONS = {
   none: { icon: ArrowRightIcon, colour: 'text-muted-foreground' },
 };
 
-function ComparisonText({ comparison }: { comparison: Comparison }) {
+function ComparisonText({ comparison, detail }: { comparison: Comparison; detail: string }) {
   if (comparison.kind !== 'change') {
     return (
-      <span className="text-muted-foreground">
-        {comparison.kind === 'no-data' ? 'No payments in prior period' : 'None in prior period'}
+      <span className="text-muted-foreground tabular-nums">
+        {comparison.kind === 'no-data' ? detail : 'None in prior period'}
       </span>
     );
   }

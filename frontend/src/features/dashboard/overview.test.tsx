@@ -92,7 +92,8 @@ describe('the overview', () => {
     const gateway = new FakeGateway();
     gateway.payments = [];
     renderApp('/', gateway);
-    expect(await metric(/^Net volume.*\$0\.00/)).toHaveTextContent('No payments in prior period');
+    expect(await metric(/^Net volume.*\$0\.00/)).toHaveTextContent('From 0 completed payments');
+    expect(figures()).not.toHaveTextContent('prior period');
     expect(await screen.findAllByText('No payments in this period')).toHaveLength(2);
   });
 

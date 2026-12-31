@@ -67,6 +67,7 @@ export function OverviewPage() {
                       ? compare(item, summary.data, previous.data)
                       : null
                   }
+                  detail={item.detail(summary.data)}
                   sparkline={periods && toSparkline(item, periods.current)}
                   selected={item.key === metric.key}
                   onSelect={() => setMetric(item)}

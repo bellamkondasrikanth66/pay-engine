@@ -14,6 +14,8 @@ export type Metric = {
   total: (summary: PaymentSummary) => string;
   /** The number for one day or hour. */
   part: (entry: TimelineEntry) => string;
+  /** Another number of the same period, for when there is nothing to compare with. */
+  detail: (summary: PaymentSummary) => string;
   /** Shown below the chart where the numbers could be misunderstood. */
   note?: string;
 };
@@ -25,6 +27,10 @@ export const METRICS: readonly [Metric, ...Metric[]] = [
     isMoney: true,
     total: (summary) => summary.netProcessedAmount,
     part: (entry) => entry.netAmount,
+    detail: ({ totalProcessedAmount, refundedPayments, completedPayments }) =>
+      refundedPayments > 0
+        ? `${formatMoney(totalProcessedAmount)} before refunds`
+        : `From ${countOf(completedPayments, 'completed payment')}`,
   },
   {
     key: 'payments',
@@ -32,6 +38,12 @@ export const METRICS: readonly [Metric, ...Metric[]] = [
     isMoney: false,
     total: (summary) => String(summary.totalPayments),
     part: (entry) => String(entry.totalPayments),
+    detail: ({ totalPayments, successRate }) =>
+      successRate !== null
+        ? `${formatRate(successRate)} success rate`
+        : totalPayments > 0
+          ? 'None finished yet'
+          : 'None in this period',
   },
   {
     key: 'review',
@@ -39,7 +51,11 @@ export const METRICS: readonly [Metric, ...Metric[]] = [
     isMoney: false,
     total: (summary) => String(summary.fraudReviewPayments + summary.manualReviewPayments),
     part: (entry) => String(entry.reviewPayments),
-    note: 'Payments that are in review now, on the day they were created.',
+    detail: ({ totalPayments, fraudReviewPayments, manualReviewPayments }) => {
+      const waiting = fraudReviewPayments + manualReviewPayments;
+      return waiting > 0 ? `${formatShare(waiting, totalPayments)} of payments` : 'Nothing is waiting';
+    },
+    note: 'Payments that are in review now, at the time they were created.',
   },
   {
     key: 'refunded',
@@ -47,12 +63,21 @@ export const METRICS: readonly [Metric, ...Metric[]] = [
     isMoney: true,
     total: (summary) => summary.totalRefundedAmount,
     part: (entry) => entry.refundedAmount,
-    note: 'Refunds count on the day of the original payment.',
+    detail: ({ refundedPayments }) =>
+      refundedPayments > 0 ? countOf(refundedPayments, 'refunded payment') : 'No refunds',
+    note: 'Refunds count at the time of the original payment.',
   },
 ];
 
 export const formatMetric = (metric: Metric, value: string) =>
   metric.isMoney ? formatMoney(value) : Number(value).toLocaleString('en-US');
+
+const countOf = (count: number, thing: string) =>
+  `${count.toLocaleString('en-US')} ${thing}${count === 1 ? '' : 's'}`;
+
+/** Rounded down, so 100% always means that every finished payment succeeded. */
+const formatRate = (percent: number) =>
+  `${(Math.floor(Math.round(percent * 100) / 10) / 10).toLocaleString('en-US')}%`;
 
 /** Exact: cents for money, and whole numbers for counts. */
 const toInteger = (metric: Metric, value: string) => (metric.isMoney ? toCents(value) : BigInt(value));

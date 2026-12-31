@@ -63,6 +63,25 @@ describe('key figures', () => {
     expect(compare(payments!, summary(), before)).toMatchObject({ percent: '+35.4%' });
   });
 
+  it('has something else to say if there is nothing to compare with', () => {
+    const details = (changes: Partial<PaymentSummary> = {}) =>
+      METRICS.map((metric) => metric.detail(summary(changes)));
+    expect(details()).toEqual([
+      '$140,041.00 before refunds',
+      '95% success rate',
+      '5% of payments',
+      '9 refunded payments',
+    ]);
+    expect(
+      details({ refundedPayments: 0, completedPayments: 1, fraudReviewPayments: 0, manualReviewPayments: 0 }),
+    ).toEqual(['From 1 completed payment', '95% success rate', 'Nothing is waiting', 'No refunds']);
+    // Never rounded up to 100%, and no percentage if nothing has finished.
+    expect(details({ successRate: 99.98 })[1]).toBe('99.9% success rate');
+    expect(details({ successRate: 64.1 })[1]).toBe('64.1% success rate');
+    expect(details({ successRate: null })[1]).toBe('None finished yet');
+    expect(details({ successRate: null, totalPayments: 0 })[1]).toBe('None in this period');
+  });
+
   it('never invents a percentage', () => {
     const nothing = summary({ totalPayments: 0, netProcessedAmount: '0.00', totalRefundedAmount: '0.00' });
     expect(compare(net, summary(), nothing)).toEqual({ kind: 'no-data' });

@@ -108,7 +108,9 @@ midnight, so a day with a clock change has 23 or 25 hours. The date range includ
   from adding up the rows of a list.
 - The comparison is with the same number of days before. If the last day is not over, the period before
   ends at the same time of day. Otherwise, every morning would look like a decline.
-- If there were no payments before, the card says so and shows no percentage.
+- If there were no payments before, no percentage is possible. The card then shows another figure of the same
+  period: the volume before refunds, the success rate, the share in review, or the number of refunded payments. The
+  chart leaves out the period before.
 - The chart shows both periods day by day, or hour by hour for a single day. It ends at the present.
 - A refund counts on the day of the original payment, because that is how the service defines it. "In
   review" is about the current state.
