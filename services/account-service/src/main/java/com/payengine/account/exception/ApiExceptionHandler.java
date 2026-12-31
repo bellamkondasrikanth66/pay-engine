@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import com.payengine.account.account.AccountNotFoundException;
 import com.payengine.account.customer.CustomerNotFoundException;
 import com.payengine.account.customer.DuplicateEmailException;
+import com.payengine.account.demo.DemoWorkspaceException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -51,6 +52,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DuplicateEmailException.class)
     ResponseEntity<Object> handleDuplicateEmail(DuplicateEmailException ex, WebRequest request) {
         return respond(HttpStatus.CONFLICT, "DUPLICATE_EMAIL", "Duplicate email", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DemoWorkspaceException.class)
+    ResponseEntity<Object> handleDemoWorkspace(DemoWorkspaceException ex, WebRequest request) {
+        return respond(ex.status(), ex.code(), "Demo workspace not available", ex.getMessage(), request);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)

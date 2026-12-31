@@ -3,9 +3,11 @@ package com.payengine.account.customer;
 import java.util.UUID;
 
 import com.payengine.account.exception.ConstraintViolations;
+import com.payengine.workspace.access.DemoLimits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,8 +21,15 @@ public class CustomerService {
 
     private final CustomerRepository customers;
 
-    public CustomerService(CustomerRepository customers) {
+    private final DemoLimits limits;
+
+    private final int maxCustomers;
+
+    public CustomerService(CustomerRepository customers, DemoLimits limits,
+            @Value("${payengine.demo.max-customers}") int maxCustomers) {
         this.customers = customers;
+        this.limits = limits;
+        this.maxCustomers = maxCustomers;
     }
 
     /**
@@ -39,6 +48,7 @@ public class CustomerService {
             }
             throw ex;
         }
+        limits.count("CUSTOMER", maxCustomers, "new customers");
         log.atInfo().addKeyValue("customerId", customer.getId()).log("Customer created");
         return CustomerResponse.from(customer);
     }

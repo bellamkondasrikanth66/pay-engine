@@ -54,7 +54,7 @@ class WorkspaceSeparationIT {
                       AND EXISTS (SELECT FROM pg_attribute WHERE attrelid = class.oid AND attname = 'workspace_id'
                           AND attnotnull))
                 """, String.class)).containsExactlyInAnyOrder("flyway_schema_history", "workspaces",
-                "purged_workspaces");
+                "purged_workspaces", "demo_workspaces");
     }
 
     @Test

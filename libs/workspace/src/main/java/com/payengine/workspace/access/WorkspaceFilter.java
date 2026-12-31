@@ -57,7 +57,8 @@ class WorkspaceFilter extends OncePerRequestFilter {
 
     /** Requests that create or end a workspace name it in their path. They read no other records. */
     private static boolean isAboutWorkspaces(HttpServletRequest request) {
-        return request.getRequestURI().startsWith("/internal/v1/workspaces/");
+        return request.getRequestURI().startsWith("/internal/v1/workspaces/")
+                || request.getRequestURI().startsWith("/internal/v1/demo-workspaces/");
     }
 
     private static UUID parse(String value) {

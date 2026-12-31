@@ -16,6 +16,11 @@ spring:
     hibernate:
       # Flyway owns the schema. Hibernate only checks that the entities match it.
       ddl-auto: validate
+  task:
+    scheduling:
+      pool:
+        # Preparing a workspace takes seconds, and must not hold up new wallets.
+        size: 5
   jackson:
     datatype:
       enum:
@@ -47,6 +52,38 @@ payengine:
     max-delay: ${ACCOUNT_WALLET_PROVISIONING_MAX_DELAY:5m}
     # Longer than one call to the ledger service.
     lease-duration: 30s
+
+  # Temporary workspaces for visitors. See docs/architecture/demo-workspaces.md.
+  demo:
+    enabled: ${DEMO_WORKER_ENABLED:true}
+    # How long a workspace lasts without the visitor, and at most.
+    idle-timeout: ${DEMO_IDLE_TIMEOUT:30m}
+    lifetime: ${DEMO_LIFETIME:2h}
+    max-active: ${DEMO_MAX_ACTIVE:10}
+    # Including those that have ended and are not removed yet. It limits the size of the databases.
+    max-stored: ${DEMO_MAX_STORED:60}
+    # How long the records of an ended workspace are kept.
+    retention: ${DEMO_RETENTION:1h}
+    # A lost answer to a launch can be asked for again within this time.
+    launch-replay: 5m
+    provisioning-timeout: ${DEMO_PROVISIONING_TIMEOUT:2m}
+    # How many workspaces are prepared at the same time.
+    parallel-provisioning: ${DEMO_PARALLEL_PROVISIONING:2}
+    poll-interval: ${DEMO_POLL_INTERVAL:500ms}
+    retry-delay: 300ms
+    cleanup-retry-delay: 30s
+    # Longer than one stage of the preparation, which consists of many short requests.
+    lease-duration: 1m
+    connect-timeout: 1s
+    response-timeout: 10s
+    max-customers: ${DEMO_MAX_CUSTOMERS:20}
+    max-accounts: ${DEMO_MAX_ACCOUNTS:30}
+    services:
+      payment: ${PAYMENT_SERVICE_URL:http://localhost:8082}
+      ledger: ${LEDGER_SERVICE_URL:http://localhost:8083}
+      fraud: ${FRAUD_SERVICE_URL:http://localhost:8084}
+      notification: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
+      reconciliation: ${RECONCILIATION_SERVICE_URL:http://localhost:8086}
 
 springdoc:
   # Error responses are described explicitly in OpenApiConfiguration.

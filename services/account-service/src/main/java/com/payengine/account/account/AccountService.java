@@ -10,9 +10,11 @@ import com.payengine.account.customer.CustomerNotFoundException;
 import com.payengine.account.customer.CustomerRepository;
 import com.payengine.account.exception.ConstraintViolations;
 import com.payengine.account.wallet.WalletRequests;
+import com.payengine.workspace.access.DemoLimits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -39,14 +41,21 @@ public class AccountService {
 
     private final TransactionTemplate transaction;
 
+    private final DemoLimits limits;
+
+    private final int maxAccounts;
+
     public AccountService(AccountRepository accounts, CustomerRepository customers,
             AccountNumberGenerator accountNumbers, WalletRequests walletRequests,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, DemoLimits limits,
+            @Value("${payengine.demo.max-accounts}") int maxAccounts) {
         this.accounts = accounts;
         this.customers = customers;
         this.accountNumbers = accountNumbers;
         this.walletRequests = walletRequests;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.limits = limits;
+        this.maxAccounts = maxAccounts;
     }
 
     /**
@@ -116,6 +125,7 @@ public class AccountService {
         Account account = new Account(accountNumber, request.customerId(), request.accountType(), request.currency());
         accounts.saveAndFlush(account);
         walletRequests.add(account.getId());
+        limits.count("ACCOUNT", maxAccounts, "new accounts");
         return describe(account);
     }
 

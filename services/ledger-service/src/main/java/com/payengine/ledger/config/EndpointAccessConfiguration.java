@@ -20,6 +20,7 @@ class EndpointAccessConfiguration {
     EndpointAccess endpointAccess() {
         return new EndpointAccess()
                 .allow(POST, "/internal/v1/ledger/accounts", ACCOUNT_SERVICE)
+                .allow(POST, "/internal/v1/ledger/deposits", ACCOUNT_SERVICE)
                 .allow(POST, "/internal/v1/ledger/transfers", PAYMENT_SERVICE)
                 .allow(POST, "/internal/v1/ledger/transactions/{id}/reverse", PAYMENT_SERVICE)
                 .allow(GET, "/internal/v1/ledger/postings/{referenceId}", PAYMENT_SERVICE)

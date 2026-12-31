@@ -1,0 +1,105 @@
+package com.payengine.account.demo;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import com.payengine.account.correlation.CorrelationId;
+import com.payengine.account.demo.DemoServices.Service;
+import com.payengine.workspace.WorkspaceContext;
+import com.payengine.workspace.Workspaces;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * Ends expired workspaces, tells the other services, and later has every service remove its own
+ * records. A service refuses that while it still has unfinished work, and is then asked again.
+ */
+@Component
+class DemoCleaner {
+
+    private static final Logger log = LoggerFactory.getLogger(DemoCleaner.class);
+
+    private final DemoWorkspaces registry;
+
+    private final DemoTasks tasks;
+
+    private final DemoServices services;
+
+    private final Workspaces workspaces;
+
+    private final DemoProperties demo;
+
+    DemoCleaner(DemoWorkspaces registry, DemoTasks tasks, DemoServices services, Workspaces workspaces,
+            DemoProperties demo) {
+        this.registry = registry;
+        this.tasks = tasks;
+        this.services = services;
+        this.workspaces = workspaces;
+        this.demo = demo;
+    }
+
+    void cleanUp() {
+        registry.retireExpired();
+        Optional<DemoTask> task = tasks.claimRemoval();
+        while (task.isPresent()) {
+            carryOut(task.get());
+            task = tasks.claimRemoval();
+        }
+    }
+
+    private void carryOut(DemoTask task) {
+        try (CorrelationId.Scope scope = CorrelationId.use(task.workspaceId().toString());
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId())) {
+            try {
+                retire(task.workspaceId());
+                if (!task.announced()) {
+                    tasks.announced(task);
+                }
+                else {
+                    purge(task.workspaceId());
+                    tasks.removed(task);
+                    log.atInfo().addKeyValue("workspaceId", task.workspaceId()).log("Demo workspace removed");
+                }
+            }
+            catch (DemoStepException ex) {
+                postpone(task, ex.code(), ex.getCause());
+            }
+            catch (RuntimeException ex) {
+                postpone(task, "UNEXPECTED_ERROR", ex);
+            }
+        }
+    }
+
+    /**
+     * Also done right before the removal, because a preparation that was under way when the visitor
+     * left may have registered the workspace after the first time.
+     */
+    private void retire(UUID workspace) {
+        workspaces.retire(workspace);
+        for (Service service : Service.values()) {
+            services.retire(service, workspace);
+        }
+    }
+
+    private void purge(UUID workspace) {
+        for (Service service : Service.values()) {
+            if (!services.purge(service, workspace)) {
+                throw new DemoStepException(service + "_HAS_UNFINISHED_WORK");
+            }
+        }
+        if (!workspaces.purge(workspace)) {
+            throw new DemoStepException("ACCOUNT_HAS_UNFINISHED_WORK");
+        }
+    }
+
+    private void postpone(DemoTask task, String error, Throwable cause) {
+        tasks.removeAgain(task, demo.cleanupRetryDelay(), error);
+        log.atWarn()
+                .addKeyValue("workspaceId", task.workspaceId())
+                .addKeyValue("reason", error)
+                .setCause(cause)
+                .log("Demo workspace could not be cleaned up and will be tried again");
+    }
+}

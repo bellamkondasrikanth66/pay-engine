@@ -5,11 +5,11 @@ import java.util.UUID;
 
 import com.payengine.account.customer.CustomerRepository;
 import com.payengine.account.wallet.WalletRequests;
+import com.payengine.workspace.access.DemoLimits;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -43,11 +43,15 @@ class AccountServiceTest {
     @Mock
     private PlatformTransactionManager transactionManager;
 
-    @InjectMocks
+    @Mock
+    private DemoLimits limits;
+
     private AccountService service;
 
     @BeforeEach
     void customerExists() {
+        service = new AccountService(accounts, customers, accountNumbers, walletRequests, transactionManager, limits,
+                30);
         given(customers.existsById(REQUEST.customerId())).willReturn(true);
     }
 
