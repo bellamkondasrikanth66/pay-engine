@@ -1,12 +1,121 @@
 spring:
   application:
     name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            pool:
+              # Per service. A request that gets no connection in time was never sent.
+              type: fixed
+              max-connections: 100
+              acquire-timeout: 1000
+              # Shorter than the services keep a connection open, so that a request is not sent
+              # into one that is just being closed.
+              max-idle-time: 10s
+          global-filter:
+            websocket-routing:
+              enabled: false
+          # The framework's own limiter would admit every request without Redis, so it is not used.
+          # See DistributedRateLimiter.
+          redis:
+            enabled: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      username: ${REDIS_USER:gateway}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 500ms
+      timeout: 500ms
+  reactor:
+    context-propagation: auto
+  web:
+    resources:
+      add-mappings: false
+
+# The approved endpoints are listed in ApprovedEndpoints.java and cannot be configured.
+payengine:
+  gateway:
+    # Websites whose pages may call the gateway.
+    allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:5173}
+    max-request-size: 16KB
+    # How long a client may take to send its request body.
+    request-body-timeout: 10s
+    services:
+      account:
+        url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+        connect-timeout: 1s
+        read-timeout: 5s
+        write-timeout: 5s
+      payment:
+        url: ${PAYMENT_SERVICE_URL:http://localhost:8082}
+        connect-timeout: 1s
+        read-timeout: 5s
+        # Longer than the payment service waits for the account, fraud and ledger services
+        # together (23 seconds), so that it can still report the outcome itself.
+        write-timeout: 25s
+      ledger:
+        url: ${LEDGER_SERVICE_URL:http://localhost:8083}
+        connect-timeout: 1s
+        read-timeout: 5s
+        write-timeout: 5s
+      fraud:
+        url: ${FRAUD_SERVICE_URL:http://localhost:8084}
+        connect-timeout: 1s
+        read-timeout: 5s
+        write-timeout: 5s
+      notification:
+        url: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
+        connect-timeout: 1s
+        read-timeout: 5s
+        write-timeout: 5s
+      reconciliation:
+        url: ${RECONCILIATION_SERVICE_URL:http://localhost:8086}
+        connect-timeout: 1s
+        read-timeout: 5s
+        write-timeout: 5s
+    # One circuit breaker per service. Only failures to get any response count.
+    circuit-breaker:
+      calls: 10
+      minimum-calls: 5
+      failure-rate: 50
+      open-duration: 10s
+      trial-calls: 3
+    # The longest that a request waits for Redis, including the first connection.
+    rate-limiter-timeout: 1s
+    # For each client: how many requests become available per period, and how many can be saved up.
+    rate-limits:
+      general-read: {requests: 120, per: 1m, burst: 30}
+      account-creation: {requests: 20, per: 1m, burst: 5}
+      payment-creation: {requests: 30, per: 1m, burst: 10}
+      refund-creation: {requests: 10, per: 1m, burst: 3}
+      fraud-analytics: {requests: 60, per: 1m, burst: 15}
+      reconciliation-analytics: {requests: 30, per: 1m, burst: 10}
+      notification-read: {requests: 120, per: 1m, burst: 30}
+      notification-update: {requests: 60, per: 1m, burst: 20}
 
 server:
+  # There is no authentication yet, so the gateway answers this computer only.
+  address: ${API_GATEWAY_ADDRESS:127.0.0.1}
   port: ${API_GATEWAY_PORT:8080}
+  # Headers can never change the address that rate limits are based on.
+  forward-headers-strategy: none
 
 management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          # Without Redis, no request can be forwarded.
+          include: readinessState,redis
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
+
+logging:
+  structured:
+    format:
+      console: ecs

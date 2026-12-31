@@ -1,0 +1,13 @@
+package com.payengine.gateway.ratelimit;
+
+/** Each client has one quota for each of these. Being few, they can also label metrics. */
+public enum RateCategory {
+    GENERAL_READ,
+    ACCOUNT_CREATION,
+    PAYMENT_CREATION,
+    REFUND_CREATION,
+    FRAUD_ANALYTICS,
+    RECONCILIATION_ANALYTICS,
+    NOTIFICATION_READ,
+    NOTIFICATION_UPDATE
+}
