@@ -19,7 +19,8 @@ record RunResponse(
         Counts counts,
         @Schema(description = "Records that are known but were not examined; more may be unknown if a scan was not "
                 + "finished. Null until the run has finished", example = "0") Integer notExamined,
-        @Schema(description = "Confirmed findings at the end of the run, including older ones")
+        @Schema(description = "Findings that were neither resolved nor acknowledged at the end of the "
+                + "run, including older and inconclusive ones")
         Integer openFindings,
         Integer acknowledgedFindings,
         @Schema(description = "Why the run was interrupted or could not examine everything",

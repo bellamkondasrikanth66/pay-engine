@@ -7,6 +7,8 @@ import java.util.List;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 record SummaryResponse(
+        @Schema(description = "True only if the latest run was clean, and nothing is open, inconclusive or pending "
+                + "since then") boolean clean,
         @Schema(description = "Payments that were compared at least once") long paymentsExamined,
         @Schema(description = "Ledger transactions that were compared at least once")
         long ledgerTransactionsExamined,
@@ -14,14 +16,26 @@ record SummaryResponse(
         @Schema(description = "Reversals that match a refund") long matchedReversals,
         @Schema(description = "Records that are correct without a counterpart, like deposits and rejected payments")
         long expectedWithoutCounterpart,
-        @Schema(description = "Records that are unfinished, too new or not compared yet") long pendingVerification,
-        @Schema(description = "Confirmed findings that are not acknowledged") long confirmedDiscrepancies,
+        @Schema(description = "Records without a finding that wait for a verification: new or changed, "
+                + "unfinished, or with a difference that may be normal delay") long pendingVerification,
+        @Schema(description = "Open findings of the category FINANCIAL_DISCREPANCY. Inconclusive and "
+                + "acknowledged ones are not included") long confirmedDiscrepancies,
         @Schema(description = "Of these, findings with severity HIGH or CRITICAL") long highSeverityFindings,
-        @Schema(description = "Findings that are still true, but have no financial effect and were accepted")
+        @Schema(description = "Open findings whose evidence is missing or contradicts itself")
+        long inconclusiveRecords,
+        @Schema(description = "Historical transactions without a payment that the ledger has undone completely and "
+                + "that an operator accepted")
         long acknowledgedExceptions,
-        long openCases,
-        @Schema(description = "The money that confirmed findings are about. Several findings about the same payment "
-                + "or transfer count once, with the highest amount") List<Amount> amountsUnderInvestigation,
+        @Schema(description = "Cases that are neither resolved nor acknowledged, whatever the category of their "
+                + "finding") long openCases,
+        @Schema(description = "Cases that evidence has resolved") long resolvedCases,
+        @Schema(description = "Cases that an operator has closed by an acknowledgement") long acknowledgedCases,
+        @Schema(description = "The money that confirmedDiscrepancies are about. Several findings about the same "
+                + "payment or transfer count once, with the highest amount") List<Amount> amountsUnderInvestigation,
+        @Schema(description = "The money that inconclusiveRecords are about. It is unknown whether it moved")
+        List<Amount> inconclusiveAmounts,
+        @Schema(description = "The money that acknowledgedExceptions are about")
+        List<Amount> acknowledgedExceptionAmounts,
         @Schema(description = "When the latest run that examined its whole scope ended")
         Instant lastSuccessfulRunAt,
         @Schema(description = "The same for runs that covered all records") Instant lastFullRunAt,

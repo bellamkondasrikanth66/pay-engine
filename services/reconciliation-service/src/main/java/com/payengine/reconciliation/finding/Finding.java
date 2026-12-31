@@ -15,6 +15,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 /** A confirmed difference and its latest state. Its status follows the evidence alone. */
 @Entity
@@ -45,6 +47,12 @@ public class Finding {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private FindingStatus status;
+
+    /** Derived by the database, so that queries and responses can never disagree about it. */
+    @Generated(event = {EventType.INSERT, EventType.UPDATE})
+    @Enumerated(EnumType.STRING)
+    @Column(insertable = false, updatable = false)
+    private FindingCategory category;
 
     private UUID paymentId;
 
@@ -200,6 +208,10 @@ public class Finding {
 
     public FindingStatus getStatus() {
         return status;
+    }
+
+    public FindingCategory getCategory() {
+        return category;
     }
 
     public UUID getPaymentId() {

@@ -4,6 +4,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
+import com.payengine.reconciliation.projection.LedgerSnapshot;
+import com.payengine.reconciliation.projection.Projections;
+import com.payengine.reconciliation.projection.Subject;
 import com.payengine.reconciliation.support.Concurrently;
 import com.payengine.reconciliation.support.IntegrationTest;
 import com.payengine.reconciliation.support.MutableClock;
@@ -11,6 +14,8 @@ import com.payengine.reconciliation.support.ReconciliationDatabase;
 import com.payengine.reconciliation.support.ReconciliationTestClient;
 import com.payengine.reconciliation.support.ReconciliationTestClient.Response;
 import com.payengine.reconciliation.support.SourceStub;
+import com.payengine.reconciliation.support.TestPayment;
+import com.payengine.reconciliation.verification.Verifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,6 +34,12 @@ class RunApiIT {
 
     @Autowired
     private RunWorker worker;
+
+    @Autowired
+    private Verifier verifier;
+
+    @Autowired
+    private Projections projections;
 
     @Autowired
     private SourceStub sources;
@@ -121,6 +132,32 @@ class RunApiIT {
                 .<List<String>>get("$.content[*].type")).containsExactly("INCREMENTAL");
         assertThat(api.read("/runs?to=" + clock.instant().minus(Duration.ofMinutes(3)).plusSeconds(1))
                 .<Integer>get("$.totalElements")).isOne();
+    }
+
+    /** The result of a run describes the past. Whatever became known later counts as well. */
+    @Test
+    void summaryIsCleanOnlyWhileNothingIsOpen() {
+        assertThat(isClean()).as("before the first run").isFalse();
+        api.startRun("FULL").assertStatus(202);
+        worker.work();
+        assertThat(isClean()).isTrue();
+
+        LedgerSnapshot deposit = TestPayment.deposit("100.00", clock.instant().minus(Duration.ofDays(1)));
+        projections.saveFromEvent(deposit, UUID.randomUUID());
+        assertThat(isClean()).as("with a record that waits for its verification").isFalse();
+        verifier.verify(Subject.transaction(deposit.id()));
+
+        assertThat(api.read("/summary").<String>get("$.latestRunResult")).isEqualTo("CLEAN");
+        assertThat(isClean()).as("with an inconclusive record").isFalse();
+        clock.advance(Duration.ofMinutes(1));
+        api.startRun("FULL").assertStatus(202);
+        worker.work();
+        assertThat(api.read("/summary").<String>get("$.latestRunResult")).isEqualTo("DISCREPANCIES");
+        assertThat(isClean()).isFalse();
+    }
+
+    private boolean isClean() {
+        return api.read("/summary").<Boolean>get("$.clean");
     }
 
     @ParameterizedTest

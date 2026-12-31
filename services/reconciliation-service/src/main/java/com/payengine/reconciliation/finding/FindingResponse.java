@@ -14,6 +14,8 @@ public record FindingResponse(
         DiscrepancyType type,
         Severity severity,
         FindingStatus status,
+        @Schema(description = "What it means for the money. The summary counts findings by this field")
+        FindingCategory category,
         @Schema(description = "What was verified") Subject subject,
         UUID paymentId,
         String paymentReference,
@@ -35,8 +37,9 @@ public record FindingResponse(
 
     public static FindingResponse from(Finding finding) {
         return new FindingResponse(finding.getId(), finding.getFindingType(), finding.getSeverity(),
-                finding.getStatus(), finding.getSubject(), finding.getPaymentId(), finding.getPaymentReference(),
-                finding.getRefundId(), finding.getLedgerTransactionId(), finding.getExpectedValue(),
+                finding.getStatus(), finding.getCategory(), finding.getSubject(), finding.getPaymentId(),
+                finding.getPaymentReference(), finding.getRefundId(), finding.getLedgerTransactionId(),
+                finding.getExpectedValue(),
                 finding.getObservedValue(), finding.getEvidence(), finding.getAmount(), finding.getCurrency(),
                 finding.isAcknowledgeable(), finding.getOccurrences(), finding.getFirstDetectedAt(),
                 finding.getLastDetectedAt(), finding.getLastVerifiedAt(), finding.getResolvedAt());

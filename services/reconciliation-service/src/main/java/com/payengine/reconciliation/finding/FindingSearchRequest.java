@@ -20,6 +20,7 @@ import org.springframework.data.jpa.domain.Specification;
 /** Query parameters for listing findings. */
 record FindingSearchRequest(
         FindingStatus status,
+        FindingCategory category,
         Severity severity,
         DiscrepancyType type,
         UUID paymentId,
@@ -55,7 +56,8 @@ record FindingSearchRequest(
 
     Specification<Finding> toSpecification() {
         return Specification.allOf(
-                equal("status", status), equal("severity", severity), equal("findingType", type),
+                equal("status", status), equal("category", category), equal("severity", severity),
+                equal("findingType", type),
                 equal("paymentId", paymentId), equal("paymentReference", paymentReference),
                 equal("ledgerTransactionId", ledgerTransactionId),
                 (root, query, builder) -> from == null ? null
