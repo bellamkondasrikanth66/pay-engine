@@ -8,14 +8,17 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 8 are implemented.** The account service manages customers and
+**Phases 1 to 9 are implemented.** The account service manages customers and
 accounts, the ledger service holds their balances in a double-entry ledger, and the
 payment service pays and refunds by coordinating the two. The fraud service assesses every
 payment with configurable demonstration rules before any money moves. The payment and ledger
 services announce what happened in Apache Kafka, and the notification service turns payment
 events into simulated notifications. The reconciliation service independently checks that payments
 and the ledger agree, and operators decide about held and unclear payments. The API gateway is the
-entrance for clients. It forwards approved requests only and limits them with Redis.
+entrance for clients. It forwards approved requests only and limits them with Redis. The web frontend
+shows all of this and makes payments through the gateway.
+
+![The overview page](docs/frontend/images/overview-light.png)
 
 | Area                                                      | Status      |
 | --------------------------------------------------------- | ----------- |
@@ -47,7 +50,10 @@ entrance for clients. It forwards approved requests only and limits them with Re
 | Gateway with an explicit list of approved endpoints        | Implemented |
 | Rate limits shared by all gateway instances               | Implemented |
 | Timeouts, circuit breakers and unknown outcomes at the gateway | Implemented |
-| Financial dashboard and Simulation Lab                    | Planned     |
+| Web frontend for payments, refunds, accounts, ledger, fraud, reconciliation and notifications | Implemented |
+| Light and dark theme, from phones to wide screens         | Implemented |
+| Repeatable synthetic demo data                            | Implemented |
+| Simulation Lab                                            | Planned     |
 | Dashboards, tracing, CI/CD and deployment                 | Planned     |
 
 There is no authentication for customers, and the rate limits are no replacement for it. Operator functions are off by default and protected by
@@ -74,11 +80,9 @@ goal for a later phase.
 
 ## Architecture
 
-The web frontend with the dashed border is planned. Everything else exists.
-
 ```mermaid
 flowchart TB
-    UI["Web frontend"] --> GW["api-gateway"]
+    UI["frontend"] --> GW["api-gateway"]
     GW <-->|"rate limits"| RED[("Redis")]
 
     GW --> ACC["account-service"]
@@ -102,9 +106,6 @@ flowchart TB
     REC -->|"verify, read only"| LED
     OP["Operator"] -->|"review payments"| PAY
     OP -->|"investigate"| REC
-
-    classDef planned stroke-dasharray: 5 5
-    class UI planned
 ```
 
 Solid arrows are synchronous HTTP calls and dotted arrows are asynchronous
@@ -131,6 +132,11 @@ Further reading:
 - [Transactional outbox](docs/architecture/transactional-outbox.md)
 - [Kafka event contracts](docs/architecture/kafka-event-contracts.md)
 - [Event delivery guarantees](docs/architecture/event-delivery-guarantees.md)
+- [Frontend architecture](docs/frontend/frontend-architecture.md)
+- [Design system](docs/frontend/design-system.md)
+- [Frontend API integration](docs/frontend/api-integration.md)
+- [Demo data](docs/frontend/demo-data.md)
+- [Frontend testing](docs/frontend/testing.md)
 - [API gateway](docs/api/api-gateway.md)
 - [Frontend integration](docs/api/frontend-integration.md)
 - [Account service API](docs/api/account-service.md)
@@ -183,7 +189,7 @@ Further reading:
 | `notification-service`   | 8085 | Asynchronous simulated notifications                         |
 | `reconciliation-service` | 8086 | Payment and ledger consistency verification                  |
 
-The frontend will use port 5173.
+The [frontend](frontend/README.md) uses port 5173.
 
 ## Technology stack
 
@@ -193,8 +199,9 @@ The frontend will use port 5173.
 | -------------- | ----------------------------------------------------------------------- |
 | Backend        | Java 21, Spring Boot 4.2.1, Spring Data JPA, Spring Kafka, Flyway, Springdoc OpenAPI |
 | Gateway        | Spring Cloud Gateway (Spring Cloud 2026.0.1), Spring Data Redis, Resilience4j |
+| Frontend       | React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts |
 | Infrastructure | PostgreSQL 18, Apache Kafka 4.4 in KRaft mode, Redis 8.2, Docker Compose |
-| Testing        | JUnit, Mockito, Testcontainers, WireMock, JSON Schema validation        |
+| Testing        | JUnit, Mockito, Testcontainers, WireMock, JSON Schema validation, Vitest, Testing Library, Playwright |
 | Metrics        | Spring Boot Actuator, Micrometer                                        |
 | Build          | Maven 3.10.3 through the Maven Wrapper                                  |
 
@@ -202,8 +209,7 @@ The frontend will use port 5173.
 
 | Area           | Technologies                                                          |
 | -------------- | --------------------------------------------------------------------- |
-| Frontend       | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query      |
-| Testing        | REST Assured, k6, Playwright                                          |
+| Testing        | REST Assured, k6                                                      |
 | Observability  | Prometheus, Grafana, OpenTelemetry, Zipkin                |
 | Delivery       | GitHub Actions, AWS                                                   |
 
@@ -213,6 +219,7 @@ The frontend will use port 5173.
 
 - JDK 21 or later. The build always targets Java 21.
 - Docker with Docker Compose, for PostgreSQL, Kafka, Redis and the integration tests.
+- Node.js 22.22.2 or later, for the frontend.
 - Git.
 
 Maven is not required because the wrapper downloads it. Run every command from
@@ -327,6 +334,23 @@ The gateway offers the approved endpoints of all services at <http://localhost:8
 [API guide](docs/api/api-gateway.md) lists them, and the [frontend guide](docs/api/frontend-integration.md#pay)
 pays through it. The guides of the services call them directly.
 
+### 4. Start the frontend
+
+In another terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5173>. A new database has nothing to show yet. If you want synthetic customers, money and
+payments, read what the [demo data](docs/frontend/demo-data.md) contains and then run
+`./scripts/seed-demo-data.sh --apply`. It writes into the databases of the running services, and
+financial records cannot be deleted again.
+
+### Learn more
+
 The [payment guide](docs/api/payment-service.md#try-it) walks through a complete payment
 and refund. The [fraud guide](docs/api/fraud-service.md#try-it) holds and blocks payments, and
 the [notification guide](docs/api/notification-service.md#try-it) shows what the customers are
@@ -372,6 +396,8 @@ others get `503`, and the rest works:
 | Notifications                 | Notification service and Kafka                         |
 | Reconciliation summary        | Reconciliation service                                 |
 
+The frontend works with any of these. The pages of missing services show an error, and the others work.
+
 ### Build and test
 
 ```bash
@@ -393,6 +419,14 @@ cover crashes, restarts and several service instances sharing one database. Test
 use a real broker, which they pause and make refuse messages. The reconciliation service's
 tests create differences between a stub of both services and their own temporary database.
 The gateway's tests use a real Redis, which they stop and freeze, and stubs in place of the services.
+
+The frontend has [tests of its own](docs/frontend/testing.md):
+
+| Command                                                     | Runs                                 |
+| ----------------------------------------------------------- | ------------------------------------ |
+| `npm test`, in `frontend/`                                  | Unit and component tests             |
+| `npm run e2e`, in `frontend/`                               | Browser tests without a backend      |
+| `./scripts/test-frontend-with-services.sh`                  | Browser tests with all services, in a temporary environment |
 
 #### Tests never touch the development data
 
@@ -419,6 +453,8 @@ configuration or variable is needed. See
 | `429 RATE_LIMIT_EXCEEDED`                     | Wait for the seconds in `Retry-After`.                                      |
 | `Unable to load ...MacOSDnsServerAddressStreamProvider` in the gateway's log | Harmless. The gateway uses the name resolution of the operating system instead. |
 | `403` for a web page                          | Its address is not in `GATEWAY_ALLOWED_ORIGINS`.                            |
+| The frontend says that the API gateway cannot be reached | The gateway does not run, or the page was not opened as `http://localhost:5173`. |
+| "No wallet" at an account                      | The ledger does not know it yet. [Create a wallet](docs/api/ledger-service.md#create-their-ledger-wallets). |
 | A payment stays in `FRAUD_REVIEW`             | It is held on purpose. An operator can [decide about it](docs/api/operator-review.md). |
 | `403 OPERATOR_MODE_DISABLED`                  | Operator functions are off. [Enable them](docs/api/operator-review.md#enable-operator-mode). |
 | `payengine.operator.password must be ...` at startup | Operator mode is on without a strong password. Run `./scripts/init-env.sh`. |
@@ -444,10 +480,12 @@ pay-engine/
 │   ├── adr/            Architecture decision records
 │   ├── api/            API guides
 │   ├── architecture/   System and service documentation
-│   └── database/       Database documentation
+│   ├── database/       Database documentation
+│   └── frontend/       Design, architecture and tests of the frontend
+├── frontend/           Web application
 ├── infrastructure/     Database, topic and Redis start scripts
 ├── libs/               Shared technical code: transactional outbox, operator access, test isolation
-├── scripts/            Local setup, provisioning and dead-letter replay, test evidence
+├── scripts/            Local setup, demo data, dead-letter replay, test evidence and environment
 ├── services/           One Maven module per service
 ├── docker-compose.yml  Local PostgreSQL, Kafka and Redis
 ├── .env.example        Supported environment variables
@@ -467,7 +505,7 @@ pay-engine/
 | 6     | Fraud detection engine                              | Complete |
 | 7     | Failure recovery and reconciliation                 | Complete |
 | 8     | API gateway, Redis and rate limiting                | Complete |
-| 9     | React financial dashboard                           | Planned  |
+| 9     | React financial dashboard                           | Complete |
 | 10    | Interactive Simulation Lab                          | Planned  |
 | 11    | Monitoring, tracing and performance testing         | Planned  |
 | 12    | CI/CD, deployment and final documentation           | Planned  |

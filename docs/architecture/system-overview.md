@@ -13,8 +13,9 @@ all, even when requests are retried, services fail or events arrive twice.
 ## Current state
 
 Seven Spring Boot services build, start and expose `/actuator/health`. Six have business
-functionality, each with its own PostgreSQL database. The seventh is the gateway:
+functionality, each with its own PostgreSQL database. The seventh is the gateway. A web frontend uses it:
 
+- The [frontend](../frontend/frontend-architecture.md) is a web application that uses only the API gateway.
 - The API gateway forwards approved requests of clients and limits their number with Redis. See
   [API gateway architecture](api-gateway.md).
 - The account service manages customers and accounts.

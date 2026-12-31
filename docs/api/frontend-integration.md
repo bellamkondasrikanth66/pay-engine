@@ -1,7 +1,7 @@
 # Frontend integration
 
-Everything that a web page needs to use PayEngine through the [API gateway](api-gateway.md). The
-React application does not exist yet. This guide is the contract that it can rely on.
+Everything that a web page needs to use PayEngine through the [API gateway](api-gateway.md). This is the
+contract that the [frontend](../frontend/api-integration.md) of this repository relies on.
 
 - **Base URL:** `http://localhost:8080`, for every request
 - **Approved origin:** `http://localhost:5173`, set with `GATEWAY_ALLOWED_ORIGINS`
@@ -30,7 +30,8 @@ amount as a string, such as `"200.00"`, to keep it exact.
 
 Creating a customer and an account works through the gateway. **A new account cannot receive or send
 money yet**, because its wallet and its simulated deposits can only be created
-[on the local computer](payment-service.md#prepare-two-accounts). Until then, its balance is
+[on the local computer](payment-service.md#prepare-two-accounts), or together with
+[demo data](../frontend/demo-data.md). Until then, its balance is
 `404` and a payment is rejected with `LEDGER_ACCOUNT_NOT_FOUND`.
 
 To follow the examples, run that preparation first. It sets `ALICE` and `BOB`. Then:
