@@ -86,6 +86,11 @@ payengine:
     name: ${OPERATOR_NAME:}
     password: ${OPERATOR_PASSWORD:}
 
+  # Limits for each visitor of the demo. Nobody else is affected by them.
+  demo:
+    max-payments: ${DEMO_MAX_PAYMENTS:100}
+    max-payment-amount: ${DEMO_MAX_PAYMENT_AMOUNT:10000.00}
+
   # Reliability settings of the outbox are fixed in the transactional-outbox module.
   outbox:
     enabled: ${PAYMENT_OUTBOX_ENABLED:true}

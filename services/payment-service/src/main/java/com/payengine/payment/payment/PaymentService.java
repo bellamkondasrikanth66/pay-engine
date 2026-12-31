@@ -20,6 +20,7 @@ import com.payengine.payment.money.Money;
 import com.payengine.payment.workflow.Cause;
 import com.payengine.payment.workflow.Lease;
 import com.payengine.payment.workflow.Leases;
+import com.payengine.workspace.access.DemoLimits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,9 +49,14 @@ public class PaymentService {
 
     private final Clock clock;
 
+    private final DemoLimits limits;
+
+    private final DemoPaymentLimits demo;
+
     PaymentService(PaymentRepository payments, IdempotencyRecordRepository idempotencyRecords,
             PaymentWorkflow workflow, PaymentEvents events, Leases leases,
-            PlatformTransactionManager transactionManager, Clock clock) {
+            PlatformTransactionManager transactionManager, Clock clock, DemoLimits limits,
+            DemoPaymentLimits demo) {
         this.payments = payments;
         this.idempotencyRecords = idempotencyRecords;
         this.workflow = workflow;
@@ -58,6 +64,8 @@ public class PaymentService {
         this.leases = leases;
         this.transaction = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.limits = limits;
+        this.demo = demo;
     }
 
     /**
@@ -71,6 +79,7 @@ public class PaymentService {
             throw new PaymentException(ErrorCode.SAME_ACCOUNT_TRANSFER,
                     "The source and destination accounts must be different.");
         }
+        demo.check(amount);
         String fingerprint = RequestFingerprint.of(ClientOperation.PAYMENT, request.sourceAccountId(),
                 request.destinationAccountId(), amount.amount(), currency, request.description());
 
@@ -88,6 +97,7 @@ public class PaymentService {
                 idempotencyRecords.saveAndFlush(
                         IdempotencyRecord.forPayment(key, fingerprint, payment.getId(), payment.getCreatedAt()));
                 events.statusChanged(payment);
+                limits.count("PAYMENT", demo.maxPayments(), "new payments");
             });
         }
         catch (DataIntegrityViolationException ex) {

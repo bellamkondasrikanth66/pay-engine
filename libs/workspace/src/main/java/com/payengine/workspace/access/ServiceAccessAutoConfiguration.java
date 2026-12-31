@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 
 import com.payengine.operator.LocalRequests;
 import com.payengine.operator.OperatorOnly;
+import com.payengine.workspace.WorkspaceAutoConfiguration;
 import com.payengine.workspace.Workspaces;
 import com.payengine.workspace.access.EndpointAccess.Rule;
 import jakarta.servlet.DispatcherType;
@@ -19,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
@@ -29,6 +31,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -52,7 +55,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * Lets only known services call this one, each only what it needs. They authenticate with HTTP Basic
  * and a secret of their own, which is safe only in a private network or with TLS.
  */
-@AutoConfiguration(beforeName = {
+@AutoConfiguration(after = WorkspaceAutoConfiguration.class, beforeName = {
         "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration",
         "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration"})
 @ConditionalOnWebApplication(type = Type.SERVLET)
@@ -181,6 +184,17 @@ public class ServiceAccessAutoConfiguration {
     @Bean
     WorkspaceController workspaceController(Workspaces workspaces) {
         return new WorkspaceController(workspaces);
+    }
+
+    @Bean
+    DemoLimitHandler demoLimitHandler() {
+        return new DemoLimitHandler();
+    }
+
+    @Bean
+    @ConditionalOnBean(JdbcClient.class)
+    DemoLimits demoLimits(JdbcClient jdbc) {
+        return new DemoLimits(jdbc);
     }
 
     @Configuration(proxyBeanMethods = false)
