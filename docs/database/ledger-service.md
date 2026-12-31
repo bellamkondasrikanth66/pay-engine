@@ -88,6 +88,17 @@ erDiagram
 - The migrations create one account, `SYSTEM_FUNDING_USD`, which is the source of all
   simulated money.
 
+## Workspaces
+
+`workspace_id` is part of every table above and of every relation between them. An entry cannot name an account of
+another workspace. Each workspace has a `SYSTEM_FUNDING_USD` account of its own, so each one adds up to zero by
+itself.
+
+The view `balance_discrepancies` obeys the workspace too. Without one, it is empty, which does **not** mean that
+everything is right.
+
+[Workspaces in the databases](workspaces.md) describes what all six databases have in common.
+
 ## Rules enforced by the database
 
 The service checks requests first. The database repeats the financial rules, so a
@@ -124,7 +135,8 @@ without entries, and an entry added to a transaction that was already posted.
 | `ledger_service` | Running the service  | Read and insert, and update only balances and the publication status of events |
 
 The running service cannot delete or update history or change the schema. Neither
-login can connect to `account_db`.
+login can connect to `account_db`. The one exception is the [removal of a complete demo
+workspace](workspaces.md#removal) after it has ended.
 
 These protections guard against mistakes, not against an administrator. The owner
 could still remove a trigger and then change history.
@@ -146,7 +158,7 @@ The `balance_discrepancies` view recalculates every balance from its entries and
 lists the ones that differ. An empty result means that they all match:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$LEDGER_DB_USER" -d "$LEDGER_DB_NAME" -c "SELECT * FROM balance_discrepancies"'
+docker compose exec postgres sh -c 'PGOPTIONS="-c payengine.workspace=ALL" psql -U "$LEDGER_DB_USER" -d "$LEDGER_DB_NAME" -c "SELECT * FROM balance_discrepancies"'
 ```
 
 The view reads the whole journal, so it is a diagnostic tool and not part of request

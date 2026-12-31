@@ -51,6 +51,20 @@ columns, because the ledger service owns financial data.
 that a wallet was asked for and confirmed, and nothing about its content. Accounts from before this table have no
 row in it.
 
+## Workspaces
+
+`workspace_id` is part of every table above and of every relation between them. So the same email address can exist
+once in each workspace.
+
+Two more tables belong to the [demo](../architecture/demo-workspaces.md):
+
+| Table             | Content                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `demo_workspaces` | One row for each demo workspace: status, stage, both ends, and the next work for the worker. This is the only truth about how many exist |
+| `workspace_usage` | How many customers and accounts a visitor has created                                                    |
+
+[Workspaces in the databases](workspaces.md) describes what all six databases have in common.
+
 ## Rules enforced by the database
 
 The service validates requests first. These constraints protect the data if that
@@ -58,7 +72,7 @@ validation is bypassed or two requests race.
 
 | Constraint                         | Rule                                                 |
 | ---------------------------------- | ---------------------------------------------------- |
-| `uq_customers_email`               | Email addresses are unique                           |
+| `uq_customers_email`               | Email addresses are unique within a workspace        |
 | `ck_customers_email_normalized`    | Emails are lowercase, trimmed and not empty          |
 | `ck_customers_first_name_not_blank` | First names are not blank                            |
 | `ck_customers_last_name_not_blank` | Last names are not blank                             |
@@ -69,6 +83,8 @@ validation is bypassed or two requests race.
 | `ck_accounts_currency`             | Currency is `USD`                                    |
 | `ck_accounts_status`               | Status is `ACTIVE` or `FROZEN`                       |
 | `pk_wallet_requests`               | An account asks for one wallet                       |
+| `ck_demo_workspaces_status`        | Only unfinished demo workspaces have work for the worker |
+| `uq_demo_workspaces_launch_key`, `uq_demo_workspaces_replaces` | A repeated launch or reset creates nothing |
 | `ck_wallet_requests_open_or_completed` | A request is completed or has a time for its next attempt |
 
 ## Indexes
@@ -104,7 +120,7 @@ Flyway applies the scripts in
 when the service starts. Hibernate only checks that its entities match the schema
 and never changes it.
 
-- Add a new script, such as `V4__describe_the_change.sql`, for every change.
+- Add a new script, such as `V6__describe_the_change.sql`, for every change.
 - Never edit a script that has been applied. Flyway detects the change and the
   service will not start.
 
@@ -117,5 +133,5 @@ docker compose exec postgres sh -c 'psql -U "$ACCOUNT_DB_USER" -d "$ACCOUNT_DB_N
 Which accounts are still waiting for their wallet, and why:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$ACCOUNT_DB_USER" -d "$ACCOUNT_DB_NAME" -c "SELECT account_id, attempt_count, next_attempt_at, last_error FROM wallet_requests WHERE completed_at IS NULL"'
+docker compose exec postgres sh -c 'PGOPTIONS="-c payengine.workspace=ALL" psql -U "$ACCOUNT_DB_USER" -d "$ACCOUNT_DB_NAME" -c "SELECT account_id, attempt_count, next_attempt_at, last_error FROM wallet_requests WHERE completed_at IS NULL"'
 ```

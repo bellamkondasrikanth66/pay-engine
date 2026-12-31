@@ -195,6 +195,16 @@ or after a change. See [Manual review](../architecture/manual-review.md).
 leaves no row, but the status `PROCESSING` and `unconfirmed_submission_at` show that a
 ledger request may have been sent.
 
+## Workspaces
+
+`workspace_id` is part of every table above and of every relation between them. An idempotency key belongs to its
+workspace, so two visitors can use the same one.
+
+The table `workspace_usage` counts how many payments a visitor has made. The count changes in the transaction that
+stores the payment, so simultaneous requests cannot exceed the [limit](../adr/032-demo-limits.md).
+
+[Workspaces in the databases](workspaces.md) describes what all six databases have in common.
+
 ## Rules enforced by the database
 
 | Rule                                                        | Enforced by                                       |
@@ -233,7 +243,7 @@ The allowed status changes are defined in Java, in `PaymentStatus` and
 | `payment_owner`   | Flyway migrations   | Owns the database and its tables                                        |
 | `payment_service` | Running the service | Read, insert, and update only columns that describe progress            |
 
-The running service cannot delete anything. It also cannot change a payment's accounts,
+The running service cannot delete anything by itself. It also cannot change a payment's accounts,
 amount or ledger identifiers, so a retry cannot turn into a different transfer, and it cannot
 exempt a stored payment from the fraud screening. In
 `outbox_events`, it can update only the columns that describe publication.
@@ -267,7 +277,7 @@ exempt a stored payment from the fraud screening. In
 List work that is unfinished or needs a person:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$PAYMENT_DB_USER" -d "$PAYMENT_DB_NAME" -c "SELECT payment_reference, status, retry_count, next_retry_at, failure_code FROM payments WHERE next_retry_at IS NOT NULL OR lease_owner IS NOT NULL OR status IN ('"'MANUAL_REVIEW', 'FRAUD_REVIEW'"')"'
+docker compose exec postgres sh -c 'PGOPTIONS="-c payengine.workspace=ALL" psql -U "$PAYMENT_DB_USER" -d "$PAYMENT_DB_NAME" -c "SELECT payment_reference, status, retry_count, next_retry_at, failure_code FROM payments WHERE next_retry_at IS NOT NULL OR lease_owner IS NOT NULL OR status IN ('"'MANUAL_REVIEW', 'FRAUD_REVIEW'"')"'
 ```
 
 ## Schema changes

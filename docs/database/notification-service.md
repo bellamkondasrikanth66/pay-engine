@@ -41,6 +41,12 @@ how this prevents duplicates.
 
 Accounts, payments and refunds belong to other services, so their IDs have no foreign keys.
 
+## Workspaces
+
+`workspace_id` is part of both tables.
+
+[Workspaces in the databases](workspaces.md) describes what all six databases have in common.
+
 ## Rules enforced by the database
 
 | Rule                                                             | Enforced by                                    |
@@ -73,7 +79,7 @@ event or delete anything.
 Show the latest notifications:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$NOTIFICATION_DB_USER" -d "$NOTIFICATION_DB_NAME" -c "SELECT created_at, notification_type, message FROM notifications ORDER BY created_at DESC LIMIT 10"'
+docker compose exec postgres sh -c 'PGOPTIONS="-c payengine.workspace=ALL" psql -U "$NOTIFICATION_DB_USER" -d "$NOTIFICATION_DB_NAME" -c "SELECT created_at, notification_type, message FROM notifications ORDER BY created_at DESC LIMIT 10"'
 ```
 
 ## Schema changes

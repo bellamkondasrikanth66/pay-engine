@@ -212,6 +212,13 @@ would be an error in the ledger, and this service has to be able to store what i
 | `log_line`                   | The original line of the report, which proves the other columns               |
 | `phase`, `phase_cursor`      | Where an interrupted run continues                                            |
 
+## Workspaces
+
+`workspace_id` is part of every table above except `test_runs` and `test_run_postings`, and of every relation between
+them. Every workspace has its own runs, findings and check of the ledger, and at most one active run.
+
+[Workspaces in the databases](workspaces.md) describes what all six databases have in common.
+
 ## Rules enforced by the database
 
 | Rule                                                             | Enforced by                                        |
@@ -224,7 +231,7 @@ would be an error in the ledger, and this service has to be able to store what i
 | A test artifact is an inconclusive ledger transaction            | `ck_reconciliation_findings_acknowledged`          |
 | The report of the test run names exactly this transaction        | `fk_reconciliation_findings_test_run`              |
 | An acknowledgement needs a recorded operator action of its own kind | Deferred trigger `tr_case_follows_evidence`     |
-| Only one run is active                                           | `ux_reconciliation_runs_one_active`                |
+| Only one run is active in each workspace                         | `ux_reconciliation_runs_one_active`                |
 | Every examined record is counted with exactly one outcome        | `ck_reconciliation_runs_counts`                    |
 | A run with gaps, open findings or undecided records is never `CLEAN` | `ck_reconciliation_runs_result`                |
 | Case history, operator actions and test runs never change        | Triggers that reject `UPDATE`, `DELETE` and `TRUNCATE` |
@@ -258,7 +265,7 @@ report. The service, and therefore every operator, can use the proof but not cre
 List open findings:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$RECONCILIATION_DB_USER" -d "$RECONCILIATION_DB_NAME" -c "SELECT finding_type, severity, amount, observed_value FROM reconciliation_findings WHERE status = '"'CONFIRMED'"' ORDER BY first_detected_at DESC LIMIT 10"'
+docker compose exec postgres sh -c 'PGOPTIONS="-c payengine.workspace=ALL" psql -U "$RECONCILIATION_DB_USER" -d "$RECONCILIATION_DB_NAME" -c "SELECT finding_type, severity, amount, observed_value FROM reconciliation_findings WHERE status = '"'CONFIRMED'"' ORDER BY first_detected_at DESC LIMIT 10"'
 ```
 
 ## Schema changes

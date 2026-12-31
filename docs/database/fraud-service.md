@@ -122,6 +122,14 @@ Payments and accounts belong to other services, so their IDs have no foreign key
   [What the engine remembers](../architecture/fraud-detection-engine.md#what-the-engine-remembers).
 - `account_locks` holds no information. Its rows exist to be locked during an assessment.
 
+## Workspaces
+
+`workspace_id` is part of the assessments, results, alerts, activity, locks and processed events. A payment counts for
+the rules only in its own workspace. The rules themselves, their versions and `fraud_ruleset` are the same for
+everybody and have none.
+
+[Workspaces in the databases](workspaces.md) describes what all six databases have in common.
+
 ## Rules enforced by the database
 
 | Rule                                                       | Enforced by                                          |
@@ -164,7 +172,7 @@ of them are sent as a single statement.
 Show the latest assessments:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$FRAUD_DB_USER" -d "$FRAUD_DB_NAME" -c "SELECT assessment_timestamp, amount, risk_score, decision FROM risk_assessments ORDER BY assessment_timestamp DESC LIMIT 10"'
+docker compose exec postgres sh -c 'PGOPTIONS="-c payengine.workspace=ALL" psql -U "$FRAUD_DB_USER" -d "$FRAUD_DB_NAME" -c "SELECT assessment_timestamp, amount, risk_score, decision FROM risk_assessments ORDER BY assessment_timestamp DESC LIMIT 10"'
 ```
 
 ## Schema changes

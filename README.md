@@ -8,7 +8,7 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 9 are implemented.** The account service manages customers and
+**Phases 1 to 9.1 are implemented.** The account service manages customers and
 accounts, the ledger service holds their balances in a double-entry ledger, and the
 payment service pays and refunds by coordinating the two. The fraud service assesses every
 payment with configurable demonstration rules before any money moves. The payment and ledger
@@ -18,7 +18,13 @@ and the ledger agree, and operators decide about held and unclear payments. The 
 entrance for clients. It forwards approved requests only and limits them with Redis. The web frontend
 shows all of this and makes payments through the gateway.
 
-![The overview page](docs/frontend/images/overview-light.png)
+Anybody can try it without an account: **Launch Interactive Demo** gives each visitor a temporary, separate
+[workspace](docs/architecture/demo-workspaces.md) with customers, virtual money and some payments. There is no public
+installation yet, so this works on your own computer.
+
+| Welcome page | Dashboard of a visitor |
+| ------------ | ---------------------- |
+| ![The welcome page](docs/frontend/images/welcome-light.png) | ![The overview page](docs/frontend/images/overview-light.png) |
 
 | Area                                                      | Status      |
 | --------------------------------------------------------- | ----------- |
@@ -54,12 +60,19 @@ shows all of this and makes payments through the gateway.
 | Web frontend for payments, refunds, accounts, ledger, fraud, reconciliation and notifications | Implemented |
 | Light and dark theme, from phones to wide screens         | Implemented |
 | Repeatable synthetic demo data                            | Implemented |
+| Anonymous demo sessions with CSRF protection and two time limits | Implemented |
+| Separate workspaces, enforced by PostgreSQL row-level security | Implemented |
+| Automatic preparation, reset and removal of demo workspaces | Implemented |
+| Limits for visitors, workspaces and storage               | Implemented |
+| Authenticated calls between services                      | Implemented |
 | Simulation Lab                                            | Planned     |
 | Dashboards, tracing, CI/CD and deployment                 | Planned     |
 
-There is no authentication for customers, and the rate limits are no replacement for it. Operator functions are off by default and protected by
-[local credentials](docs/architecture/manual-review.md#operator-protection), which are no replacement
-for it. Run the services on your own machine only.
+Demo visitors are anonymous. A session separates them from each other, but there are no user accounts. Operator
+functions are off by default and work only on the same computer, with
+[credentials of their own](docs/architecture/manual-review.md#operator-protection). The local setup opens the
+development workspace to every program on your computer, so run it on your own machine only.
+[Security architecture](docs/architecture/security.md) says what is still missing for a public server.
 
 ## Engineering objectives
 
@@ -72,6 +85,8 @@ for it. Run the services on your own machine only.
   financial state.
 - **Reliable events:** state changes and the events that describe them cannot
   diverge.
+- **Isolation:** what one visitor does can neither be seen nor influenced by another one, and a forgotten condition
+  in a query shows too little instead of too much.
 - **Independent verification:** what services claim is compared with each other, and a
   problem is reported instead of hidden or repaired silently.
 - **Observability:** a payment can be traced across every service it touches.
@@ -84,7 +99,7 @@ goal for a later phase.
 ```mermaid
 flowchart TB
     UI["frontend"] --> GW["api-gateway"]
-    GW <-->|"rate limits"| RED[("Redis")]
+    GW <-->|"sessions, rate limits"| RED[("Redis")]
 
     GW --> ACC["account-service"]
     GW --> PAY["payment-service"]
@@ -114,6 +129,7 @@ events. Each service that stores data owns a separate PostgreSQL database.
 Events are written to an outbox in the same transaction as the change they describe,
 so an outage of Kafka never stops or loses a payment. Clients use the gateway, which offers ledger data
 for reading only. Operators work on the local computer and never through the gateway.
+Each request, event and database connection belongs to one [workspace](docs/architecture/demo-workspaces.md).
 
 Further reading:
 
@@ -151,6 +167,7 @@ Further reading:
 - [Fraud service API](docs/api/fraud-service.md)
 - [Operator review API](docs/api/operator-review.md)
 - [Reconciliation service API](docs/api/reconciliation-service.md)
+- [Workspaces in the databases](docs/database/workspaces.md)
 - [Account service database](docs/database/account-service.md)
 - [Ledger service database](docs/database/ledger-service.md)
 - [Payment service database](docs/database/payment-service.md)
@@ -194,8 +211,8 @@ Further reading:
 
 | Service                  | Port | Responsibility                                               |
 | ------------------------ | ---- | ------------------------------------------------------------ |
-| `api-gateway`            | 8080 | Approved endpoints, rate limits and correlation IDs          |
-| `account-service`        | 8081 | Customer profiles, account metadata and account status       |
+| `api-gateway`            | 8080 | Demo sessions, approved endpoints and rate limits            |
+| `account-service`        | 8081 | Customers, account metadata and status, demo workspaces      |
 | `payment-service`        | 8082 | Payment orchestration, idempotency, lifecycle and refunds    |
 | `ledger-service`         | 8083 | Balances, double-entry ledger and atomic transfers           |
 | `fraud-service`          | 8084 | Configurable fraud rules, risk scoring and alerts            |
@@ -211,6 +228,7 @@ The [frontend](frontend/README.md) uses port 5173.
 | Area           | Technologies                                                            |
 | -------------- | ----------------------------------------------------------------------- |
 | Backend        | Java 21, Spring Boot 4.2.1, Spring Data JPA, Spring Kafka, Flyway, Springdoc OpenAPI |
+| Security       | Spring Security 7, PostgreSQL row-level security                        |
 | Gateway        | Spring Cloud Gateway (Spring Cloud 2026.0.1), Spring Data Redis, Resilience4j |
 | Frontend       | React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts |
 | Infrastructure | PostgreSQL 18, Apache Kafka 4.4 in KRaft mode, Redis 8.2, Docker Compose |
@@ -247,7 +265,11 @@ shell such as Git Bash for the setup scripts.
 
 This creates `.env` from [.env.example](.env.example) with random passwords. Git
 ignores the file. If it already exists, the script adds only the settings that are
-missing and keeps every existing line.
+missing and keeps every existing line. Run it again after an update, because the services do not start without
+their secrets.
+
+These settings are for development on this computer. A server needs
+[different ones](docs/architecture/security.md#development-and-deployment).
 
 If port 5432 is already in use, change `POSTGRES_PORT` in `.env`. For Kafka's port 9092,
 change both `KAFKA_PORT` and `KAFKA_BOOTSTRAP_SERVERS`. If you already run a Redis of your own on
@@ -265,9 +287,10 @@ The scripts start the first two and create any database or topic that is missing
 repeat, and they also upgrade an installation from an earlier phase without losing data.
 Redis needs no preparation. Afterwards, `docker compose up -d --wait` is enough to start all three.
 
-They accept connections from this machine only. Redis holds nothing but rate limits, which a restart
-resets. The data of PostgreSQL and Kafka is kept in Docker volumes. `docker compose stop` and `docker compose down` both preserve the
-data, but `docker compose down -v` **permanently deletes it**.
+They accept connections from this machine only. The data of PostgreSQL and Kafka is kept in Docker volumes.
+`docker compose stop` and `docker compose down` both preserve the data, but `docker compose down -v` **permanently
+deletes it**. Redis holds nothing but rate limits and the sessions of demo visitors, which end with a restart. After an
+update of PayEngine, `docker compose up -d --wait --force-recreate redis` applies changes to its login.
 
 ### 3. Start the services
 
@@ -359,19 +382,26 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. A new database has nothing to show yet. If you want synthetic customers, money and
-payments, read what the [demo data](docs/frontend/demo-data.md) contains and then run
+Open <http://localhost:5173> and choose:
+
+- **Launch Interactive Demo** prepares a workspace with customers, money and payments. It needs all seven services
+  and takes some seconds.
+- **Open it**, below the button, opens the development workspace. This link appears only on your own computer, with
+  `LOCAL_DEVELOPMENT_ACCESS=true`. Everything that you create there stays.
+
+The development workspace is empty at first. If you want synthetic customers, money and payments there, read what the
+[demo data](docs/frontend/demo-data.md) contains and then run
 `./scripts/seed-demo-data.sh --apply`. It writes into the databases of the running services, and
 financial records cannot be deleted again.
 
 ### Learn more
 
-The [payment guide](docs/api/payment-service.md#try-it) walks through a complete payment
-and refund. The [fraud guide](docs/api/fraud-service.md#try-it) holds and blocks payments, and
-the [notification guide](docs/api/notification-service.md#try-it) shows what the customers are
-told. The [review guide](docs/api/operator-review.md#try-it) approves a held payment, and the
-[reconciliation guide](docs/api/reconciliation-service.md#try-it) investigates a difference. To see recovery at work, stop the ledger service, make a payment and
-start the ledger service again. To see the outbox at work, do the same with Kafka:
+The [payment guide](docs/api/payment-service.md#try-it) walks through a complete payment and refund. The [fraud
+guide](docs/api/fraud-service.md#try-it) holds and blocks payments, and the [notification
+guide](docs/api/notification-service.md#try-it) shows what the customers are told. The [review
+guide](docs/api/operator-review.md#try-it) approves a held payment, and the [reconciliation
+guide](docs/api/reconciliation-service.md#try-it) investigates a difference. To see recovery at work, stop the ledger
+service, make a payment and start the ledger service again. To see the outbox at work, do the same with Kafka:
 
 ```bash
 docker compose stop kafka
@@ -411,7 +441,8 @@ others get `503`, and the rest works:
 | Notifications                 | Notification service and Kafka                         |
 | Reconciliation summary        | Reconciliation service                                 |
 
-The frontend works with any of these. The pages of missing services show an error, and the others work.
+The frontend works with any of these for the development workspace. The pages of missing services show an error, and the
+others work. A demo workspace needs all of them.
 
 ### Build and test
 
@@ -467,6 +498,12 @@ configuration or variable is needed. See
 | `404 ENDPOINT_NOT_AVAILABLE`                  | The endpoint is not [approved](docs/api/api-gateway.md#approved-endpoints) for clients, or an ID is not a UUID. |
 | `429 RATE_LIMIT_EXCEEDED`                     | Wait for the seconds in `Retry-After`.                                      |
 | `Unable to load ...MacOSDnsServerAddressStreamProvider` in the gateway's log | Harmless. The gateway uses the name resolution of the operating system instead. |
+| `401 SESSION_REQUIRED` with `curl`            | Add the header `X-Development-Access: true`, or [launch a demo](docs/api/demo-sessions.md#try-it). |
+| `503 SESSION_STORE_UNAVAILABLE`               | As for `RATE_LIMITER_UNAVAILABLE`. After an update, recreate Redis as in step 2. |
+| `503 DEMO_CAPACITY_REACHED`                   | All demo workspaces are in use. They end after 30 minutes without activity. |
+| "Preparing your sandbox" ends with a failure  | One of the seven services does not run. Start it and choose "Try again".    |
+| `The secret of ... must be a random value` at startup | `.env` is from an earlier phase. Repeat step 1 and load it again.   |
+| `psql` shows empty tables                     | [Name a workspace](docs/database/workspaces.md#look-into-a-database).       |
 | `403` for a web page                          | Its address is not in `GATEWAY_ALLOWED_ORIGINS`.                            |
 | The frontend says that the API gateway cannot be reached | The gateway does not run, or the page was not opened as `http://localhost:5173`. |
 | "Opening wallet" stays at a new account       | The ledger service cannot be reached. Start it and wait up to 5 minutes. After 10 minutes, the page says "No wallet" instead. |
@@ -499,8 +536,8 @@ pay-engine/
 │   ├── database/       Database documentation
 │   └── frontend/       Design, architecture and tests of the frontend
 ├── frontend/           Web application
-├── infrastructure/     Database, topic and Redis start scripts
-├── libs/               Shared technical code: transactional outbox, operator access, test isolation
+├── infrastructure/     Database, topic and Redis start scripts, settings for a server
+├── libs/               Shared technical code: workspaces, transactional outbox, operator access, test isolation
 ├── scripts/            Local setup, demo data, dead-letter replay, test evidence and environment
 ├── services/           One Maven module per service
 ├── docker-compose.yml  Local PostgreSQL, Kafka and Redis
@@ -522,6 +559,7 @@ pay-engine/
 | 7     | Failure recovery and reconciliation                 | Complete |
 | 8     | API gateway, Redis and rate limiting                | Complete |
 | 9     | React financial dashboard                           | Complete |
+| 9.1   | Refined dashboard and secure interactive demo       | Complete |
 | 10    | Interactive Simulation Lab                          | Planned  |
 | 11    | Monitoring, tracing and performance testing         | Planned  |
 | 12    | CI/CD, deployment and final documentation           | Planned  |

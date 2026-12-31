@@ -87,10 +87,10 @@ A `FAILED` event blocks the later events of its own aggregate, because publishin
 break their order. Other aggregates continue. Nothing is dropped. List failed events with:
 
 ```bash
-docker compose exec postgres sh -c 'psql -U "$PAYMENT_DB_USER" -d "$PAYMENT_DB_NAME" -c "SELECT id, event_type, attempt_count, last_error FROM outbox_events WHERE status = '"'FAILED'"'"'
+docker compose exec postgres sh -c 'PGOPTIONS="-c payengine.workspace=ALL" psql -U "$PAYMENT_DB_USER" -d "$PAYMENT_DB_NAME" -c "SELECT id, event_type, attempt_count, last_error FROM outbox_events WHERE status = '"'FAILED'"'"'
 ```
 
-After removing the cause, make an event available again:
+After removing the cause, make an event available again, with the same `PGOPTIONS`:
 
 ```sql
 UPDATE outbox_events SET status = 'PENDING', attempt_count = 0, next_attempt_at = now()
