@@ -41,4 +41,8 @@ public class LedgerDatabase {
                 "SELECT count(*) FROM journal_transactions WHERE external_reference_id = ?", Integer.class,
                 referenceId);
     }
+
+    public int countEvents(String condition) {
+        return asOwner().queryForObject("SELECT count(*) FROM outbox_events WHERE " + condition, Integer.class);
+    }
 }

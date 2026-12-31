@@ -1,0 +1,10 @@
+# Refers to its dependencies in the same way as the services.
+spring:
+  datasource:
+    url: jdbc:postgresql://${EXAMPLE_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${EXAMPLE_DB_NAME:example_db}
+    password: ${EXAMPLE_DB_PASSWORD}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+other:
+  url: ${OTHER_SERVICE_URL:http://127.0.0.1:8081}/api
+  retries: ${OTHER_RETRIES:3}

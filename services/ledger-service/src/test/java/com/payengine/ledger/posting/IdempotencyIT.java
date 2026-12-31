@@ -1,5 +1,8 @@
 package com.payengine.ledger.posting;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -23,6 +26,7 @@ import static com.payengine.ledger.support.LedgerTestClient.depositBody;
 import static com.payengine.ledger.support.LedgerTestClient.newKey;
 import static com.payengine.ledger.support.LedgerTestClient.transferBody;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 @IntegrationTest
 class IdempotencyIT {
@@ -150,12 +154,7 @@ class IdempotencyIT {
     void replaySurvivesRestart() {
         Response original = ledger.transfer(key, transferBody(sender, recipient, "10", reference));
 
-        // A second instance shares nothing with the first except the database.
-        try (ConfigurableApplicationContext restarted = new SpringApplicationBuilder(LedgerServiceApplication.class)
-                .run("--server.port=0", "--LEDGER_DB_HOST=" + postgres.getHost(),
-                        "--POSTGRES_PORT=" + postgres.getMappedPort(5432), "--LEDGER_DB_PASSWORD=test",
-                        "--LEDGER_DB_OWNER_PASSWORD=test", "--ACCOUNT_SERVICE_URL=" + accountServer.baseUrl(),
-                        "--payengine.outbox.enabled=false")) {
+        try (ConfigurableApplicationContext restarted = restart("--payengine.outbox.enabled=false")) {
             PostingResult replay = restarted.getBean(PostingService.class).transfer(new IdempotencyKey(key),
                     new TransferRequest(sender, recipient, new java.math.BigDecimal("10"), "USD", reference, "Rent"));
 
@@ -163,6 +162,32 @@ class IdempotencyIT {
             assertThat(replay.transaction().id()).hasToString(original.id());
         }
         assertThat(database.countTransactions(reference)).isEqualTo(1);
+    }
+
+    /** This once sent the events of tests to the development broker, because it has the default address. */
+    @Test
+    void restartedInstanceDoesNotPublishToABrokerThatTheTestDidNotName() {
+        ledger.transfer(key, transferBody(sender, recipient, "10", reference));
+        int waiting = database.countEvents("published_at IS NULL");
+
+        try (ConfigurableApplicationContext restarted = restart("--payengine.outbox.enabled=true",
+                "--payengine.outbox.poll-interval=50ms", "--spring.kafka.producer.properties.max.block.ms=500")) {
+            await().atMost(Duration.ofSeconds(20)).until(() -> database.countEvents("attempt_count > 0") > 0);
+
+            assertThat(restarted.getEnvironment().getProperty("spring.kafka.bootstrap-servers"))
+                    .isEqualTo("test-must-name-this-dependency.invalid:9092");
+        }
+        assertThat(waiting).isPositive();
+        assertThat(database.countEvents("published_at IS NULL")).isEqualTo(waiting);
+    }
+
+    /** A second instance shares nothing with the first except the database. */
+    private ConfigurableApplicationContext restart(String... settings) {
+        List<String> arguments = new ArrayList<>(List.of("--server.port=0", "--LEDGER_DB_HOST=" + postgres.getHost(),
+                "--POSTGRES_PORT=" + postgres.getMappedPort(5432), "--LEDGER_DB_PASSWORD=test",
+                "--LEDGER_DB_OWNER_PASSWORD=test", "--ACCOUNT_SERVICE_URL=" + accountServer.baseUrl()));
+        arguments.addAll(List.of(settings));
+        return new SpringApplicationBuilder(LedgerServiceApplication.class).run(arguments.toArray(String[]::new));
     }
 
     private static void assertReplayOf(Response original, Response replay) {

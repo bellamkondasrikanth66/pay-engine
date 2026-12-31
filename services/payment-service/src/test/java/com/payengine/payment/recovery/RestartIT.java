@@ -87,6 +87,8 @@ class RestartIT {
             assertThat(second.getStatusCode().value()).isEqualTo(200);
             assertThat(second.getHeaders().getFirst("Idempotent-Replayed")).isEqualTo("true");
             assertThat(second.getBody()).isEqualTo(first.body());
+            assertThat(instance.getEnvironment().getProperty("spring.kafka.bootstrap-servers"))
+                    .as("the instance names no broker").startsWith("test-must-name-this-dependency.invalid");
         }
         assertThat(ledger.postingRequestsFor(source)).hasSize(1);
     }
