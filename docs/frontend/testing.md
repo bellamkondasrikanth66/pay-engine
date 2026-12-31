@@ -1,0 +1,89 @@
+# Testing the frontend
+
+| Command, in `frontend/`   | Tests                                                          | Needs              |
+| ------------------------- | -------------------------------------------------------------- | ------------------ |
+| `npm test`                | Calculations and rules, and whole pages in a simulated browser | Nothing            |
+| `npm run e2e`             | The production build in Chromium and Firefox                   | The two browsers   |
+| [A script](#tests-with-real-services) | The production build with real services            | Docker and a JDK   |
+
+Before the first browser test, run `npx playwright install chromium firefox`. If another project on your
+computer has an older Playwright, set `PLAYWRIGHT_SKIP_BROWSER_GC=1`, because this command otherwise removes
+that project's browsers.
+
+`npm run lint` and `npm run typecheck` cover the tests as well.
+
+## The fake gateway
+
+The first two commands never send a request to a real address. A [fake gateway](../../frontend/src/test/gateway/fakeGateway.ts)
+answers inside the test. It keeps accounts, payments, balances and idempotency keys in memory, so a payment
+in a test changes the balance, the list and the statistics, and a repeated key returns the same payment.
+
+A test can replace any endpoint, for example to lose the answer to a payment that was made:
+
+```ts
+gateway.on('POST', '/api/v1/payments', async (request): Promise<Answer> => {
+  gateway.restore();
+  await gateway.handle(request);
+  return 'no-answer';
+});
+```
+
+It is always 3:30 PM on December 30, 2026 in Chicago, so days, periods and amounts are the same everywhere.
+
+The fake gateway is a copy of the contract and could be wrong. The tests with real services check that the
+same pages work with the original.
+
+## What is covered
+
+| Area              | Examples                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| Money             | Exact amounts beyond the precision of a number, input such as `1,250.5`, fractions of a cent |
+| Periods           | Time zones, clock changes, unfinished days, custom ranges                                   |
+| Payments          | Validation, confirmation, double clicks, one key for all attempts, lost answers, reloads, `429` with a countdown, `503`, holds, rejections, polling |
+| Refunds           | Reason, double clicks, lost answers, a recipient without enough money                       |
+| Overview          | Figures, comparison, chart as a table, empty periods, failure of one part                  |
+| Lists             | Search, filters, pages, the way back, phones                                                |
+| Accounts          | No wallet, frozen, ledger unavailable, a customer whose account could not be created        |
+| Reconciliation    | Undecided and acknowledged amounts stay apart, no all-clear without the service's own       |
+| Themes            | System, choice, reload, other tabs, no flash                                                |
+| Layout            | All pages at 1920, 1440, 1280, 768, 390 and 360 pixels: nothing overflows, no amount is cut off |
+| Accessibility     | axe-core on all pages and in dialogs in both themes, a payment with the keyboard alone, focus after dialogs |
+
+## Tests with real services
+
+These tests make permanent payments, so they never use the development environment. From the root of the
+repository:
+
+```bash
+./scripts/test-frontend-with-services.sh
+```
+
+The script starts PostgreSQL, Kafka, Redis and all seven services on ports of their own, as a separate Compose
+project with random passwords. It creates the [demo data](demo-data.md) twice to prove that the second time
+adds nothing, runs the tests in Chromium and removes the environment with its volumes. This takes two to three
+minutes and a few gigabytes of memory. After a failure, it prints where the logs are.
+
+`npm run e2e:backend` alone runs the same tests against `E2E_GATEWAY_URL` and refuses port 8080. The fraud
+rules are real too: they hold large daily totals, so every run needs new demo data.
+
+## Pictures
+
+`npm run screenshots` renews the pictures in `docs/frontend/images`. They show the data of the fake gateway.
+
+| Page | Picture |
+| ---- | ------- |
+| Overview | [light](images/overview-light.png), [dark](images/overview-dark.png), [phone](images/overview-mobile.png) |
+| Accounts | [accounts](images/accounts.png) |
+| Payments | [list](images/payments.png), [new payment](images/new-payment.png), [details](images/payment.png) |
+| Ledger | [ledger](images/ledger.png) |
+| Fraud Monitor | [fraud](images/fraud.png) |
+| Reconciliation | [reconciliation](images/reconciliation.png) |
+| Notifications | [notifications](images/notifications.png) |
+
+## If something fails
+
+| Symptom                                    | Cause                                                                            |
+| ------------------------------------------ | -------------------------------------------------------------------------------- |
+| `Executable doesn't exist`                 | The browsers are missing. Run `npx playwright install chromium firefox`          |
+| `http://localhost:5173 is already used`    | The development server runs. Stop it, because the tests need its port            |
+| A browser test fails                       | `npx playwright show-report` shows every step with a picture                     |
