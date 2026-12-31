@@ -2,9 +2,13 @@ package com.payengine.payment.payment;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.payengine.payment.support.AccountServiceStub;
 import com.payengine.payment.client.FraudDecision;
@@ -18,6 +22,7 @@ import com.payengine.payment.support.PaymentTestClient.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @IntegrationTest
 class PaymentQueryIT {
+
+    private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
 
     @Autowired
     private PaymentTestClient payments;
@@ -110,6 +117,23 @@ class PaymentQueryIT {
 
         assertThat(ids(search("&status=COMPLETED"))).containsExactly(completed);
         assertThat(ids(search("&status=REJECTED"))).containsExactly(rejected);
+    }
+
+    @Test
+    void filtersBySeveralStatusesAndAccounts() {
+        String completed = pay("5").id();
+        ledger.failNext(new Fault.Problem(422, "INSUFFICIENT_FUNDS"));
+        String rejected = pay("5").get("$.payment.id");
+        fraud.decide(FraudDecision.REVIEW);
+        pay("5");
+        String unrelated = payments.pay("5").id();
+
+        assertThat(ids(search("&status=COMPLETED&status=REJECTED&accountId=" + source + "&accountId="
+                + UUID.randomUUID()))).containsExactlyInAnyOrder(completed, rejected);
+        assertThat(ids(search("&status=&accountId="))).as("empty filters are ignored").hasSize(4).contains(unrelated);
+        String tooMany = Stream.generate(() -> "accountId=" + UUID.randomUUID()).limit(51)
+                .collect(Collectors.joining("&"));
+        payments.read("/api/v1/payments?" + tooMany).assertProblem(400, "INVALID_PAYMENT_REQUEST");
     }
 
     @Test
@@ -232,6 +256,72 @@ class PaymentQueryIT {
                 .contains("\"totalPayments\":1", "\"totalProcessedAmount\":2.00");
         assertThat(payments.read("/api/v1/payments/summary").status()).isEqualTo(200);
         payments.read("/api/v1/payments/summary?from=x").assertProblem(400, "INVALID_PAYMENT_REQUEST");
+    }
+
+    /** The sums of all intervals have to be the numbers of the summary for the same period. */
+    @Test
+    void dividesTheSummaryIntoDays() {
+        Instant from = start.truncatedTo(ChronoUnit.DAYS).plus(1, ChronoUnit.DAYS);
+        clock.set(from);
+        pay("100.10");
+        clock.set(from.plus(1, ChronoUnit.DAYS).minusNanos(1000));
+        payments.refund(pay("30").id()).assertStatus(201, "COMPLETED");
+        fraud.decide(FraudDecision.REVIEW);
+        pay("1000");
+        clock.set(from.plus(2, ChronoUnit.DAYS));
+        fraud.decide(FraudDecision.ALLOW);
+        pay("50.05");
+        ledger.failNext(new Fault.LostResponse());
+        pay("1000");
+        ledger.failNext(new Fault.Problem(422, "INSUFFICIENT_FUNDS"));
+        pay("1000");
+        Instant to = from.plus(3, ChronoUnit.DAYS);
+
+        Response timeline = payments.read("/api/v1/payments/timeline?from={from}&to={to}", from, to);
+        Response summary = payments.read("/api/v1/payments/summary?from={from}&to={to}", from, to);
+
+        assertThat(timeline.status()).as(timeline.body()).isEqualTo(200);
+        assertThat(timeline.<List<String>>get("$[*].start")).containsExactly(from.toString(),
+                from.plus(1, ChronoUnit.DAYS).toString(), from.plus(2, ChronoUnit.DAYS).toString());
+        assertThat(timeline.<List<Integer>>get("$[*].totalPayments")).containsExactly(3, 0, 3);
+        assertThat(timeline.<List<Integer>>get("$[*].reviewPayments")).containsExactly(1, 0, 0);
+        assertThat(timeline.body()).contains(
+                "\"processedAmount\":130.10,\"refundedAmount\":30.00,\"netAmount\":100.10",
+                "\"processedAmount\":0.00,\"refundedAmount\":0.00,\"netAmount\":0.00",
+                "\"processedAmount\":50.05,\"refundedAmount\":0.00,\"netAmount\":50.05");
+        assertThat(summary.body()).contains("\"totalPayments\":6", "\"fraudReviewPayments\":1",
+                "\"totalProcessedAmount\":180.15", "\"totalRefundedAmount\":30.00",
+                "\"netProcessedAmount\":150.15");
+    }
+
+    @Test
+    void dividesByHoursAndByDaysOfAnotherZone() {
+        Instant midnightInChicago = start.atZone(CHICAGO).toLocalDate().plusDays(1).atStartOfDay(CHICAGO).toInstant();
+        clock.set(midnightInChicago.minusSeconds(1));
+        pay("1");
+        clock.set(midnightInChicago);
+        pay("2");
+        Instant from = midnightInChicago.minus(2, ChronoUnit.HOURS);
+        Instant to = midnightInChicago.plus(2, ChronoUnit.HOURS);
+        String path = "/api/v1/payments/timeline?from={from}&to={to}&interval={interval}&timeZone={zone}";
+
+        assertThat(payments.read(path, from, to, "HOUR", "UTC").<List<Integer>>get("$[*].totalPayments"))
+                .containsExactly(0, 1, 1, 0);
+        assertThat(payments.read(path, from, to, "DAY", "America/Chicago")
+                .<List<Integer>>get("$[*].totalPayments")).containsExactly(1, 1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"'', from", "from=2026-01-01T00:00:00Z, to", "from=x&to=2026-01-01T00:00:00Z, from",
+            "from=2026-02-01T00:00:00Z&to=2026-01-01T00:00:00Z, to",
+            "from=2020-01-01T00:00:00Z&to=2026-01-01T00:00:00Z, to",
+            "from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&interval=WEEK, interval",
+            "from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&timeZone=Mars/Base, timeZone"})
+    void refusesInvalidTimelines(String query, String field) {
+        Response response = payments.read("/api/v1/payments/timeline?" + query);
+
+        response.assertProblem(400, "INVALID_PAYMENT_REQUEST");
+        assertThat(response.<List<String>>get("$.errors[*].field")).contains(field);
     }
 
     private Response pay(String amount) {

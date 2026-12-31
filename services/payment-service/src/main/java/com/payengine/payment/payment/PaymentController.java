@@ -96,6 +96,17 @@ class PaymentController {
         return summaryService.summarize(request);
     }
 
+    @Operation(summary = "Divide payment statistics into days or hours",
+            description = "Covers the payments created in the given period, which can have at most 750 intervals. "
+                    + "Intervals without payments are included.")
+    @ApiResponse(responseCode = "200", description = "The intervals, oldest first")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "500", ref = "InternalError")
+    @GetMapping("/timeline")
+    List<PaymentTimelineEntry> divide(@Valid @ParameterObject @ModelAttribute PaymentTimelineRequest request) {
+        return summaryService.divide(request);
+    }
+
     @Operation(summary = "Get a payment")
     @ApiResponse(responseCode = "200", description = "The payment")
     @ApiResponse(responseCode = "400", ref = "BadRequest")

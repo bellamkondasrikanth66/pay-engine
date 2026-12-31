@@ -30,6 +30,7 @@ class PaymentServiceApplicationIT {
         assertThat(description.<Map<String, Object>>get("$.paths")).containsOnlyKeys(
                 "/api/v1/payments",
                 "/api/v1/payments/summary",
+                "/api/v1/payments/timeline",
                 "/api/v1/payments/{id}",
                 "/api/v1/payments/{id}/history",
                 "/api/v1/payments/{id}/refund",

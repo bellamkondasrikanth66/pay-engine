@@ -14,6 +14,7 @@ track of the outcome. It never calculates balances.
 | `GET`  | `/api/v1/payments/{id}`           | Get a payment                        |
 | `GET`  | `/api/v1/payments/{id}/history`   | List a payment's status changes      |
 | `GET`  | `/api/v1/payments/summary`        | Calculate statistics                 |
+| `GET`  | `/api/v1/payments/timeline`       | Divide statistics into days or hours |
 | `POST` | `/api/v1/payments/{id}/refund`    | Refund a payment in full             |
 | `GET`  | `/api/v1/payments/{id}/refunds`   | List a payment's refunds             |
 | `GET`  | `/api/v1/refunds/{id}`            | Get a refund                         |
@@ -144,8 +145,8 @@ curl -s "$PAYMENTS/payments?accountId=$ALICE&status=REFUNDED&minAmount=100&sort=
 
 | Parameter                | Default          | Rules                                                       |
 | ------------------------ | ---------------- | ----------------------------------------------------------- |
-| `status`                 | None             | One payment status                                          |
-| `accountId`              | None             | Payments from or to this account                            |
+| `status`                 | None             | A payment status. Repeat it to include several              |
+| `accountId`              | None             | Payments from or to this account. Repeat it for up to 50 accounts |
 | `reference`              | None             | Exact payment reference                                     |
 | `from`, `to`             | None             | Creation time in ISO 8601; `from` is included and `to` is not |
 | `minAmount`, `maxAmount` | None             | Both limits are included                                    |
@@ -182,6 +183,45 @@ Each payment is in exactly one count, so the counts add up to the total. A refun
 payment still counts as a success, because the payment itself worked. `successRate`
 ignores payments whose transfer has no confirmed outcome yet, and it is `null` if no
 payment has finished.
+
+### Statistics over time
+
+```bash
+curl -s "$PAYMENTS/payments/timeline?from=2026-12-29T06:00:00Z&to=2026-12-31T06:00:00Z&timeZone=America/Chicago" | jq
+```
+
+```json
+[
+  {
+    "start": "2026-12-29T06:00:00Z",
+    "totalPayments": 3,
+    "reviewPayments": 1,
+    "processedAmount": 130.10,
+    "refundedAmount": 30.00,
+    "netAmount": 100.10
+  },
+  {
+    "start": "2026-12-30T06:00:00Z",
+    "totalPayments": 0,
+    "reviewPayments": 0,
+    "processedAmount": 0.00,
+    "refundedAmount": 0.00,
+    "netAmount": 0.00
+  }
+]
+```
+
+| Parameter    | Default | Rules                                                            |
+| ------------ | ------- | ---------------------------------------------------------------- |
+| `from`, `to` | None    | Both are required, with at most 750 intervals between them       |
+| `interval`   | `DAY`   | `DAY` or `HOUR`                                                  |
+| `timeZone`   | `UTC`   | Decides when a day begins, for example `America/Chicago`         |
+
+- A payment belongs to the interval in which it was **created**, with its **current** state. A refund
+  therefore changes the day of the payment and not the day of the refund.
+- The definitions are those of the summary, so the intervals add up to the summary of the same period.
+  `reviewPayments` contains `FRAUD_REVIEW` and `MANUAL_REVIEW`.
+- Intervals without payments are included. Days follow daylight saving time.
 
 ## Responses to payments and refunds
 

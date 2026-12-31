@@ -4,7 +4,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
@@ -13,6 +16,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -21,8 +25,8 @@ import org.springframework.data.jpa.domain.Specification;
 
 /** Query parameters for listing payments. */
 public record PaymentSearchRequest(
-        PaymentStatus status,
-        @Schema(description = "Payments from or to this account") UUID accountId,
+        @Schema(description = "One or more statuses") Set<PaymentStatus> status,
+        @Size(max = 50) @Schema(description = "Payments from or to one of these accounts") Set<UUID> accountId,
         @Schema(description = "Exact payment reference") String reference,
         @Schema(description = "Created at or after this time") Instant from,
         @Schema(description = "Created before this time") Instant to,
@@ -36,6 +40,8 @@ public record PaymentSearchRequest(
         String sort) {
 
     public PaymentSearchRequest {
+        status = withoutNulls(status);
+        accountId = withoutNulls(accountId);
         page = page == null ? 0 : page;
         size = size == null ? 20 : size;
         sort = sort == null ? "createdAt,desc" : sort;
@@ -56,13 +62,13 @@ public record PaymentSearchRequest(
 
     Specification<Payment> toSpecification() {
         List<Specification<Payment>> filters = new ArrayList<>();
-        if (status != null) {
-            filters.add((payment, query, builder) -> builder.equal(payment.get("status"), status));
+        if (!status.isEmpty()) {
+            filters.add((payment, query, builder) -> payment.get("status").in(status));
         }
-        if (accountId != null) {
+        if (!accountId.isEmpty()) {
             filters.add((payment, query, builder) -> builder.or(
-                    builder.equal(payment.get("sourceAccountId"), accountId),
-                    builder.equal(payment.get("destinationAccountId"), accountId)));
+                    payment.get("sourceAccountId").in(accountId),
+                    payment.get("destinationAccountId").in(accountId)));
         }
         if (reference != null) {
             filters.add((payment, query, builder) -> builder.equal(payment.get("paymentReference"), reference));
@@ -82,5 +88,11 @@ public record PaymentSearchRequest(
                     builder.le(payment.get("amount").as(BigDecimal.class), maxAmount));
         }
         return Specification.allOf(filters);
+    }
+
+    /** An empty parameter, such as "status=", means that there is no filter. */
+    private static <T> Set<T> withoutNulls(Set<T> values) {
+        return values == null ? Set.of()
+                : values.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableSet());
     }
 }
