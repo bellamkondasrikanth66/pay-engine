@@ -120,6 +120,7 @@ Further reading:
 - [System overview](docs/architecture/system-overview.md)
 - [Service boundaries](docs/architecture/service-boundaries.md)
 - [API gateway architecture](docs/architecture/api-gateway.md)
+- [Demo workspaces](docs/architecture/demo-workspaces.md)
 - [Running on a small server](docs/architecture/small-server.md)
 - [Distributed rate limiting](docs/architecture/distributed-rate-limiting.md)
 - [Double-entry accounting](docs/architecture/double-entry-accounting.md)
@@ -140,6 +141,7 @@ Further reading:
 - [Demo data](docs/frontend/demo-data.md)
 - [Frontend testing](docs/frontend/testing.md)
 - [API gateway](docs/api/api-gateway.md)
+- [Demo sessions](docs/api/demo-sessions.md)
 - [Frontend integration](docs/api/frontend-integration.md)
 - [Account service API](docs/api/account-service.md)
 - [Ledger service API](docs/api/ledger-service.md)
@@ -179,6 +181,13 @@ Further reading:
 - [ADR 023: Failure handling in the gateway](docs/adr/023-gateway-failure-handling.md)
 - [ADR 024: Read endpoints for the frontend](docs/adr/024-read-endpoints-for-the-frontend.md)
 - [ADR 025: Automatic wallets for new accounts](docs/adr/025-automatic-wallets.md)
+- [ADR 026: Shared services with separate workspaces](docs/adr/026-shared-services-with-separate-workspaces.md)
+- [ADR 027: Authenticated calls between services](docs/adr/027-authenticated-service-calls.md)
+- [ADR 028: Workspaces in events](docs/adr/028-workspaces-in-events.md)
+- [ADR 029: Anonymous visitor sessions](docs/adr/029-anonymous-visitor-sessions.md)
+- [ADR 030: Preparing demo workspaces](docs/adr/030-demo-workspace-provisioning.md)
+- [ADR 031: Ending and removing demo workspaces](docs/adr/031-demo-workspace-retirement.md)
+- [ADR 032: Limits for demo visitors](docs/adr/032-demo-limits.md)
 
 ## Services
 

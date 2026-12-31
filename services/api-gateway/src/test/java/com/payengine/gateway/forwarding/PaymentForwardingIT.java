@@ -1,11 +1,15 @@
 package com.payengine.gateway.forwarding;
 
+import java.util.UUID;
+
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.payengine.gateway.support.Downstream;
+import com.payengine.gateway.support.Registry;
 import com.payengine.gateway.support.TestGateway;
 import com.payengine.gateway.support.TestGateway.Response;
 import com.payengine.gateway.support.TestRedis;
+import com.payengine.gateway.support.Visitor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +20,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
@@ -169,13 +175,15 @@ class PaymentForwardingIT {
 
     @Test
     void onlyKnownHeadersReachAService() {
-        gateway.pay("order-4711", "Accept", "application/json", "Authorization", "Basic b3BlcmF0b3I6c2VjcmV0",
-                "Proxy-Authorization", "Basic x", "Cookie", "session=1", "X-Operator", "admin", "X-Operator-Name",
+        Visitor visitor = Visitor.with(gateway, new Registry(downstream), UUID.randomUUID());
+        visitor.send("POST", "/api/v1/payments", TestGateway.PAYMENT, "Idempotency-Key", "order-4711", "Accept",
+                "application/json", "Authorization", "Basic b3BlcmF0b3I6c2VjcmV0",
+                "Proxy-Authorization", "Basic x", "X-Operator", "admin", "X-Operator-Name",
                 "admin", "X-User-Id", "1", "X-Account-Id", "2", "X-Client-Id", "3", "X-Forwarded-For", "127.0.0.1",
                 "X-Forwarded-Host", "localhost", "X-Real-IP", "127.0.0.1", "Forwarded", "for=127.0.0.1",
                 "X-Invented", "anything");
 
-        assertThat(downstream.requests()).singleElement().satisfies(request -> {
+        assertThat(downstream.payment().findAll(anyRequestedFor(anyUrl()))).singleElement().satisfies(request -> {
             assertThat(request.getHeaders().keys()).map(String::toLowerCase).containsExactlyInAnyOrder("host",
                     "accept", "content-type", "content-length", "idempotency-key", "x-correlation-id", "via",
                     "user-agent", "authorization", "x-workspace-id");

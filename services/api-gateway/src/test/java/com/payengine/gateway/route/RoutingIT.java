@@ -170,7 +170,7 @@ class RoutingIT {
     void hostHeaderDoesNotChooseTheService() throws Exception {
         try (var socket = new Socket("127.0.0.1", gateway.port())) {
             socket.getOutputStream().write(("GET /api/v1/payments/" + ID + " HTTP/1.1\r\nHost: 127.0.0.1:"
-                    + downstream.server(DownstreamService.LEDGER).port() + "\r\nConnection: close\r\n\r\n").getBytes());
+                    + downstream.server(DownstreamService.LEDGER).port() + "\r\nX-Development-Access: true\r\nConnection: close\r\n\r\n").getBytes());
             assertThat(new String(socket.getInputStream().readAllBytes())).startsWith("HTTP/1.1 200")
                     .contains("PAYMENT");
         }

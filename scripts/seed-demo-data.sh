@@ -92,7 +92,7 @@ call() {
     while :; do
         set -- "$1" "$2" "${3:-}" "${4:-}"
         status=$(curl -s -m 30 -X "$1" "$2" -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' \
-            -H 'Accept: application/json' ${3:+-H 'Content-Type: application/json' --data "$3"} \
+            -H 'Accept: application/json' -H 'X-Development-Access: true' ${3:+-H 'Content-Type: application/json' --data "$3"} \
             ${4:+-H "Idempotency-Key: $4"}) || status=000
         body=$(cat "$tmp/body" 2> /dev/null || true)
         case "$status" in 000 | 429 | 502 | 503 | 504) ;; *) return 0 ;; esac

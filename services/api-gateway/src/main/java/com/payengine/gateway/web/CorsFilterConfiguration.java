@@ -24,12 +24,12 @@ class CorsFilterConfiguration {
     CorsWebFilter corsFilter(GatewayProperties properties) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.allowedOrigins());
-        cors.setAllowedMethods(List.of("GET", "POST", "PATCH"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE"));
         cors.setAllowedHeaders(List.of(HttpHeaders.ACCEPT, HttpHeaders.CONTENT_TYPE, "Idempotency-Key",
                 CorrelationId.HEADER));
         cors.setExposedHeaders(List.of(HttpHeaders.LOCATION, HttpHeaders.RETRY_AFTER, "Idempotent-Replayed",
                 CorrelationId.HEADER, "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"));
-        // There is nothing like a session, so a browser never has to send cookies or passwords.
+        // Our own page reaches the gateway under its own address. No other one may use a visitor's session.
         cors.setAllowCredentials(false);
         cors.setMaxAge(Duration.ofMinutes(10));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

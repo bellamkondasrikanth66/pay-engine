@@ -7,9 +7,10 @@ services, limits how many a client can send and adds a correlation ID.
 - **Design:** [API gateway architecture](../architecture/api-gateway.md)
 - **For web pages:** [Frontend integration](frontend-integration.md)
 
-**The gateway does not authenticate anybody.** Rate limits protect the services from too many
-requests. They do not decide who may see or do something. The gateway therefore answers only
-requests from the computer that it runs on.
+**Every request needs a workspace.** A page gets one with a [demo session](demo-sessions.md). The examples in these
+guides use the development workspace instead. That works on the same computer only, with
+`LOCAL_DEVELOPMENT_ACCESS=true` and the header `X-Development-Access: true`. Without either, the answer is
+`401 SESSION_REQUIRED`.
 
 ## Approved endpoints
 
@@ -74,8 +75,9 @@ Start Redis, the gateway and the services as described in the
 
 ```bash
 GATEWAY=http://localhost:8080/api/v1
+DEV='X-Development-Access: true'
 
-curl -s -i -X POST "$GATEWAY/customers" -H 'Content-Type: application/json' \
+curl -s -i -X POST "$GATEWAY/customers" -H "$DEV" -H 'Content-Type: application/json' \
   -H 'X-Correlation-Id: gateway-example' \
   -d "{\"firstName\": \"Alice\", \"lastName\": \"Example\", \"email\": \"$(uuidgen)@example.com\"}"
 ```
@@ -95,7 +97,7 @@ Location: /api/v1/customers/6f91d717-bc49-4e53-883b-ea1d850a6179
 An endpoint that is not approved:
 
 ```bash
-curl -s "$GATEWAY/fraud/rules" | jq
+curl -s -H "$DEV" "$GATEWAY/fraud/rules" | jq
 ```
 
 ```json
@@ -114,7 +116,7 @@ The [frontend guide](frontend-integration.md#pay) continues with a payment.
 
 ## Rate limits
 
-Each client has a separate quota for each category:
+Each visitor has a separate quota for each category. Without a session, and for new sessions, the address counts:
 
 | Category                   | Per minute | At once | Used for                               |
 | -------------------------- | ---------- | ------- | -------------------------------------- |
@@ -126,6 +128,9 @@ Each client has a separate quota for each category:
 | `RECONCILIATION_ANALYTICS` | 30         | 10      | Reconciliation summary                 |
 | `NOTIFICATION_READ`        | 120        | 30      | Notifications                          |
 | `NOTIFICATION_UPDATE`      | 60         | 20      | Marking notifications as read          |
+| `DEMO_SESSION`             | 180        | 60      | Requests about the session itself      |
+| `DEMO_LAUNCH`              | 5 per hour | 5       | New demo workspaces                    |
+| `DEMO_RESET`               | 3 per hour | 3       | Resets of a demo                       |
 
 "At once" is how many unused requests a client can save up. Every forwarded request counts, also
 one that a service rejects and a repeated one with the same idempotency key.

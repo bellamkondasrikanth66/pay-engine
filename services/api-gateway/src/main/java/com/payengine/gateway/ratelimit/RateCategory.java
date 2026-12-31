@@ -9,5 +9,11 @@ public enum RateCategory {
     FRAUD_ANALYTICS,
     RECONCILIATION_ANALYTICS,
     NOTIFICATION_READ,
-    NOTIFICATION_UPDATE
+    NOTIFICATION_UPDATE,
+    /** Requests about the session itself. */
+    DEMO_SESSION,
+    /** New workspaces for one address. */
+    DEMO_LAUNCH,
+    /** New workspaces within one session. */
+    DEMO_RESET
 }

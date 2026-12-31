@@ -30,7 +30,8 @@ class UnnamedDependenciesTest {
 
             HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(
                     "http://127.0.0.1:%s/api/v1/payments".formatted(
-                            gateway.getEnvironment().getProperty("local.server.port")))).build(),
+                            gateway.getEnvironment().getProperty("local.server.port"))))
+                    .header("X-Development-Access", "true").build(),
                     BodyHandlers.ofString());
 
             assertThat(response.statusCode()).isEqualTo(503);

@@ -61,6 +61,19 @@ class RedisOutageIT {
         }
     }
 
+    /** A session cannot be checked either, and nobody becomes somebody else because of that. */
+    @Test
+    void visitorsGetNothingWithoutRedis() {
+        try (TestGateway gateway = TestGateway.start(redis, downstream, "--LOCAL_DEVELOPMENT_ACCESS=false")) {
+            redis.stop();
+            gateway.anonymously("GET", "/api/v1/payments", null, "Cookie", "__Host-payengine-session=" + "A".repeat(43),
+                    "X-Development-Access", "true").assertProblem(503, "SESSION_STORE_UNAVAILABLE");
+            gateway.anonymously("POST", "/api/v1/demo/sessions", null, "Idempotency-Key", ID)
+                    .assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
+            assertThat(downstream.requests()).isEmpty();
+        }
+    }
+
     /** The worst case: the connection exists, but no answer comes. */
     @Test
     void frozenRedisDelaysRequestsOnlyBriefly() {

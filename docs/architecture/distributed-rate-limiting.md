@@ -80,22 +80,24 @@ and has no other effect.
 
 ## Who is a client
 
-The address at the other end of the network connection identifies a client:
+A visitor with a [session](demo-workspaces.md) is a client, whatever the address is. For everybody else, and for new
+sessions, the address at the other end of the network connection identifies a client:
 
 - This computer is one client, whether as `127.0.0.1` or `::1`.
 - An IPv4 address is one client.
 - An IPv6 network (`/64`) is one client, because one computer can use all of its addresses.
 
-`X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `X-User-Id`, `X-Account-Id` and `X-Client-Id` are ignored. Anyone
-could send a new value with every request and would never be limited.
+`X-Real-IP`, `Forwarded`, `X-User-Id`, `X-Account-Id` and `X-Client-Id` are ignored, and by default
+`X-Forwarded-For` as well. Anyone could send a new value with every request and would never be limited.
 
 An address is not a person. Everybody behind the same router shares a quota, and somebody with many
 addresses has many. The quotas stop a program that runs wild and simple abuse, but not an attack from
 many computers. They do not replace authentication.
 
-Behind a reverse proxy, all clients would look like one. The gateway does not support this yet. It would
-need another `ClientIdentityResolver` that trusts a header only on connections from the proxy itself, or
-that uses the verified user after a login.
+Behind a reverse proxy, all clients would look like one. `GATEWAY_TRUSTED_PROXIES` lists the addresses or
+networks of such proxies. Only if the request comes from one of them, the gateway reads `X-Forwarded-For`, from its end:
+the last address that is not a proxy's is the client. Whatever a client has written there itself comes before and is
+ignored.
 
 ## Without Redis
 

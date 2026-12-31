@@ -28,7 +28,10 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A gateway on a free port, and a client that talks to it as a browser or program would. */
+/**
+ * A gateway on a free port, and a client that talks to it as a browser or program would. It uses the
+ * development workspace, except for {@link #anonymously}.
+ */
 public final class TestGateway implements AutoCloseable {
 
     public static final String ORIGIN = "http://localhost:5173";
@@ -104,6 +107,16 @@ public final class TestGateway implements AutoCloseable {
     }
 
     public CompletableFuture<HttpResponse<String>> sendAsync(String method, String path, String body,
+            String... headers) {
+        return sendAnonymously(method, path, body, with(headers, "X-Development-Access", "true"));
+    }
+
+    /** Only with the given headers, like somebody whom the gateway does not know. */
+    public Response anonymously(String method, String path, String body, String... headers) {
+        return new Response(sendAnonymously(method, path, body, headers).join());
+    }
+
+    public CompletableFuture<HttpResponse<String>> sendAnonymously(String method, String path, String body,
             String... headers) {
         BodyPublisher content = body == null ? BodyPublishers.noBody() : BodyPublishers.ofString(body);
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port() + path))

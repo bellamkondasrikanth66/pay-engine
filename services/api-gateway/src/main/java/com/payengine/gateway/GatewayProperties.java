@@ -17,12 +17,14 @@ import org.springframework.util.unit.DataSize;
  *
  * @param localDevelopment whether requests from this computer may use the development workspace
  * @param serviceSecret what the gateway proves its identity to the services with
+ * @param trustedProxies addresses or networks whose {@code X-Forwarded-For} header is believed
  */
 @ConfigurationProperties("payengine.gateway")
 public record GatewayProperties(
         boolean localDevelopment,
         String serviceSecret,
         List<String> allowedOrigins,
+        List<String> trustedProxies,
         DataSize maxRequestSize,
         Duration requestBodyTimeout,
         Map<DownstreamService, Service> services,
@@ -42,6 +44,7 @@ public record GatewayProperties(
                     () -> "payengine.gateway.allowed-origins must list single origins such as "
                             + "http://localhost:5173, but contains " + origin);
         }
+        trustedProxies = trustedProxies == null ? List.of() : trustedProxies;
         for (DownstreamService service : DownstreamService.values()) {
             Assert.isTrue(services.containsKey(service), () -> "payengine.gateway.services lacks " + service);
         }

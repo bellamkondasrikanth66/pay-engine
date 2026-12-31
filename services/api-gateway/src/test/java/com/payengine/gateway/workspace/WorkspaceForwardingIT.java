@@ -39,6 +39,18 @@ class WorkspaceForwardingIT {
         try (TestGateway gateway = TestGateway.start(redis, downstream, "--LOCAL_DEVELOPMENT_ACCESS=false")) {
             gateway.get("/api/v1/payments").assertProblem(401, "SESSION_REQUIRED");
             gateway.pay("key").assertProblem(401, "SESSION_REQUIRED");
+            gateway.get("/api/v1/unknown").assertProblem(401, "SESSION_REQUIRED");
+        }
+        assertThat(downstream.requests()).isEmpty();
+    }
+
+    /** A visitor without a session must not see the development data by accident. */
+    @Test
+    void developmentWorkspaceHasToBeAskedFor() {
+        try (TestGateway gateway = TestGateway.start(redis, downstream)) {
+            gateway.anonymously("GET", "/api/v1/payments", null).assertProblem(401, "SESSION_REQUIRED");
+            gateway.get("/api/v1/payments", "X-Forwarded-For", "203.0.113.7").assertProblem(401, "SESSION_REQUIRED");
+            gateway.get("/api/v1/payments", "Via", "1.1 proxy").assertProblem(401, "SESSION_REQUIRED");
         }
         assertThat(downstream.requests()).isEmpty();
     }

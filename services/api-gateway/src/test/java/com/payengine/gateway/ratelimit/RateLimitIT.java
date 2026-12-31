@@ -9,10 +9,12 @@ import com.payengine.gateway.GatewayProperties;
 import com.payengine.gateway.route.ApprovedEndpoint;
 import com.payengine.gateway.route.ApprovedEndpoints;
 import com.payengine.gateway.support.Downstream;
+import com.payengine.gateway.support.Registry;
 import com.payengine.gateway.support.TestGateway;
 import com.payengine.gateway.support.TestGateway.Response;
 import com.payengine.gateway.support.TestRedis;
 import com.payengine.gateway.support.TestRedis.Bucket;
+import com.payengine.gateway.support.Visitor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,7 +78,7 @@ class RateLimitIT {
     }
 
     @ParameterizedTest
-    @EnumSource(RateCategory.class)
+    @EnumSource(mode = EnumSource.Mode.MATCH_NONE, names = "DEMO_.*")
     void burstIsTheMostThatIsPossibleAtOnce(RateCategory category) {
         GatewayProperties.Quota quota = gateway.bean(GatewayProperties.class).rateLimits().get(category);
         request(category);
@@ -132,7 +134,7 @@ class RateLimitIT {
 
         request(RateCategory.PAYMENT_CREATION).assertProblem(429, "RATE_LIMIT_EXCEEDED");
         for (RateCategory other : RateCategory.values()) {
-            if (other != RateCategory.PAYMENT_CREATION) {
+            if (other != RateCategory.PAYMENT_CREATION && !other.name().startsWith("DEMO_")) {
                 assertThat(request(other).status()).as(other.name()).isEqualTo(200);
             }
         }
@@ -156,10 +158,11 @@ class RateLimitIT {
     /** Changing addresses, users or URLs would otherwise be an easy way to get new quotas. */
     @Test
     void nothingThatAClientWritesChangesItsQuota() {
+        Visitor visitor = Visitor.with(gateway, new Registry(downstream), UUID.randomUUID());
         Set<String> remaining = new HashSet<>();
         for (String header : List.of("X-Forwarded-For", "X-Real-IP", "Forwarded", "X-User-Id", "X-Account-Id",
                 "X-Client-Id", "True-Client-IP")) {
-            Response response = gateway.get("/api/v1/fraud/alerts?page=" + header, header,
+            Response response = visitor.send("GET", "/api/v1/fraud/alerts?page=" + header, null, header,
                     header.equals("Forwarded") ? "for=203.0.113.9" : "203.0.113.9");
             remaining.add(response.header("X-RateLimit-Remaining"));
         }

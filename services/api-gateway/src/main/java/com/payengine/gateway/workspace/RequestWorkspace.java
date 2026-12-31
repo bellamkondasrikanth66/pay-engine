@@ -8,14 +8,14 @@ import org.springframework.web.server.ServerWebExchange;
 public final class RequestWorkspace {
 
     /** The same constant as in the services. It owns all records that do not belong to a visitor. */
-    static final UUID DEVELOPMENT = UUID.fromString("00000000-0000-0000-0000-00000000de00");
+    public static final UUID DEVELOPMENT = UUID.fromString("00000000-0000-0000-0000-00000000de00");
 
     private static final String ATTRIBUTE = RequestWorkspace.class.getName();
 
     private RequestWorkspace() {
     }
 
-    static void set(ServerWebExchange exchange, UUID workspaceId) {
+    public static void set(ServerWebExchange exchange, UUID workspaceId) {
         exchange.getAttributes().put(ATTRIBUTE, workspaceId);
     }
 

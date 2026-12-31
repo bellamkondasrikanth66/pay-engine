@@ -44,6 +44,12 @@ payengine:
     service-secret: ${API_GATEWAY_SERVICE_SECRET:}
     # Websites whose pages may call the gateway.
     allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:5173}
+    # Reverse proxies in front of the gateway, as addresses or networks. Only these may say which
+    # address a visitor has. Without them, all visitors behind a proxy would share their limits.
+    trusted-proxies: ${GATEWAY_TRUSTED_PROXIES:}
+    sessions:
+      # Browsers then send the session over HTTPS only. It can be off on this computer alone.
+      secure-cookie: ${SESSION_COOKIE_SECURE:true}
     max-request-size: 16KB
     # How long a client may take to send its request body.
     request-body-timeout: 10s
@@ -99,9 +105,12 @@ payengine:
       reconciliation-analytics: {requests: 30, per: 1m, burst: 10}
       notification-read: {requests: 120, per: 1m, burst: 30}
       notification-update: {requests: 60, per: 1m, burst: 20}
+      demo-session: {requests: 180, per: 1m, burst: 60}
+      demo-launch: {requests: "${DEMO_LAUNCHES_PER_HOUR:5}", per: 1h, burst: "${DEMO_LAUNCHES_PER_HOUR:5}"}
+      demo-reset: {requests: "${DEMO_RESETS_PER_HOUR:3}", per: 1h, burst: "${DEMO_RESETS_PER_HOUR:3}"}
 
 server:
-  # There is no authentication yet, so the gateway answers this computer only.
+  # On a server, only a reverse proxy with HTTPS should reach the gateway.
   address: ${API_GATEWAY_ADDRESS:127.0.0.1}
   port: ${API_GATEWAY_PORT:8080}
   # Headers can never change the address that rate limits are based on.

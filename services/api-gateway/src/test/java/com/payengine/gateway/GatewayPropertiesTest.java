@@ -26,4 +26,18 @@ class GatewayPropertiesTest {
         assertThatThrownBy(() -> gateway.run("--server.port=0", "--payengine.gateway." + setting).close())
                 .hasStackTraceContaining(message);
     }
+
+    /** None of them binds to the public address, because the check comes first. */
+    @ParameterizedTest
+    @CsvSource({"--LOCAL_DEVELOPMENT_ACCESS=true, LOCAL_DEVELOPMENT_ACCESS=true opens",
+            "--SESSION_COOKIE_SECURE=false, SESSION_COOKIE_SECURE=false lets"})
+    void settingsForDevelopmentAreRefusedOnAServer(String setting, String message) {
+        SpringApplicationBuilder gateway = new SpringApplicationBuilder(ApiGatewayApplication.class);
+        String[] arguments = setting.contains("DEVELOPMENT")
+                ? new String[] {"--server.port=0", "--API_GATEWAY_ADDRESS=0.0.0.0", setting}
+                : new String[] {"--server.port=0", "--API_GATEWAY_ADDRESS=0.0.0.0", "--LOCAL_DEVELOPMENT_ACCESS=false",
+                        setting};
+
+        assertThatThrownBy(() -> gateway.run(arguments).close()).hasStackTraceContaining(message);
+    }
 }

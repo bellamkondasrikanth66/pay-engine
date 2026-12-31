@@ -31,7 +31,7 @@ flowchart LR
 
 The gateway uses Spring Cloud Gateway on Netty. A few threads serve all requests and never wait, so
 a slow service does not hold up requests to the others. It has no database and no business rules, and
-does not cache anything. The only shared state is the rate limits in Redis.
+does not cache anything. The only shared state is the rate limits and the visitors' sessions in Redis.
 
 ## Path of a request
 
@@ -40,9 +40,16 @@ flowchart TB
     A["Request"] --> CID["Accept or create the correlation ID"]
     CID --> CORS{"Origin approved?"}
     CORS -->|"no"| E403["403"]
-    CORS -->|"yes"| ROUTE{"Endpoint approved?"}
+    CORS -->|"yes"| SESSION{"Session, or local development?"}
+    SESSION -->|"no"| E401["401"]
+    SESSION -->|"Redis does not answer"| E503C["503"]
+    SESSION -->|"yes"| CSRF{"Change with the right token?"}
+    CSRF -->|"no"| E403B["403"]
+    CSRF -->|"yes"| ROUTE{"Endpoint approved?"}
     ROUTE -->|"no"| E404["404 or 405"]
-    ROUTE -->|"yes"| BODY{"Complete JSON body, at most 16 KB?"}
+    ROUTE -->|"yes"| WS{"Current workspace, and ready?"}
+    WS -->|"no"| E409["409"]
+    WS -->|"yes"| BODY{"Complete JSON body, at most 16 KB?"}
     BODY -->|"no"| E413["408, 413 or 415"]
     BODY -->|"yes"| RATE{"Token left?"}
     RATE -->|"no"| E429["429"]
@@ -54,7 +61,7 @@ flowchart TB
     SEND -->|"no answer"| E502["502 or 504"]
 ```
 
-Everything that can refuse a request comes before it is sent. A `403`, `404`, `405`, `408`, `413`,
+Everything that can refuse a request comes before it is sent. A `401`, `403`, `404`, `405`, `408`, `413`,
 `415`, `429` or `503` of the gateway therefore always means that no service has seen the request.
 
 ## Allowlist
@@ -142,8 +149,8 @@ are already in progress, because the services never call each other through the 
 ## Browsers
 
 Only pages of the origins in `GATEWAY_ALLOWED_ORIGINS` may use the gateway. Patterns and `*` are refused
-at startup. Credentials are not allowed, because there are none. A request from any other origin gets
-`403` before it is forwarded. This matters for a local system: without it, any website that the user
+at startup. A page from another origin than the gateway can never use a visitor's cookie. The frontend is
+served under the same origin as the API. A request from any other origin gets `403` before it is forwarded. This matters for a local system: without it, any website that the user
 visits could send payments to `localhost`.
 
 This protects users of browsers. Other programs can send any `Origin` header.
@@ -155,6 +162,11 @@ This protects users of browsers. Other programs can send any `Origin` header.
 | `API_GATEWAY_PORT`              | `8080`                  | Port                                             |
 | `API_GATEWAY_ADDRESS`           | `127.0.0.1`             | Address to listen on. See the next section first |
 | `GATEWAY_ALLOWED_ORIGINS`       | `http://localhost:5173` | Origins, separated by commas                     |
+| `GATEWAY_TRUSTED_PROXIES`       | none                    | Proxies whose `X-Forwarded-For` header is used   |
+| `SESSION_COOKIE_SECURE`         | `true`                  | Off only on this computer, for HTTP              |
+| `API_GATEWAY_SERVICE_SECRET`    | none, required          | Proves the gateway's identity to the services    |
+| `LOCAL_DEVELOPMENT_ACCESS`      | `false`                 | Opens the development workspace on this computer |
+| `DEMO_LAUNCHES_PER_HOUR`, `DEMO_RESETS_PER_HOUR` | `5`, `3` | [Limits for visitors](../adr/032-demo-limits.md) |
 | `*_SERVICE_URL`                 | `http://localhost:808x` | Address of each service                          |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_USER`, `REDIS_PASSWORD` | `localhost`, `6379`, `gateway`, none | Redis    |
 
@@ -164,19 +176,21 @@ values stop the gateway at startup.
 
 ## Known limitations
 
-- **There is no authentication and no authorization.** Every client can read every account and pay from
-  it. Rate limits do not change that.
-- Someone who can reach the services can bypass the gateway. They only listen on `127.0.0.1`, so that is
-  every program and user of the same computer, but nobody in its network.
+- **Visitors are anonymous.** A session separates them from each other, but within a workspace everybody who has
+  the session can do everything that the demo offers. There are no user accounts and no roles for customers.
+- With `LOCAL_DEVELOPMENT_ACCESS=true`, every program and user of the same computer can read and change the
+  development workspace.
 - The fraud alerts name the rules that a payment triggered and their points. That is for a demonstration
   dashboard. The gateway cannot tell an analyst from a customer.
 - Each gateway instance has its own circuit breakers and finds out by itself that a service is down.
-- Clients behind the same address [share a quota](distributed-rate-limiting.md#who-is-a-client).
+- Before they have a session, visitors behind the same address
+  [share a quota](distributed-rate-limiting.md#who-is-a-client).
 
 ## Internal services stay private
 
-The six services behind the gateway trust whoever reaches them, and the ledger's internal API can deposit
-money. That is why they only accept connections from the same computer. `SERVICE_ADDRESS` changes the address
+The six services behind the gateway ask every caller for [a secret](../adr/027-authenticated-service-calls.md).
+The secrets travel unencrypted, so the network between the services has to be private. By default they only accept
+connections from the same computer. `SERVICE_ADDRESS` changes the address
 of all six, and `API_GATEWAY_ADDRESS` that of the gateway.
 
 | Where they run                          | `SERVICE_ADDRESS`                | Rule                                               |
@@ -192,12 +206,14 @@ There is no deployment configuration yet. These rules apply to the one that will
 
 ## Before a public deployment
 
-PayEngine is not built for the public internet. At least these things would have to change first:
+The [demo workspaces](demo-workspaces.md) make it possible to let anonymous visitors in. There is no deployment yet,
+and at least these things are still missing for one:
 
-1. Authentication of clients, and a check in each service that an account belongs to its user.
-2. Separate access for analysts and operators, and no fraud or reconciliation data for customers.
-3. A private network, so that only the gateway can reach the services, Redis, Kafka and PostgreSQL. See
+1. A reverse proxy with HTTPS that serves the frontend and the gateway under one origin, and its address in
+   `GATEWAY_TRUSTED_PROXIES`.
+2. A private network, so that only the gateway can reach the services, Redis, Kafka and PostgreSQL. See
    [Internal services stay private](#internal-services-stay-private).
+3. Real secrets, `LOCAL_DEVELOPMENT_ACCESS` and `OPERATOR_MODE_ENABLED` off, and `SESSION_COOKIE_SECURE` on.
 4. TLS for clients, and encryption and credentials between gateway, services and Redis.
 5. A trusted proxy with a [client identity](distributed-rate-limiting.md#who-is-a-client) that cannot be
    forged, or quotas for each user.

@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -80,6 +83,24 @@ public final class TestRedis implements AutoCloseable {
 
     public static String key(RateCategory category) {
         return "payengine:rate-limit:" + category.name().toLowerCase(Locale.ROOT) + ":loopback";
+    }
+
+    /** Redis contains only the hash of a token. */
+    public boolean hasSession(String token) {
+        return !connection().sync().hmget("payengine:session:" + hash(token), "workspace").getFirst().isEmpty();
+    }
+
+    public String readSession(String token, String field) {
+        return connection().sync().hmget("payengine:session:" + hash(token), field).getFirst().getValue();
+    }
+
+    private static String hash(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes()));
+        }
+        catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     /** @return the units left and the time, in milliseconds, at which they were calculated */

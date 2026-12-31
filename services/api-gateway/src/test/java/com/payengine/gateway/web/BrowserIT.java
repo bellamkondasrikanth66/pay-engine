@@ -70,7 +70,7 @@ class BrowserIT {
     @ParameterizedTest
     @CsvSource({"https://evil.example, POST, content-type", "http://localhost:5174, POST, content-type",
             "https://localhost:5173, POST, content-type", "null, POST, content-type",
-            "http://localhost:5173, DELETE, content-type", "http://localhost:5173, POST, authorization",
+            "http://localhost:5173, PUT, content-type", "http://localhost:5173, POST, authorization",
             "http://localhost:5173, POST, x-operator"})
     void everythingElseIsRefusedInAdvance(String origin, String method, String headers) {
         Response preflight = preflight(origin, method, "/api/v1/payments", headers);
@@ -129,7 +129,7 @@ class BrowserIT {
     void sizeOfAStreamedRequestIsLimitedToo() throws Exception {
         HttpResponse<String> response = gateway.send(HttpRequest.newBuilder(
                 URI.create("http://127.0.0.1:" + gateway.port() + "/api/v1/payments"))
-                .header("Content-Type", "application/json")
+                .header("Content-Type", "application/json").header("X-Development-Access", "true")
                 .POST(BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(new byte[40_000]))));
 
         new Response(response).assertProblem(413, "CONTENT_TOO_LARGE");
@@ -139,8 +139,8 @@ class BrowserIT {
     @Test
     void incompleteRequestIsNeverForwarded() throws Exception {
         try (Socket socket = new Socket("127.0.0.1", gateway.port())) {
-            socket.getOutputStream().write(("POST /api/v1/payments HTTP/1.1\r\nHost: x\r\nConnection: close\r\n"
-                    + "Content-Type: application/json\r\nContent-Length: 500\r\n\r\n{\"amount\": 1").getBytes());
+            socket.getOutputStream().write(("POST /api/v1/payments HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
+                    + "X-Development-Access: true\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{\"amount\": 1").getBytes());
 
             assertThat(new String(socket.getInputStream().readAllBytes())).startsWith("HTTP/1.1 408")
                     .contains("REQUEST_TIMEOUT");
