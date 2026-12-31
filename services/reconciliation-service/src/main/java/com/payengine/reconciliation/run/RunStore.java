@@ -19,6 +19,7 @@ import com.payengine.reconciliation.projection.PaymentSnapshot;
 import com.payengine.reconciliation.projection.Projections;
 import com.payengine.reconciliation.projection.Subject;
 import com.payengine.reconciliation.verification.Outcome;
+import com.payengine.workspace.WorkspaceContext;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
@@ -64,7 +65,7 @@ class RunStore {
     }
 
     /**
-     * Requests a run unless another one is active.
+     * Requests a run unless another one is active in this workspace.
      *
      * @param operator null for the schedule
      * @param unlessSince does nothing if there is already such a run since this time; null for
@@ -83,7 +84,7 @@ class RunStore {
                 WHERE CAST(:unlessSince AS timestamptz) IS NULL OR NOT EXISTS (
                     SELECT FROM reconciliation_runs
                     WHERE created_at > :unlessSince AND (run_type = :type OR run_type = 'FULL'))
-                ON CONFLICT ((TRUE)) WHERE status IN ('REQUESTED', 'RUNNING', 'INTERRUPTED') DO NOTHING
+                ON CONFLICT (workspace_id) WHERE status IN ('REQUESTED', 'RUNNING', 'INTERRUPTED') DO NOTHING
                 RETURNING id
                 """)
                 .param("type", type.name())
@@ -97,11 +98,11 @@ class RunStore {
     }
 
     /**
-     * Takes the active run if nobody works on it. A lease that expired counts as a failed
-     * attempt, so a run that makes its worker crash does not go on forever.
+     * Takes an active run of any workspace that nobody works on. A lease that expired counts as a
+     * failed attempt, so a run that makes its worker crash does not go on forever.
      */
     public Optional<ReconciliationRun> claim() {
-        return jdbc.sql("""
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("""
                 UPDATE reconciliation_runs
                 SET failed_attempts = failed_attempts + CASE status WHEN 'RUNNING' THEN 1 ELSE 0 END,
                     status = 'RUNNING', lease_owner = gen_random_uuid(), lease_until = :until,
@@ -111,12 +112,14 @@ class RunStore {
                     WHERE status = 'REQUESTED'
                        OR status = 'INTERRUPTED' AND next_attempt_at <= :now
                        OR status = 'RUNNING' AND lease_until <= :now
+                    ORDER BY COALESCE(lease_until, next_attempt_at, created_at)
+                    LIMIT 1
                     FOR UPDATE SKIP LOCKED)
                 RETURNING *
                 """)
                 .param("now", utc(now()))
                 .param("until", utc(now().plus(properties.leaseDuration())))
-                .query(ReconciliationRun::from).optional();
+                .query(ReconciliationRun::from).optional());
     }
 
     /** @throws LeaseLostException if another worker has taken over */

@@ -5,6 +5,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -23,5 +25,6 @@ import org.springframework.context.annotation.Import;
         "OPERATOR_PASSWORD=" + ReconciliationTestClient.OPERATOR_PASSWORD})
 @AutoConfigureMockMvc
 @Import({TestInfrastructure.class, EventStream.class, ReconciliationTestClient.class})
+@ExtendWith(InDevelopmentWorkspace.class)
 public @interface IntegrationTest {
 }

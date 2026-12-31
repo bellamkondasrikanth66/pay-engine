@@ -21,6 +21,7 @@ import com.payengine.reconciliation.source.SourceUnavailableException;
 import com.payengine.reconciliation.verification.Judgement;
 import com.payengine.reconciliation.verification.Outcome;
 import com.payengine.reconciliation.verification.Verifier;
+import com.payengine.workspace.WorkspaceContext;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
@@ -65,11 +66,12 @@ class RunWorker {
         this.metrics = metrics;
     }
 
-    /** Starts or continues the active run, unless another worker has it. */
+    /** Starts or continues one run that no other worker has. */
     void work() {
         Optional<ReconciliationRun> claimed = store.claim();
         if (claimed.isPresent()) {
-            try (CorrelationId.Scope scope = CorrelationId.use(claimed.get().correlationId())) {
+            try (CorrelationId.Scope scope = CorrelationId.use(claimed.get().correlationId());
+                    WorkspaceContext.Scope workspace = WorkspaceContext.use(claimed.get().workspaceId())) {
                 execute(claimed.get());
             }
         }

@@ -9,6 +9,7 @@ import java.util.UUID;
 /** A run as it is stored. */
 record ReconciliationRun(
         UUID id,
+        UUID workspaceId,
         RunType type,
         RunTrigger trigger,
         String requestedBy,
@@ -44,6 +45,7 @@ record ReconciliationRun(
         String result = row.getString("result");
         return new ReconciliationRun(
                 row.getObject("id", UUID.class),
+                row.getObject("workspace_id", UUID.class),
                 RunType.valueOf(row.getString("run_type")),
                 RunTrigger.valueOf(row.getString("triggered_by")),
                 row.getString("requested_by"),

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.payengine.reconciliation.projection.Subject.Type;
+import com.payengine.workspace.WorkspaceContext;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -42,11 +43,12 @@ public class VerificationQueue {
 
     /**
      * Takes the subject that has been due for the longest time. It becomes due again after the
-     * given time, unless it is removed before, so nothing is lost if the worker stops.
+     * given time, unless it is removed before, so nothing is lost if the worker stops. Looks in all
+     * workspaces.
      */
     public Optional<Claim> claimNext(Duration time) {
         Instant now = clock.instant();
-        return jdbc.sql("""
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("""
                 UPDATE verification_queue
                 SET due_at = :dueAgain, attempts = attempts + 1, ticket = gen_random_uuid()
                 WHERE (subject_type, subject_id) = (
@@ -55,15 +57,16 @@ public class VerificationQueue {
                     ORDER BY due_at, subject_id
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
-                RETURNING subject_type, subject_id, attempts, ticket
+                RETURNING subject_type, subject_id, workspace_id, attempts, ticket
                 """)
                 .param("now", utc(now))
                 .param("dueAgain", utc(now.plus(time)))
                 .query((row, number) -> new Claim(
                         new Subject(Type.valueOf(row.getString("subject_type")),
                                 row.getObject("subject_id", UUID.class)),
-                        row.getInt("attempts"), row.getObject("ticket", UUID.class)))
-                .optional();
+                        row.getObject("workspace_id", UUID.class), row.getInt("attempts"),
+                        row.getObject("ticket", UUID.class)))
+                .optional());
     }
 
     /** Has no effect if the subject changed again after it was claimed. */
@@ -92,6 +95,6 @@ public class VerificationQueue {
         return time.atOffset(ZoneOffset.UTC);
     }
 
-    public record Claim(Subject subject, int attempts, UUID ticket) {
+    public record Claim(Subject subject, UUID workspaceId, int attempts, UUID ticket) {
     }
 }

@@ -87,7 +87,7 @@ class VerificationStore {
                 INSERT INTO ledger_integrity AS stored (evidence_at, consistent, accounts_checked,
                     transactions_checked, system_funding, customer_liabilities, currency)
                 VALUES (:evidenceAt, :consistent, :accounts, :transactions, :funding, :liabilities, :currency)
-                ON CONFLICT (id) DO UPDATE
+                ON CONFLICT (id, workspace_id) DO UPDATE
                 SET evidence_at = excluded.evidence_at, consistent = excluded.consistent,
                     accounts_checked = excluded.accounts_checked,
                     transactions_checked = excluded.transactions_checked, system_funding = excluded.system_funding,

@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 
 import com.payengine.reconciliation.correlation.CorrelationId;
 import com.payengine.reconciliation.event.EventReader.Event;
+import com.payengine.workspace.WorkspaceContext;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +46,8 @@ class EventListener {
     private <T> void handle(Source source, ConsumerRecord<byte[], byte[]> record, Function<byte[], Event<T>> read,
             Predicate<Event<T>> handle) {
         Event<T> event = read.apply(record.value());
-        try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId())) {
+        try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId());
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT)) {
             boolean duplicate = !handle.test(event);
             (duplicate ? metrics.duplicates(source) : metrics.consumed(source)).increment();
             log.atInfo()

@@ -8,6 +8,7 @@ import com.payengine.reconciliation.correlation.CorrelationId;
 import com.payengine.reconciliation.projection.VerificationQueue;
 import com.payengine.reconciliation.projection.VerificationQueue.Claim;
 import com.payengine.reconciliation.source.SourceUnavailableException;
+import com.payengine.workspace.WorkspaceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,15 +39,21 @@ public class VerificationWorker {
     public void verifyDueSubjects() {
         for (int i = 0; i < properties.batchSize(); i++) {
             Optional<Claim> claim = queue.claimNext(properties.claimDuration());
-            if (claim.isEmpty() || !verify(claim.get())) {
+            if (claim.isEmpty()) {
                 return;
+            }
+            try (CorrelationId.Scope scope = CorrelationId.use(CorrelationId.current());
+                    WorkspaceContext.Scope workspace = WorkspaceContext.use(claim.get().workspaceId())) {
+                if (!verify(claim.get())) {
+                    return;
+                }
             }
         }
     }
 
     /** @return false if a service is unavailable, so that trying more subjects makes no sense */
     private boolean verify(Claim claim) {
-        try (CorrelationId.Scope scope = CorrelationId.use(CorrelationId.current())) {
+        try {
             Instant recheckAt = verifier.check(claim.subject()).recheckAt();
             if (recheckAt == null) {
                 queue.remove(claim);

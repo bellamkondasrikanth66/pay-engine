@@ -23,6 +23,7 @@ import java.util.function.Predicate;
 
 import com.payengine.reconciliation.projection.LedgerSnapshot;
 import com.payengine.reconciliation.projection.PaymentSnapshot;
+import com.payengine.workspace.WorkspaceContext;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import tools.jackson.databind.json.JsonMapper;
@@ -118,9 +119,14 @@ public class SourceStub {
         answers.put(path, body);
     }
 
-    /** Runs once, just before the next request whose path contains the text is answered. */
+    /** Runs once, just before the next request whose path contains the text is answered, in the test's workspace. */
     public void beforeAnswer(String path, Runnable action) {
-        beforeAnswer.put(path, action);
+        UUID workspace = WorkspaceContext.current();
+        beforeAnswer.put(path, () -> {
+            try (WorkspaceContext.Scope scope = WorkspaceContext.use(workspace)) {
+                action.run();
+            }
+        });
     }
 
     /** Replaces fields of the ledger's answer about its own consistency. */

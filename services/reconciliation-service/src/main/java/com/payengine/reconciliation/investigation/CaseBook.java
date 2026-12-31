@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit;
 import com.payengine.reconciliation.finding.Finding;
 import com.payengine.reconciliation.finding.FindingChange;
 import com.payengine.reconciliation.finding.FindingListener;
+import com.payengine.workspace.WorkspaceContext;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -28,7 +29,8 @@ class CaseBook implements FindingListener {
         this.cases = cases;
         this.history = history;
         this.clock = clock;
-        Gauge.builder("payengine.reconciliation.cases.open", cases, CaseRepository::countOpen)
+        Gauge.builder("payengine.reconciliation.cases.open", cases,
+                        repository -> WorkspaceContext.acrossAll(repository::countOpen))
                 .description("Cases that are neither resolved nor acknowledged").register(metrics);
     }
 
