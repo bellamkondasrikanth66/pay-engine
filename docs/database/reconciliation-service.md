@@ -15,6 +15,8 @@ erDiagram
     reconciliation_findings ||--|| investigation_cases : "is handled in"
     investigation_cases ||--|{ case_history : "remembers"
     operator_actions |o--o| case_history : "caused"
+    test_runs ||--|{ test_run_postings : "has posted"
+    test_run_postings |o--o{ reconciliation_findings : "proves origin of"
 
     payment_snapshots {
         uuid payment_id PK
@@ -97,6 +99,8 @@ erDiagram
         uuid item_id UK
         varchar severity
         varchar status
+        varchar category "generated"
+        uuid test_run_id FK "null without proof"
         varchar expected_value
         varchar observed_value
         varchar evidence
@@ -146,6 +150,27 @@ erDiagram
         timestamptz occurred_at
     }
 
+    test_runs {
+        uuid id PK
+        varchar test_class
+        varchar source_commit
+        varchar report_name
+        varchar report_sha256 UK
+        timestamptz started_at
+        timestamptz finished_at
+        varchar registered_by
+        timestamptz registered_at
+    }
+
+    test_run_postings {
+        uuid test_run_id PK, FK
+        uuid transaction_id PK
+        uuid reference_id
+        varchar transaction_type
+        timestamptz logged_at
+        jsonb log_line
+    }
+
     reconciliation_runs {
         uuid id PK
         varchar run_type
@@ -183,6 +208,8 @@ would be an error in the ledger, and this service has to be able to store what i
 | `scanned_by_run`             | Shows which records a full scan did not return                                |
 | `ticket`                     | Changes with every event, so a worker removes only what it has really verified |
 | `root_id`                    | Findings about the same money, which is then counted only once                |
+| `category`                   | Generated from type, status and `test_run_id`, so it always fits them         |
+| `log_line`                   | The original line of the report, which proves the other columns               |
 | `phase`, `phase_cursor`      | Where an interrupted run continues                                            |
 
 ## Rules enforced by the database
@@ -193,19 +220,24 @@ would be an error in the ledger, and this service has to be able to store what i
 | A difference has one finding, however often it is seen           | `uq_reconciliation_findings_identity`              |
 | Every finding has exactly one case                               | `uq_investigation_cases_finding` and the deferred trigger `tr_finding_has_case` |
 | A case is resolved exactly while its finding is                  | Deferred trigger `tr_case_follows_evidence`        |
-| Only an exactly reversed transfer or its reversal is acknowledged | `ck_reconciliation_findings_acknowledged`         |
-| An acknowledgement needs a recorded operator action              | Deferred trigger `tr_case_follows_evidence`        |
+| Only an exactly reversed transfer, its reversal or a proven test artifact is acknowledged | `ck_reconciliation_findings_acknowledged` |
+| A test artifact is an inconclusive ledger transaction            | `ck_reconciliation_findings_acknowledged`          |
+| The report of the test run names exactly this transaction        | `fk_reconciliation_findings_test_run`              |
+| An acknowledgement needs a recorded operator action of its own kind | Deferred trigger `tr_case_follows_evidence`     |
 | Only one run is active                                           | `ux_reconciliation_runs_one_active`                |
 | Every examined record is counted with exactly one outcome        | `ck_reconciliation_runs_counts`                    |
 | A run with gaps, open findings or undecided records is never `CLEAN` | `ck_reconciliation_runs_result`                |
-| Case history and operator actions never change                   | Triggers that reject `UPDATE`, `DELETE` and `TRUNCATE` |
+| Case history, operator actions and test runs never change        | Triggers that reject `UPDATE`, `DELETE` and `TRUNCATE` |
 
 ## Logins
 
 | Login                    | Used for            | Rights                                                                |
 | ------------------------ | ------------------- | --------------------------------------------------------------------- |
-| `reconciliation_owner`   | Flyway migrations   | Owns the database and its tables                                      |
-| `reconciliation_service` | Running the service | Read and insert. Update everything except history, actions and processed events. Delete only from the queue |
+| `reconciliation_owner`   | Flyway migrations, `register-test-run.sh` | Owns the database and its tables                |
+| `reconciliation_service` | Running the service | Read and insert. Update everything except history, actions and processed events. Delete only from the queue. Test runs can only be read |
+
+Only the owner can execute the function `register_test_run`, which reads the transactions from a
+report. The service, and therefore every operator, can use the proof but not create it.
 
 ## Indexes
 
@@ -217,6 +249,8 @@ would be an error in the ledger, and this service has to be able to store what i
 | `ix_payment_snapshots_run`, `ix_ledger_snapshots_run`        | The records of one run, in order                 |
 | `ix_verification_queue_due`                                  | The verification worker                          |
 | `ix_reconciliation_findings_status`, `ix_reconciliation_findings_payment`, `ix_reconciliation_findings_reference` | Lists of findings |
+| `ix_reconciliation_findings_category`                        | Lists by category, and the summary               |
+| `ix_test_run_postings_transaction`                           | Finding the test runs that name a transaction    |
 | `ix_investigation_cases_status`, `ix_case_history_case`      | Lists of cases, and one case's history           |
 
 ## Inspect the local database

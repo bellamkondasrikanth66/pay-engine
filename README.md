@@ -41,6 +41,7 @@ starts and reports its health but contains no business functionality yet.
 | Approving or rejecting held payments                      | Implemented |
 | Settling unknown outcomes with evidence from the ledger   | Implemented |
 | Reconciliation through events and complete scans          | Implemented |
+| Separate metrics for confirmed, inconclusive and acknowledged findings | Implemented |
 | Findings, investigation cases and permanent audit         | Implemented |
 | Local protection of operator functions                    | Implemented |
 | Gateway routing and rate limiting                         | Planned     |
@@ -153,6 +154,8 @@ Further reading:
 - [ADR 016: Independent financial reconciliation](docs/adr/016-independent-financial-reconciliation.md)
 - [ADR 017: Manual payment authorization](docs/adr/017-manual-payment-authorization.md)
 - [ADR 018: Historical reconciliation](docs/adr/018-historical-reconciliation.md)
+- [ADR 019: Verified test artifacts](docs/adr/019-verified-test-artifacts.md)
+- [ADR 020: Integration test isolation](docs/adr/020-integration-test-isolation.md)
 
 ## Services
 
@@ -239,7 +242,7 @@ account service:
 
 ```bash
 set -a; source .env; set +a
-./mvnw -pl services/account-service spring-boot:run
+./mvnw -pl services/account-service -am spring-boot:run
 ```
 
 Then start the ledger service in a second terminal:
@@ -260,14 +263,14 @@ The fraud service in a fourth. Without it, new payments wait and no money moves:
 
 ```bash
 set -a; source .env; set +a
-./mvnw -pl services/fraud-service spring-boot:run
+./mvnw -pl services/fraud-service -am spring-boot:run
 ```
 
 And the notification service in a fifth:
 
 ```bash
 set -a; source .env; set +a
-./mvnw -pl services/notification-service spring-boot:run
+./mvnw -pl services/notification-service -am spring-boot:run
 ```
 
 The reconciliation service, if you want one, in a sixth:
@@ -277,7 +280,7 @@ set -a; source .env; set +a
 ./mvnw -pl services/reconciliation-service -am spring-boot:run
 ```
 
-`-am` also builds the shared libraries, which the ledger, payment and reconciliation services need.
+`-am` also builds the shared libraries that a service needs.
 Flyway creates or updates each service's tables during startup. In another terminal:
 
 ```bash
@@ -338,7 +341,7 @@ Kafka kept and requests the runs that are due.
 The gateway needs no database or configuration yet:
 
 ```bash
-./mvnw -pl services/api-gateway spring-boot:run
+./mvnw -pl services/api-gateway -am spring-boot:run
 ```
 
 ### Build and test
@@ -348,20 +351,32 @@ The gateway needs no database or configuration yet:
 ```
 
 Docker must be running. The integration tests start their own temporary PostgreSQL and
-Kafka containers and never use the local development databases or topics.
+Kafka containers.
 
 | Command                                                     | Runs                                 |
 | ----------------------------------------------------------- | ------------------------------------ |
 | `./mvnw clean verify`                                       | Every test in every service          |
 | `./mvnw -pl services/payment-service -am verify`            | All tests of one service and the shared libraries |
 | `./mvnw -pl services/payment-service -am test`              | The unit tests only                  |
-| `./mvnw -pl services/notification-service verify`           | All tests of a service that uses no library |
 
 The payment service's integration tests replace the account, fraud and ledger services with
 local stubs, which can lose responses, refuse connections and answer slowly. They also
 cover crashes, restarts and several service instances sharing one database. Tests of events
 use a real broker, which they pause and make refuse messages. The reconciliation service's
 tests create differences between a stub of both services and their own temporary database.
+
+#### Tests never touch the development data
+
+This holds for Maven, for a single test in an IDE and for a shell in which `.env` is loaded:
+
+- Applications in tests ignore inherited environment variables.
+- A database, broker or service that a test does not name gets the address
+  `test-must-name-this-dependency.invalid` instead of the default on `localhost`.
+- This also applies to further instances that a test starts or restarts.
+
+In an IDE, import the whole project so that `libs/test-isolation` is on the test classpath. No run
+configuration or variable is needed. See
+[ADR 020](docs/adr/020-integration-test-isolation.md).
 
 ### Troubleshooting
 
@@ -376,7 +391,8 @@ tests create differences between a stub of both services and their own temporary
 | `405` when changing a fraud rule              | The fraud service runs without the [`local` profile](docs/api/fraud-service.md#change-a-rule). |
 | `503 ACCOUNT_SERVICE_UNAVAILABLE`             | The account service cannot be reached. Start it on port 8081.               |
 | A payment stays in `RETRY_SCHEDULED`          | The account, fraud or ledger service cannot be reached. Start it and wait.         |
-| `Could not find artifact ... transactional-outbox` or `operator-access` | Add `-am` to the Maven command.                                        |
+| `Could not find artifact com.payengine:...`   | Add `-am` to the Maven command.                                             |
+| `test-must-name-this-dependency.invalid` in a test | The test starts an application without naming its container. Pass its address to the application. |
 | Payments succeed but no notifications appear  | Kafka or the notification service is not running. Start it and wait.        |
 | `UNKNOWN_TOPIC_OR_PARTITION` in a log         | The topics do not exist yet. Run `./scripts/provision-kafka.sh`.            |
 | Notifications are missing for one payment     | [Look for a dead letter](docs/architecture/event-delivery-guarantees.md#replaying-a-dead-letter). |
@@ -395,8 +411,8 @@ pay-engine/
 │   ├── architecture/   System and service documentation
 │   └── database/       Database documentation
 ├── infrastructure/     Database and topic initialization scripts
-├── libs/               Shared technical code: transactional outbox, operator access
-├── scripts/            Local setup, provisioning and dead-letter replay
+├── libs/               Shared technical code: transactional outbox, operator access, test isolation
+├── scripts/            Local setup, provisioning and dead-letter replay, test evidence
 ├── services/           One Maven module per service
 ├── docker-compose.yml  Local PostgreSQL and Kafka
 ├── .env.example        Supported environment variables

@@ -138,7 +138,7 @@ it again like this:
 
 ```sh
 set -a; source .env; set +a
-SPRING_PROFILES_ACTIVE=local ./mvnw -pl services/fraud-service spring-boot:run
+SPRING_PROFILES_ACTIVE=local ./mvnw -pl services/fraud-service -am spring-boot:run
 ```
 
 Then lower a threshold and look at the versions:

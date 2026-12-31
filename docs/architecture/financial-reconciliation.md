@@ -119,7 +119,7 @@ refund matches a reversal that undoes exactly this transfer.
 | `MATCHED`      | Both services have the same                                                     |
 | `EXPECTED`     | Correct without a counterpart, like a deposit or a rejected payment             |
 | `PENDING`      | Not finished, or changed so recently that a difference can be normal delay      |
-| `INCONCLUSIVE` | The services answered, but contradict themselves                                |
+| `INCONCLUSIVE` | The services answered, but contradict themselves or do not know a reported record |
 | `DISCREPANCY`  | Confirmed difference                                                            |
 
 A payment in `MANUAL_REVIEW` without a transfer stays `PENDING` for as long as it takes. The
@@ -152,13 +152,86 @@ nobody asked for them.
 **Deposits are not orphaned payments.** They bring simulated money into the system and never
 belong to a payment.
 
-### Known historical exceptions
+### Categories
 
-A ledger that was tried out before the payment service existed contains transfers without
-payments. The examples of the [ledger guide](../api/ledger-service.md#try-it) create one and
-reverse it. Such a pair leads to two findings of the severity `LOW` for the same money, which the
-[summary](../api/reconciliation-service.md#summary) counts only once. An operator can
-[acknowledge](#cases) them. They are never hidden or treated as matched.
+A finding belongs to exactly one category. The database derives it from the type, the
+status and the evidence, so no code can assign a different one:
+
+| Category                 | Is anything wrong?                      | Open | Closed by                         |
+| ------------------------ | --------------------------------------- | ---- | --------------------------------- |
+| `FINANCIAL_DISCREPANCY`  | Yes, both services confirmed it         | Yes  | Evidence, or a historical exception |
+| `INCONCLUSIVE`           | Unknown. This is `UNKNOWN_OR_INCONCLUSIVE` | Yes | Evidence, or proof of a test     |
+| `HISTORICAL_EXCEPTION`   | It was, without effect on any balance   | No   |                                   |
+| `VERIFIED_TEST_ARTIFACT` | No, the transaction never existed here  | No   |                                   |
+| `RESOLVED`               | No longer                               | No   |                                   |
+
+Three things are easily confused with it:
+
+- **Pending is not a category.** A record waits for its verification and has no finding.
+  Inconclusive means that the verification is done and could not decide.
+- **The case is a separate dimension.** The category says what is known about the record, and the
+  [case](#cases) what people have done about it. An inconclusive record has an open case too.
+- **Acknowledged is not resolved.** The difference is still there and stays visible.
+
+### When the summary is clean
+
+`clean` in the [summary](../api/reconciliation-service.md#summary) is `true` only if
+
+- no finding is open, whether financial or inconclusive,
+- no record waits for its verification,
+- no exception or test artifact is acknowledged,
+- the ledger itself is consistent, and
+- the latest run ended as `CLEAN`.
+
+### Historical exceptions
+
+A ledger can contain transfers from before the payment service, which no payment knows. The examples
+of the [ledger guide](../api/ledger-service.md#try-it) also leave one behind and reverse it. Such a
+pair leads to two findings of the severity `LOW` for the same money, which the summary counts only
+once. An operator can [acknowledge](#cases) them if the ledger shows all of this:
+
+- The reversal names the original transfer, and both have the same amount and currency.
+- Its entries are the exact opposite, so the net effect on both accounts is zero.
+- No payment or refund claims one of the two references.
+
+They are never hidden or treated as matched. The evidence shows that such a pair is harmless and when
+it was posted. It does not show who made it or why, and nobody should claim so in a reason.
+
+### Verified test artifacts
+
+A test that connects to the wrong broker publishes events about transactions of its own temporary
+ledger. The reconciliation service then knows a transaction that neither service has. The same
+would be seen if the ledger had *lost* a real posting, so this alone proves nothing. Neither do equal
+amounts, types or times.
+
+An operator can therefore classify such a record only if all of this is true:
+
+| Condition                                                   | Checked against                              |
+| ----------------------------------------------------------- | -------------------------------------------- |
+| The finding is an inconclusive ledger transaction           | The finding                                  |
+| The record comes from an event, and no scan ever returned it | The stored copy with its event ID           |
+| The ledger knows neither the transaction nor its reference  | The ledger, at this moment                   |
+| No payment or refund claims either of them                  | The payment service, at this moment          |
+| The report of a test run names exactly this transaction, reference and type at this time | The registered [test run](../api/reconciliation-service.md#classify-a-test-artifact) |
+| An operator gives a detailed reason                         | [Operator credentials](manual-review.md#operator-protection) |
+
+The report is the file that Maven writes for a test class. It contains the log of the temporary ledger
+and with it the ID of everything it posted. The database reads these IDs from the
+report itself and keeps the lines. Only the owner of the database can register one, so an operator
+cannot supply the proof for their own decision through the API.
+
+**Without a report, the record stays inconclusive.** Maven overwrites its reports with the next run.
+If test events ever reach the development broker, save the reports before anything else.
+
+Nothing is deleted: the event, the copy, the finding, the case and its history stay as they are, and
+the summary shows the number and amount separately. Everything else is refused by the
+service and by the database, whatever a report says: missing, duplicate, unmatched and wrong postings,
+balance differences and unbalanced journals.
+
+**Contradicting evidence wins.** If the ledger later has the transaction, or a payment claims it, the
+case opens again with the severity `HIGH`. This happens even if the record would then be in
+order, because someone should learn why the classification was wrong. The next verification can
+resolve it.
 
 ## Runs
 
@@ -205,7 +278,7 @@ over. A worker that comes back too late can no longer store anything.
 | `COMPLETED` | `CLEAN`                   | Everything was examined and fits together                    |
 | `COMPLETED` | `ACKNOWLEDGED_EXCEPTIONS` | The only differences were accepted by an operator            |
 | `COMPLETED` | `UNDECIDED_RECORDS`       | Some records are still changing or have an open outcome      |
-| `COMPLETED` | `DISCREPANCIES`           | There are open findings                                      |
+| `COMPLETED` | `DISCREPANCIES`           | There are open findings, financial or inconclusive           |
 | `PARTIAL`, `FAILED` | `INCOMPLETE`      | Not everything was examined. `notExamined` and `errorCode` say more |
 
 The constraint `ck_reconciliation_runs_result` ties the result to the counters.
@@ -224,19 +297,21 @@ stateDiagram-v2
     OPEN --> RESOLVED: Evidence is consistent
     INVESTIGATING --> RESOLVED: Evidence is consistent
     AWAITING_EVIDENCE --> RESOLVED: Evidence is consistent
-    OPEN --> ACKNOWLEDGED_EXCEPTION: Operator, no financial effect
-    INVESTIGATING --> ACKNOWLEDGED_EXCEPTION: Operator, no financial effect
-    AWAITING_EVIDENCE --> ACKNOWLEDGED_EXCEPTION: Operator, no financial effect
+    OPEN --> ACKNOWLEDGED_EXCEPTION: Operator, with evidence
+    INVESTIGATING --> ACKNOWLEDGED_EXCEPTION: Operator, with evidence
+    AWAITING_EVIDENCE --> ACKNOWLEDGED_EXCEPTION: Operator, with evidence
     RESOLVED --> OPEN: The difference is back
     ACKNOWLEDGED_EXCEPTION --> OPEN: The evidence changed
 ```
 
 - **Nobody can resolve a case.** It is resolved when a verification no longer finds the
   difference. An operator can ask for one with *recheck*, but not choose its result.
-- **Acknowledging** means "known, explained and without effect on any balance". It is possible
-  only for a transfer without a payment that the ledger itself has reversed exactly, and for that
-  reversal. The services are asked again first. If the evidence changes later, the case opens
-  again.
+- **Acknowledging** means "known, and without effect on any balance". There are only two ways, and
+  the resolution shows which one: `NO_FINANCIAL_EFFECT` for a
+  [historical exception](#historical-exceptions), and `VERIFIED_TEST_ARTIFACT` for a
+  [test artifact](#verified-test-artifacts). The services are asked again first. If the evidence
+  changes later, the case opens again.
+- **There is no way to dismiss anything else.** A case without evidence stays open.
 - **History:** every step, including refused ones, is kept with its operator, reason and time.
   The database refuses to change or delete it.
 
@@ -295,7 +370,7 @@ service:
 | `payengine.reconciliation.runs`                  | `type`, `status`   | Finished runs and their duration      |
 | `payengine.reconciliation.records.examined`      | `source`           | Records that runs compared            |
 | `payengine.reconciliation.records.inconclusive`  |                    | Records without a clear answer        |
-| `payengine.reconciliation.discrepancies.confirmed` | `type`           | New and returned findings             |
+| `payengine.reconciliation.discrepancies.confirmed` | `type`           | New and returned findings, also inconclusive ones |
 | `payengine.reconciliation.cases.open`            |                    | Cases that wait for someone           |
 | `payengine.reconciliation.events.consumed`       | `source`           | Events handled, without duplicates    |
 | `payengine.reconciliation.events.duplicates`     | `source`           | Repeated events that were recognised  |
@@ -310,5 +385,6 @@ No metric has a label with an ID or an amount.
 Discrepancies are produced only in temporary test databases and by a stub that plays both
 services. The stub can drop records, change them between two requests, answer incompletely or
 not at all. The tests cover every rule, events in either order, duplicates, interrupted and
-competing runs, a crashed worker, and the constraints that keep results honest. No
+competing runs, a crashed worker, and the constraints that keep results honest. For test artifacts
+they also cover everything that must *not* be accepted. No
 constraint of a real service is ever switched off to create an example.
