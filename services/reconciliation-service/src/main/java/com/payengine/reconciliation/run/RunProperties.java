@@ -22,6 +22,8 @@ import org.springframework.validation.annotation.Validated;
  * committed when the previous one read them
  * @param incrementalInterval zero for no such runs
  * @param fullInterval zero for no such runs
+ * @param minimumWorkspaceAge longer than the grace period, so that the first run of a new demo
+ * workspace already verifies its records
  */
 @Validated
 @ConfigurationProperties("payengine.runs")
@@ -34,5 +36,6 @@ record RunProperties(
         @Min(1) int maxAttempts,
         @NotNull @DurationMin(seconds = 1) Duration overlap,
         @NotNull Duration incrementalInterval,
-        @NotNull Duration fullInterval) {
+        @NotNull Duration fullInterval,
+        @NotNull Duration minimumWorkspaceAge) {
 }

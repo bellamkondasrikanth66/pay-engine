@@ -1,6 +1,7 @@
 package com.payengine.workspace;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -84,10 +85,11 @@ public class Workspaces {
                 """).param("id", id).query(String.class).optional().map(State::valueOf).orElse(State.UNKNOWN);
     }
 
-    /** Including the one for development. */
-    public List<UUID> findActive() {
-        return jdbc.sql("SELECT id FROM workspaces WHERE retired_at IS NULL ORDER BY created_at, id")
-                .query(UUID.class).list();
+    /** Including the one for development, and without those that are younger. */
+    public List<UUID> findActive(Duration minimumAge) {
+        return jdbc.sql("SELECT id FROM workspaces WHERE retired_at IS NULL AND created_at <= :latest "
+                + "ORDER BY created_at, id")
+                .param("latest", now().minus(minimumAge)).query(UUID.class).list();
     }
 
     private OffsetDateTime now() {

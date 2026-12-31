@@ -14,6 +14,7 @@ import com.payengine.reconciliation.support.MutableClock;
 import com.payengine.reconciliation.support.ReconciliationDatabase;
 import com.payengine.reconciliation.support.SourceStub;
 import com.payengine.reconciliation.support.TestPayment;
+import com.payengine.workspace.Workspaces;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,9 @@ class RunCoordinationIT {
 
     @Autowired
     private RunProperties properties;
+
+    @Autowired
+    private Workspaces workspaces;
 
     @Autowired
     private SourceStub sources;
@@ -190,11 +194,28 @@ class RunCoordinationIT {
         assertThat(types()).containsExactly("FULL", "INCREMENTAL", "FULL");
     }
 
+    /** Otherwise it would find the first records too recent to judge, and the next one is a day later. */
+    @Test
+    void newWorkspaceIsVerifiedWhenItsRecordsAreOldEnough() throws Exception {
+        UUID workspace = UUID.randomUUID();
+        workspaces.register(workspace);
+        plan();
+        assertThat(types(workspace)).isEmpty();
+
+        clock.advance(properties.minimumWorkspaceAge().plusSeconds(1));
+        plan();
+        assertThat(types(workspace)).containsExactly("FULL");
+    }
+
     private void plan() throws Exception {
         Concurrently.run(3, i -> {
             planner.requestDueRuns();
             return i;
         });
+    }
+
+    private List<String> types(UUID workspace) {
+        return database.asServiceIn(workspace).queryForList("SELECT run_type FROM reconciliation_runs", String.class);
     }
 
     private List<String> types() {

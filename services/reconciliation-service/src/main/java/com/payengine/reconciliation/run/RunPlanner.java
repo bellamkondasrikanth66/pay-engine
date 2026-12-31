@@ -29,7 +29,7 @@ class RunPlanner {
     }
 
     void requestDueRuns() {
-        for (UUID workspace : workspaces.findActive()) {
+        for (UUID workspace : workspaces.findActive(properties.minimumWorkspaceAge())) {
             try (WorkspaceContext.Scope scope = WorkspaceContext.use(workspace)) {
                 request(RunType.FULL, properties.fullInterval());
                 request(RunType.INCREMENTAL, properties.incrementalInterval());

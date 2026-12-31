@@ -92,6 +92,9 @@ payengine:
     # Zero switches the schedule off. Runs can still be requested by an operator.
     incremental-interval: ${RECONCILIATION_INCREMENTAL_INTERVAL:15m}
     full-interval: ${RECONCILIATION_FULL_INTERVAL:24h}
+    # Longer than the grace period below, so that the first run of a new demo workspace already
+    # verifies the records that it starts with.
+    minimum-workspace-age: ${RECONCILIATION_MINIMUM_WORKSPACE_AGE:150s}
 
   services:
     payment:
