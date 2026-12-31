@@ -1,0 +1,224 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter/wght.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * The design system. Components use these names and never a colour of their own, so both themes
+ * are complete as soon as every variable here has two values.
+ */
+:root {
+  color-scheme: light;
+
+  --background: #f8f9fa;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --foreground: #18181b;
+  --muted-foreground: #71717a;
+  /* On tinted surfaces, the normal secondary text would have too little contrast. */
+  --subtle-foreground: #5f5f68;
+  --muted: #f6f6f7;
+  --hover: #fafafa;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --grid: #ededf0;
+
+  --primary: #dc713f;
+  --primary-hover: #e27d4e;
+  --primary-foreground: #20110a;
+  /* Burnt orange as text or on a tint. #DC713F itself is too light to read on white. */
+  --brand-text: #9c4217;
+  --brand-tint: #fdf0e8;
+  --brand-foot: #f5af78;
+
+  --success: #16a34a;
+  --success-text: #1b6b3c;
+  --success-tint: #eaf3ee;
+  --warning: #a86a12;
+  --warning-text: #85530c;
+  --warning-tint: #f6f0e7;
+  --destructive: #dc2626;
+  --destructive-text: #b42121;
+  --destructive-tint: #fcefee;
+
+  --chart-1: #dc713f;
+  --chart-2: #303036;
+  --chart-3: #a1a1aa;
+  --chart-4: #e8b989;
+  --chart-5: #82553d;
+  --chart-previous: #a1a1aa;
+
+  --toggle-track: #f6f6f7;
+  --toggle-thumb: #ffffff;
+  --shadow-color: 24 24 27;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #101010;
+  --card: #191919;
+  --popover: #1f1f1f;
+  --foreground: #f5f5f5;
+  --muted-foreground: #a1a1aa;
+  --subtle-foreground: #b4b4bb;
+  --muted: #212121;
+  --hover: #1f1f1f;
+  --border: #303030;
+  --input: #303030;
+  --grid: #2a2a2a;
+
+  --primary: #dc713f;
+  --primary-hover: #e58253;
+  --primary-foreground: #20110a;
+  --brand-text: #f8a676;
+  --brand-tint: #35251c;
+  --brand-foot: #ffb987;
+
+  --success: #4ade80;
+  --success-text: #6ddc92;
+  --success-tint: #1f2c23;
+  --warning: #f3bd62;
+  --warning-text: #f3bd62;
+  --warning-tint: #302a1f;
+  --destructive: #f87171;
+  --destructive-text: #f98d8d;
+  --destructive-tint: #351f1f;
+
+  --chart-1: #dc713f;
+  --chart-2: #e4e4e7;
+  --chart-3: #a1a1aa;
+  --chart-4: #e8b989;
+  --chart-5: #96644a;
+  --chart-previous: #7c7c85;
+
+  --toggle-track: #212121;
+  --toggle-thumb: #121212;
+  --shadow-color: 0 0 0;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-hover: var(--hover);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-foot: var(--brand-foot);
+
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-tint: var(--warning-tint);
+  --color-destructive: var(--destructive);
+  --color-destructive-text: var(--destructive-text);
+  --color-destructive-tint: var(--destructive-tint);
+
+  --color-toggle-track: var(--toggle-track);
+  --color-toggle-thumb: var(--toggle-thumb);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.03), 0 2px 8px rgb(var(--shadow-color) / 0.03);
+  --shadow-overlay: 0 8px 30px rgb(var(--shadow-color) / 0.14);
+
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
+
+  /* From here, all six links fit into the header. Below "compact", they move into a drawer. */
+  --breakpoint-compact: 56.25rem;
+  --breakpoint-wide: 71rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    @apply bg-background text-base text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss03';
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Colours fade when the theme changes, and at no other time. */
+  html.theme-changing,
+  html.theme-changing *,
+  html.theme-changing *::before,
+  html.theme-changing *::after {
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      color 180ms ease,
+      fill 180ms ease,
+      stroke 180ms ease !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+    --tw-ring-offset-color: var(--background);
+  }
+}
+
+/* 1440 pixels of content, and a margin on narrower screens. */
+@utility page-width {
+  width: 100%;
+  max-width: calc(1440px + 2 * var(--page-margin));
+  margin-inline: auto;
+  padding-inline: var(--page-margin);
+  --page-margin: 1rem;
+
+  @media (width >= 40rem) {
+    --page-margin: 1.5rem;
+  }
+
+  @media (width >= 80rem) {
+    --page-margin: 2rem;
+  }
+}
