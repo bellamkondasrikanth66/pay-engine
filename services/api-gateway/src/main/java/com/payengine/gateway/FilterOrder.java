@@ -21,8 +21,11 @@ public final class FilterOrder {
 
     // For approved requests only.
 
+    /** Before anything is read or counted, because nobody else may ask for anything. */
+    public static final int WORKSPACE = NettyWriteResponseFilter.WRITE_RESPONSE_FILTER_ORDER + 1;
+
     /** Before the rate limit, so that a request that nobody can process does not cost anything. */
-    public static final int REQUEST_BODY = NettyWriteResponseFilter.WRITE_RESPONSE_FILTER_ORDER + 1;
+    public static final int REQUEST_BODY = WORKSPACE + 1;
 
     /** The last step before a service is involved in any way. */
     public static final int RATE_LIMIT = REQUEST_BODY + 1;

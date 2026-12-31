@@ -23,6 +23,16 @@ spring:
         fail-on-numbers-for-enums: true
 
 payengine:
+  # Who may call this service, each with a secret of its own.
+  service-access:
+    # Lets requests from this computer in without credentials. Never set it on a server.
+    local-development: ${LOCAL_DEVELOPMENT_ACCESS:false}
+    secrets:
+      account-service: ${ACCOUNT_SERVICE_SECRET:}
+      api-gateway: ${API_GATEWAY_SERVICE_SECRET:}
+      ledger-service: ${LEDGER_SERVICE_SECRET:}
+      payment-service: ${PAYMENT_SERVICE_SECRET:}
+
   ledger-service:
     url: ${LEDGER_SERVICE_URL:http://localhost:8083}
     connect-timeout: 1s
@@ -44,7 +54,7 @@ springdoc:
   default-produces-media-type: application/json
 
 server:
-  # Only the gateway and the other services call this one, and nothing asks them who they are.
+  # Only the gateway and the other services call this one, in a private network.
   address: ${SERVICE_ADDRESS:127.0.0.1}
   port: ${ACCOUNT_SERVICE_PORT:8081}
 

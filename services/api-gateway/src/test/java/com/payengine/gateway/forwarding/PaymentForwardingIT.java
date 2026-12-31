@@ -178,7 +178,9 @@ class PaymentForwardingIT {
         assertThat(downstream.requests()).singleElement().satisfies(request -> {
             assertThat(request.getHeaders().keys()).map(String::toLowerCase).containsExactlyInAnyOrder("host",
                     "accept", "content-type", "content-length", "idempotency-key", "x-correlation-id", "via",
-                    "user-agent");
+                    "user-agent", "authorization", "x-workspace-id");
+            assertThat(request.getHeader("Authorization")).as("of the gateway, not of the client")
+                    .isNotEqualTo("Basic b3BlcmF0b3I6c2VjcmV0");
             assertThat(request.getHeader("User-Agent")).as("of the gateway, not of the client")
                     .startsWith("ReactorNetty/");
             // Operator functions refuse requests that carry this header.

@@ -14,7 +14,7 @@
     <artifactId>workspace</artifactId>
 
     <name>PayEngine Workspace</name>
-    <description>Keeps the records of different workspaces apart</description>
+    <description>Keeps workspaces apart and lets only known services in</description>
 
     <properties>
         <!-- Lets "spring-boot:run -am" build this library without trying to start it. -->
@@ -27,10 +27,26 @@
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
 
-        <!-- Every service has it anyway. The outbox alone works without. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc</artifactId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <!-- Its functions have credentials of their own. -->
+        <dependency>
+            <groupId>com.payengine</groupId>
+            <artifactId>operator-access</artifactId>
+        </dependency>
+        <!-- Only for services that call others. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- To leave the management of workspaces out of the services' documentation. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <optional>true</optional>
         </dependency>
 

@@ -53,6 +53,14 @@ spring:
         delivery.timeout.ms: 10000
 
 payengine:
+  # Who may call this service, each with a secret of its own.
+  service-access:
+    # Lets requests from this computer in without credentials. Never set it on a server.
+    local-development: ${LOCAL_DEVELOPMENT_ACCESS:false}
+    secrets:
+      account-service: ${ACCOUNT_SERVICE_SECRET:}
+      api-gateway: ${API_GATEWAY_SERVICE_SECRET:}
+
   notifications:
     # Any of IN_APP, EMAIL_SIMULATED and SMS_SIMULATED. The simulated channels only store
     # what would be sent; nothing leaves this service.
@@ -70,7 +78,7 @@ springdoc:
   default-produces-media-type: application/json
 
 server:
-  # Only the gateway and the other services call this one, and nothing asks them who they are.
+  # Only the gateway and the other services call this one, in a private network.
   address: ${SERVICE_ADDRESS:127.0.0.1}
   port: ${NOTIFICATION_SERVICE_PORT:8085}
 

@@ -40,6 +40,9 @@ class RequireNamedDependencies implements EnvironmentPostProcessor, Ordered {
     /** Where an application listens. This is not something that it depends on. */
     private static final String OWN_ADDRESS = "server.address";
 
+    /** Services do not start without a secret for each of their callers. */
+    private static final String SERVICE_SECRET = "_SERVICE_SECRET";
+
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         Map<String, Object> replacements = new TreeMap<>();
@@ -55,6 +58,8 @@ class RequireNamedDependencies implements EnvironmentPostProcessor, Ordered {
                 }
             }
         }
+        // Tests call the services directly. Those about the protection turn this off.
+        replacements.put("LOCAL_DEVELOPMENT_ACCESS", "true");
         // The weakest source of all: whatever a test names itself wins.
         environment.getPropertySources().addLast(new MapPropertySource("testIsolation", replacements));
     }
@@ -64,6 +69,9 @@ class RequireNamedDependencies implements EnvironmentPostProcessor, Ordered {
         StringBuilder rest = new StringBuilder();
         while (variable.find()) {
             variable.appendReplacement(rest, "");
+            if (variable.group(1).endsWith(SERVICE_SECRET)) {
+                replacements.put(variable.group(1), "test-only-0123456789-" + variable.group(1));
+            }
             if (THIS_COMPUTER.matcher(variable.group(2)).find()) {
                 replacements.put(variable.group(1),
                         THIS_COMPUTER.matcher(variable.group(2)).replaceAll(UNNAMED_HOST));

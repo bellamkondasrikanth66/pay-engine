@@ -1,1 +1,2 @@
 com.payengine.workspace.WorkspaceAutoConfiguration
+com.payengine.workspace.access.ServiceAccessAutoConfiguration

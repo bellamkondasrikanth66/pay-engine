@@ -1,15 +1,11 @@
 package com.payengine.operator;
 
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.List;
-import java.util.Set;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
-import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -35,14 +30,6 @@ class OperatorAccessGuard implements HandlerInterceptor {
     static final String OPERATOR_ATTRIBUTE = Operator.class.getName();
 
     private static final Logger log = LoggerFactory.getLogger(OperatorAccessGuard.class);
-
-    /** Added by proxies, such as an API gateway that would make this function reachable from outside. */
-    private static final List<String> PROXY_HEADERS = List.of("Forwarded", "Via", "X-Forwarded-For",
-            "X-Forwarded-Host", "X-Forwarded-Port", "X-Forwarded-Prefix", "X-Forwarded-Proto", "X-Real-IP");
-
-    /** Any other name could be a website's that was made to point to this computer. */
-    private static final Set<String> LOCAL_NAMES = Set.of("localhost", "127.0.0.1", "[::1]", "::1",
-            "0:0:0:0:0:0:0:1", "[0:0:0:0:0:0:0:1]");
 
     private final OperatorProperties properties;
 
@@ -62,7 +49,7 @@ class OperatorAccessGuard implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws Exception {
-        if (!(handler instanceof HandlerMethod method) || !isProtected(method)) {
+        if (!(handler instanceof HandlerMethod method) || !OperatorOnly.Methods.isOperatorOnly(method)) {
             return true;
         }
         AccessDenial denial = check(request);
@@ -77,16 +64,11 @@ class OperatorAccessGuard implements HandlerInterceptor {
         return false;
     }
 
-    private static boolean isProtected(HandlerMethod method) {
-        return method.hasMethodAnnotation(OperatorOnly.class)
-                || AnnotatedElementUtils.hasAnnotation(method.getBeanType(), OperatorOnly.class);
-    }
-
     private AccessDenial check(HttpServletRequest request) {
         if (!properties.enabled()) {
             return AccessDenial.OPERATOR_MODE_DISABLED;
         }
-        if (!isLocal(request)) {
+        if (!LocalRequests.isLocal(request)) {
             return AccessDenial.OPERATOR_ACCESS_LOCAL_ONLY;
         }
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
@@ -94,17 +76,6 @@ class OperatorAccessGuard implements HandlerInterceptor {
             return AccessDenial.OPERATOR_CREDENTIALS_REQUIRED;
         }
         return hasValidCredentials(authorization) ? null : AccessDenial.OPERATOR_CREDENTIALS_INVALID;
-    }
-
-    private static boolean isLocal(HttpServletRequest request) {
-        try {
-            return InetAddress.getByName(request.getRemoteAddr()).isLoopbackAddress()
-                    && LOCAL_NAMES.contains(request.getServerName())
-                    && PROXY_HEADERS.stream().allMatch(name -> request.getHeader(name) == null);
-        }
-        catch (UnknownHostException ex) {
-            return false;
-        }
     }
 
     /** Takes equally long for every wrong value, so the time says nothing about the right one. */

@@ -43,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
@@ -56,7 +57,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = {"spring.application.name=test-service", "payengine.outbox.enabled=false",
+@SpringBootTest(webEnvironment = WebEnvironment.NONE, properties = {"spring.application.name=test-service", "payengine.outbox.enabled=false",
         "payengine.outbox.max-attempts=3"})
 class OutboxIT {
 

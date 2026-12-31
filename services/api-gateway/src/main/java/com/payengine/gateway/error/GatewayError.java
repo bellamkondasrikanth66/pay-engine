@@ -5,6 +5,8 @@ import org.springframework.http.HttpStatus;
 /** Stable codes of errors that come from the gateway itself and not from a service. */
 public enum GatewayError {
     BAD_REQUEST(HttpStatus.BAD_REQUEST, "Invalid request"),
+    /** There was never a session, or it has ended. */
+    SESSION_REQUIRED(HttpStatus.UNAUTHORIZED, "Session required"),
     ENDPOINT_NOT_AVAILABLE(HttpStatus.NOT_FOUND, "Endpoint not available"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed"),
     REQUEST_TIMEOUT(HttpStatus.REQUEST_TIMEOUT, "Request timeout"),

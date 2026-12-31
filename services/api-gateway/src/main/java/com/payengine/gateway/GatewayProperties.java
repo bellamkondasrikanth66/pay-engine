@@ -12,9 +12,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.Assert;
 import org.springframework.util.unit.DataSize;
 
-/** Everything is checked at startup, so that a missing limit can never mean "unlimited". */
+/**
+ * Everything is checked at startup, so that a missing limit can never mean "unlimited".
+ *
+ * @param localDevelopment whether requests from this computer may use the development workspace
+ * @param serviceSecret what the gateway proves its identity to the services with
+ */
 @ConfigurationProperties("payengine.gateway")
 public record GatewayProperties(
+        boolean localDevelopment,
+        String serviceSecret,
         List<String> allowedOrigins,
         DataSize maxRequestSize,
         Duration requestBodyTimeout,
@@ -23,7 +30,13 @@ public record GatewayProperties(
         Duration rateLimiterTimeout,
         Map<RateCategory, Quota> rateLimits) {
 
+    /** The same length that the services demand. */
+    private static final int SHORTEST_SECRET = 32;
+
     public GatewayProperties {
+        Assert.isTrue(serviceSecret != null && serviceSecret.length() >= SHORTEST_SECRET,
+                "payengine.gateway.service-secret must be a random value of at least " + SHORTEST_SECRET
+                        + " characters. Run ./scripts/init-env.sh to create a missing one");
         for (String origin : allowedOrigins) {
             Assert.isTrue(origin.matches("https?://[A-Za-z0-9.-]+(:[0-9]+)?"),
                     () -> "payengine.gateway.allowed-origins must list single origins such as "
@@ -71,5 +84,11 @@ public record GatewayProperties(
             Assert.isTrue(per.compareTo(Duration.ofSeconds(1)) >= 0 && per.compareTo(Duration.ofDays(1)) <= 0,
                     "The period of a rate limit must be between one second and one day");
         }
+    }
+
+    /** Keeps the secret out of logs. */
+    @Override
+    public String toString() {
+        return "GatewayProperties[localDevelopment=" + localDevelopment + ", allowedOrigins=" + allowedOrigins + "]";
     }
 }

@@ -65,6 +65,15 @@ spring:
       use-big-decimal-for-floats: true
 
 payengine:
+  # Who may call this service, each with a secret of its own.
+  service-access:
+    # Lets requests from this computer in without credentials. Never set it on a server.
+    local-development: ${LOCAL_DEVELOPMENT_ACCESS:false}
+    secrets:
+      account-service: ${ACCOUNT_SERVICE_SECRET:}
+      api-gateway: ${API_GATEWAY_SERVICE_SECRET:}
+      payment-service: ${PAYMENT_SERVICE_SECRET:}
+
   consumer:
     # For unexpected errors. Events that can never be processed are not retried, and an
     # unavailable database is waited for without a limit.
@@ -78,7 +87,7 @@ springdoc:
   default-produces-media-type: application/json
 
 server:
-  # Only the gateway and the other services call this one, and nothing asks them who they are.
+  # Only the gateway and the other services call this one, in a private network.
   address: ${SERVICE_ADDRESS:127.0.0.1}
   port: ${FRAUD_SERVICE_PORT:8084}
 

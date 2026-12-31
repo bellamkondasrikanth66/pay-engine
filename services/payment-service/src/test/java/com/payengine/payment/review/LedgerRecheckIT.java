@@ -197,7 +197,8 @@ class LedgerRecheckIT {
     void nobodyCanDeclareAnOutcome(String action) {
         String id = payWithUnknownOutcome(new Fault.LostRequest());
 
-        assertThat(payments.review(id, action).status()).isEqualTo(404);
+        // There is no such function, so the operator's credentials mean nothing here.
+        payments.review(id, action).assertProblem(401, "AUTHENTICATION_REQUIRED");
         payments.review(id, "approve").assertProblem(409, "REVIEW_NOT_PENDING");
         payments.review(id, "reject").assertProblem(409, "REVIEW_NOT_PENDING");
 

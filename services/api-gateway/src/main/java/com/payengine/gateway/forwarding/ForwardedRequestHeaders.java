@@ -2,7 +2,9 @@ package com.payengine.gateway.forwarding;
 
 import java.util.List;
 
+import com.payengine.gateway.GatewayProperties;
 import com.payengine.gateway.correlation.CorrelationId;
+import com.payengine.gateway.workspace.RequestWorkspace;
 
 import org.springframework.cloud.gateway.filter.headers.HttpHeadersFilter;
 import org.springframework.core.Ordered;
@@ -19,8 +21,16 @@ import org.springframework.web.server.ServerWebExchange;
 @Order(Ordered.LOWEST_PRECEDENCE)
 class ForwardedRequestHeaders implements HttpHeadersFilter {
 
+    static final String WORKSPACE_HEADER = "X-Workspace-Id";
+
     private static final List<String> FORWARDED = List.of(HttpHeaders.ACCEPT, HttpHeaders.CONTENT_TYPE,
             HttpHeaders.CONTENT_LENGTH, "Idempotency-Key");
+
+    private final String serviceSecret;
+
+    ForwardedRequestHeaders(GatewayProperties properties) {
+        this.serviceSecret = properties.serviceSecret();
+    }
 
     @Override
     public HttpHeaders filter(HttpHeaders input, ServerWebExchange exchange) {
@@ -32,6 +42,9 @@ class ForwardedRequestHeaders implements HttpHeadersFilter {
             }
         }
         headers.set(CorrelationId.HEADER, CorrelationId.of(exchange));
+        // Who is calling and for whom. The services accept both from known callers only.
+        headers.setBasicAuth("api-gateway", serviceSecret);
+        headers.set(WORKSPACE_HEADER, RequestWorkspace.of(exchange).toString());
         // Operator functions refuse every request that came through a proxy. If one of them were ever
         // approved here by mistake, it would still be protected.
         headers.set(HttpHeaders.VIA, "1.1 api-gateway");

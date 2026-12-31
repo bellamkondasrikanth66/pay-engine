@@ -38,6 +38,10 @@ spring:
 # The approved endpoints are listed in ApprovedEndpoints.java and cannot be configured.
 payengine:
   gateway:
+    # Lets requests from this computer use the development workspace. Never set it on a server.
+    local-development: ${LOCAL_DEVELOPMENT_ACCESS:false}
+    # What the gateway proves its identity to the services with.
+    service-secret: ${API_GATEWAY_SERVICE_SECRET:}
     # Websites whose pages may call the gateway.
     allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:5173}
     max-request-size: 16KB
