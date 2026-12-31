@@ -1,7 +1,8 @@
 {
   "eventId": "0f8fad5b-d9cb-469f-a165-708672895023",
   "eventType": "REVERSAL_POSTED",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "workspaceId": "00000000-0000-0000-0000-00000000de00",
   "aggregateType": "LEDGER_TRANSACTION",
   "aggregateId": "8dd29b21-1668-4615-b106-e0e725277a7e",
   "aggregateSequence": 2,

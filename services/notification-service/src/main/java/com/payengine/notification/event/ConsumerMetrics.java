@@ -20,6 +20,7 @@ class ConsumerMetrics {
         }
         consumed(null);
         duplicates();
+        obsolete();
         for (NotificationType type : NotificationType.values()) {
             created(type);
         }
@@ -38,6 +39,12 @@ class ConsumerMetrics {
     Counter duplicates() {
         return Counter.builder("payengine.notifications.events.duplicates")
                 .description("Payment events that had already been handled").register(registry);
+    }
+
+    /** Not processed, because all records of their workspace are gone. */
+    Counter obsolete() {
+        return Counter.builder("payengine.notifications.events.obsolete")
+                .description("Events for workspaces that were removed").register(registry);
     }
 
     Counter created(NotificationType type) {

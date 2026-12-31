@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bellamkondasrikanth66/pay-engine/contracts/events/payment-event.v2.schema.json",
+  "title": "Payment event",
+  "description": "Published to payengine.payment.events.v1 with the payment ID as the key. Version 2 adds the workspace; everything else is as in version 1. Consumers must ignore fields and event types that they do not know.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "workspaceId",
+    "aggregateType",
+    "aggregateId",
+    "aggregateSequence",
+    "correlationId",
+    "occurredAt",
+    "source",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Stays the same when the event is delivered again"
+    },
+    "eventType": {
+      "enum": [
+        "PAYMENT_INITIATED",
+        "PAYMENT_COMPLETED",
+        "PAYMENT_REJECTED",
+        "PAYMENT_FAILED",
+        "PAYMENT_PENDING_CONFIRMATION",
+        "PAYMENT_MANUAL_REVIEW",
+        "PAYMENT_FRAUD_REVIEW",
+        "PAYMENT_REVIEW_APPROVED",
+        "PAYMENT_REVIEW_REJECTED",
+        "REFUND_INITIATED",
+        "REFUND_COMPLETED",
+        "REFUND_REJECTED",
+        "REFUND_FAILED",
+        "REFUND_MANUAL_REVIEW"
+      ]
+    },
+    "schemaVersion": {
+      "const": 2
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Whose records the event is about. Consumers must not process it for any other workspace, and must refuse it if they do not know the workspace"
+    },
+    "aggregateType": {
+      "const": "PAYMENT"
+    },
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The payment, also for refund events"
+    },
+    "aggregateSequence": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Counts the events of this aggregate"
+    },
+    "correlationId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "When the change happened, in UTC"
+    },
+    "source": {
+      "const": "payment-service"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "paymentId",
+        "paymentReference",
+        "sourceAccountId",
+        "destinationAccountId",
+        "amount",
+        "currency"
+      ],
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "paymentReference": {
+          "type": "string"
+        },
+        "refundId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Only in refund events"
+        },
+        "refundReference": {
+          "type": "string",
+          "description": "Only in refund events"
+        },
+        "sourceAccountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The payer"
+        },
+        "destinationAccountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The recipient"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^[0-9]{1,17}\\.[0-9]{2}$",
+          "description": "Decimal amount as a string, so that no JSON reader can round it"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "reasonCode": {
+          "type": "string",
+          "description": "Why the payment or refund was not successful, or why it is under review"
+        },
+        "ledgerReferenceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The reference that the transfer, or the reversal in refund events, has in the ledger if it exists there. Missing in events published before it was introduced"
+        },
+        "ledgerTransactionId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The confirmed transfer, or the reversal in refund events"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "enum": [
+              "REFUND_INITIATED",
+              "REFUND_COMPLETED",
+              "REFUND_REJECTED",
+              "REFUND_FAILED",
+              "REFUND_MANUAL_REVIEW"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "refundId",
+              "refundReference"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "enum": [
+              "PAYMENT_COMPLETED",
+              "REFUND_COMPLETED"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "ledgerTransactionId"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "enum": [
+              "PAYMENT_REJECTED",
+              "PAYMENT_FAILED",
+              "PAYMENT_MANUAL_REVIEW",
+              "PAYMENT_FRAUD_REVIEW",
+              "PAYMENT_REVIEW_REJECTED",
+              "REFUND_REJECTED",
+              "REFUND_FAILED",
+              "REFUND_MANUAL_REVIEW"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "reasonCode"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

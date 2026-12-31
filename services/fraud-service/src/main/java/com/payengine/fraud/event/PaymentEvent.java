@@ -24,6 +24,7 @@ record PaymentEvent(Envelope envelope, PaymentOutcome outcome, Details details) 
     record Envelope(
             @NotNull UUID eventId,
             @NotBlank @Size(max = 50) String eventType,
+            @NotNull UUID workspaceId,
             @NotNull UUID aggregateId,
             @NotNull @Positive Long aggregateSequence,
             @NotNull @Pattern(regexp = "[A-Za-z0-9._-]{1,64}") String correlationId,

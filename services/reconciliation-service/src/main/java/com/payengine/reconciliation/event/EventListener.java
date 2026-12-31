@@ -6,6 +6,7 @@ import java.util.function.Predicate;
 import com.payengine.reconciliation.correlation.CorrelationId;
 import com.payengine.reconciliation.event.EventReader.Event;
 import com.payengine.workspace.WorkspaceContext;
+import com.payengine.workspace.Workspaces;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,10 +26,13 @@ class EventListener {
 
     private final ConsumerMetrics metrics;
 
-    EventListener(EventReader reader, EventHandler handler, ConsumerMetrics metrics) {
+    private final Workspaces workspaces;
+
+    EventListener(EventReader reader, EventHandler handler, ConsumerMetrics metrics, Workspaces workspaces) {
         this.reader = reader;
         this.handler = handler;
         this.metrics = metrics;
+        this.workspaces = workspaces;
     }
 
     @KafkaListener(id = "payment-events", groupId = "${payengine.consumer.payment-group}", idIsGroup = false,
@@ -47,7 +51,11 @@ class EventListener {
             Predicate<Event<T>> handle) {
         Event<T> event = read.apply(record.value());
         try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT)) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(event.envelope().workspaceId())) {
+            if (isObsolete(event.envelope())) {
+                metrics.obsolete(source).increment();
+                return;
+            }
             boolean duplicate = !handle.test(event);
             (duplicate ? metrics.duplicates(source) : metrics.consumed(source)).increment();
             log.atInfo()
@@ -57,5 +65,15 @@ class EventListener {
                     .addKeyValue("duplicate", duplicate)
                     .log("Event handled");
         }
+    }
+
+    /** A retired workspace still finishes what has begun. Only a removed one has no use for its events. */
+    private boolean isObsolete(EventEnvelope event) {
+        return switch (workspaces.find(event.workspaceId())) {
+            case ACTIVE, RETIRED -> false;
+            case PURGED -> true;
+            case UNKNOWN -> throw new InvalidEventException(FailureReason.UNKNOWN_WORKSPACE,
+                    "The workspace of the event is not known");
+        };
     }
 }

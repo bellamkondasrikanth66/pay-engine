@@ -1,9 +1,11 @@
 package com.payengine.fraud.event;
 
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import com.payengine.fraud.activity.PaymentOutcome;
 import com.payengine.fraud.support.TestEvent;
+import com.payengine.workspace.WorkspaceContext;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,16 +77,26 @@ class PaymentEventReaderTest {
         assertInvalid(new byte[] {(byte) 0xC3, (byte) 0x28, 0}, FailureReason.MALFORMED_JSON);
     }
 
+    @Test
+    void eventsFromBeforeWorkspacesBelongToDevelopment() {
+        TestEvent event = TestEvent.of("PAYMENT_COMPLETED").set("schemaVersion", 1);
+
+        assertThat(reader.read(event.without("workspaceId").bytes()).envelope().workspaceId())
+                .isEqualTo(WorkspaceContext.DEVELOPMENT);
+        assertThat(reader.read(event.set("workspaceId", UUID.randomUUID()).bytes()).envelope().workspaceId())
+                .as("a field that version 1 does not have").isEqualTo(WorkspaceContext.DEVELOPMENT);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"0", "2", "99999999999"})
+    @ValueSource(strings = {"0", "3", "99999999999"})
     void rejectsOtherVersionsWhateverTheyContain(String version) {
         assertInvalid(("{\"schemaVersion\": " + version + "}").getBytes(StandardCharsets.UTF_8),
                 FailureReason.UNSUPPORTED_SCHEMA_VERSION);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"eventId", "eventType", "schemaVersion", "aggregateId", "aggregateSequence",
-            "correlationId", "occurredAt", "payload"})
+    @ValueSource(strings = {"eventId", "eventType", "schemaVersion", "workspaceId", "aggregateId",
+            "aggregateSequence", "correlationId", "occurredAt", "payload"})
     void requiresFieldsOfTheEnvelope(String field) {
         assertInvalid(TestEvent.of("PAYMENT_COMPLETED").without(field).bytes(), FailureReason.INVALID_EVENT);
     }
@@ -98,7 +110,7 @@ class PaymentEventReaderTest {
 
     @ParameterizedTest
     @CsvSource({"eventId,no-uuid", "aggregateSequence,0", "aggregateSequence,first", "occurredAt,yesterday",
-            "correlationId,a b", "payload,text", "schemaVersion,one"})
+            "correlationId,a b", "payload,text", "schemaVersion,one", "workspaceId,ALL"})
     void rejectsInvalidValuesWithoutRepeatingThem(String field, String value) {
         InvalidEventException failure = assertInvalid(
                 TestEvent.of("PAYMENT_COMPLETED").set(field, value).bytes(), FailureReason.INVALID_EVENT);

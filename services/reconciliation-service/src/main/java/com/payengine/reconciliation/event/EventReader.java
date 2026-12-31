@@ -12,6 +12,7 @@ import com.payengine.reconciliation.projection.LedgerSnapshot;
 import com.payengine.reconciliation.projection.PaymentSnapshot;
 import com.payengine.reconciliation.projection.RefundSnapshot;
 import com.payengine.reconciliation.projection.TransactionType;
+import com.payengine.workspace.WorkspaceContext;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
@@ -25,6 +26,7 @@ import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import org.springframework.stereotype.Component;
 
@@ -32,7 +34,10 @@ import org.springframework.stereotype.Component;
 @Component
 class EventReader {
 
-    private static final int SUPPORTED_VERSION = 1;
+    /** From before there were workspaces. Such events can only be about the development workspace. */
+    private static final int WITHOUT_WORKSPACE = 1;
+
+    private static final int CURRENT_VERSION = 2;
 
     private static final String AMOUNT = "[0-9]{1,17}\\.[0-9]{2}";
 
@@ -114,20 +119,23 @@ class EventReader {
     }
 
     private EventEnvelope readEnvelope(byte[] value) {
-        JsonNode event = parse(value);
+        ObjectNode event = parse(value);
         JsonNode version = event.path("schemaVersion");
         if (!version.isIntegralNumber()) {
             throw new InvalidEventException(FailureReason.INVALID_EVENT, "schemaVersion must be a whole number");
         }
         // Checked first, because nothing is known about the other fields of a newer version.
-        if (!version.canConvertToInt() || version.asInt() != SUPPORTED_VERSION) {
+        if (!version.canConvertToInt() || version.asInt() != WITHOUT_WORKSPACE && version.asInt() != CURRENT_VERSION) {
             throw new InvalidEventException(FailureReason.UNSUPPORTED_SCHEMA_VERSION,
-                    "The event does not have schema version " + SUPPORTED_VERSION);
+                    "The event does not have schema version " + WITHOUT_WORKSPACE + " or " + CURRENT_VERSION);
+        }
+        if (version.asInt() == WITHOUT_WORKSPACE) {
+            event.put("workspaceId", WorkspaceContext.DEVELOPMENT.toString());
         }
         return convert(event, EventEnvelope.class);
     }
 
-    private JsonNode parse(byte[] value) {
+    private ObjectNode parse(byte[] value) {
         JsonNode event;
         try {
             event = json.readTree(value == null ? new byte[0] : value);
@@ -135,10 +143,10 @@ class EventReader {
         catch (JacksonException ex) {
             throw new InvalidEventException(FailureReason.MALFORMED_JSON, "The event is not valid JSON");
         }
-        if (!event.isObject()) {
+        if (!(event instanceof ObjectNode object)) {
             throw new InvalidEventException(FailureReason.MALFORMED_JSON, "The event is not a JSON object");
         }
-        return event;
+        return object;
     }
 
     private <T> T convert(JsonNode node, Class<T> type) {

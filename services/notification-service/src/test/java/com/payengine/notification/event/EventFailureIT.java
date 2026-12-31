@@ -75,7 +75,7 @@ class EventFailureIT {
 
     @Test
     void unsupportedVersionIsDeadLetteredWithItsEventId() {
-        TestEvent event = TestEvent.of("PAYMENT_COMPLETED").set("schemaVersion", 2);
+        TestEvent event = TestEvent.of("PAYMENT_COMPLETED").set("schemaVersion", 3);
 
         RecordMetadata record = stream.publishAndAwait(event);
 

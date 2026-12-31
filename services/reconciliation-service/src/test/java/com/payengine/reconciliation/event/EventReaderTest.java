@@ -13,6 +13,7 @@ import com.payengine.reconciliation.projection.RefundSnapshot;
 import com.payengine.reconciliation.projection.RefundStatus;
 import com.payengine.reconciliation.projection.TransactionType;
 import com.payengine.reconciliation.support.TestEvent;
+import com.payengine.workspace.WorkspaceContext;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -180,8 +181,17 @@ class EventReaderTest {
     @Test
     void refusesOtherSchemaVersionsBeforeReadingAnythingElse() {
         assertThatExceptionOfType(InvalidEventException.class)
-                .isThrownBy(() -> reader.readLedgerEvent("{\"schemaVersion\": 2}".getBytes(StandardCharsets.UTF_8)))
+                .isThrownBy(() -> reader.readLedgerEvent("{\"schemaVersion\": 3}".getBytes(StandardCharsets.UTF_8)))
                 .extracting(InvalidEventException::reason).isEqualTo(FailureReason.UNSUPPORTED_SCHEMA_VERSION);
+    }
+
+    @Test
+    void onlyEventsFromBeforeWorkspacesMayLeaveTheirsOut() {
+        TestEvent event = TestEvent.of("PAYMENT_COMPLETED").without("workspaceId");
+
+        assertInvalid(() -> reader.readPaymentEvent(event.bytes()), "workspaceId");
+        assertThat(reader.readPaymentEvent(event.set("schemaVersion", 1).bytes()).envelope().workspaceId())
+                .isEqualTo(WorkspaceContext.DEVELOPMENT);
     }
 
     private static void assertInvalid(Runnable read, String field) {

@@ -57,8 +57,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(webEnvironment = WebEnvironment.NONE, properties = {"spring.application.name=test-service", "payengine.outbox.enabled=false",
-        "payengine.outbox.max-attempts=3"})
+@SpringBootTest(webEnvironment = WebEnvironment.NONE, properties = {"spring.application.name=test-service",
+        "payengine.outbox.enabled=false", "payengine.outbox.max-attempts=3"})
 class OutboxIT {
 
     private final String topic = "test." + UUID.randomUUID();
@@ -129,6 +129,7 @@ class OutboxIT {
                 Map.entry("eventId", id.toString()),
                 Map.entry("eventType", "THING_HAPPENED"),
                 Map.entry("schemaVersion", 1),
+                Map.entry("workspaceId", WorkspaceContext.DEVELOPMENT.toString()),
                 Map.entry("aggregateType", "THING"),
                 Map.entry("aggregateId", aggregate.toString()),
                 Map.entry("aggregateSequence", 1),
@@ -287,6 +288,24 @@ class OutboxIT {
         assertThat(records).extracting(ConsumerRecord::value).hasSize(2).containsOnly(records.getFirst().value());
         assertThat(JsonPath.<String>read(records.getFirst().value(), "$.eventId")).isEqualTo(id.toString());
         assertThat(row(id)).containsEntry("status", "PUBLISHED");
+    }
+
+    /** For example, when the service was down while a visitor reset the demo. */
+    @Test
+    void eventsThatWaitedAreStillPublishedForTheirOwnWorkspace() {
+        UUID retired = UUID.randomUUID();
+        database.update("INSERT INTO workspaces (id, kind, created_at) VALUES (?, 'DEMO', now())", retired);
+        workspace.close();
+        workspace = WorkspaceContext.use(retired);
+        append(UUID.randomUUID(), "ONE");
+        database.update("UPDATE workspaces SET retired_at = now() WHERE id = ?", retired);
+        workspace.close();
+        workspace = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT);
+
+        assertThat(publisher.publishDueEvents()).isEqualTo(1);
+
+        assertThat(JsonPath.<String>read(consume(1).getFirst().value(), "$.workspaceId"))
+                .isEqualTo(retired.toString());
     }
 
     @Test

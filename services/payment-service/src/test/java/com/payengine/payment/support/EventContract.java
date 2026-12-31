@@ -26,7 +26,7 @@ public final class EventContract {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final Schema SCHEMA = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
-            .getSchema(read("events/payment-event.v1.schema.json"), InputFormat.JSON);
+            .getSchema(read("events/payment-event.v2.schema.json"), InputFormat.JSON);
 
     private EventContract() {
     }

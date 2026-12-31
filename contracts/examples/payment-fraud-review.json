@@ -1,7 +1,8 @@
 {
   "eventId": "6f1c2b7e-3d0a-4c58-9a41-2b8c7d5e9f10",
   "eventType": "PAYMENT_FRAUD_REVIEW",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "workspaceId": "00000000-0000-0000-0000-00000000de00",
   "aggregateType": "PAYMENT",
   "aggregateId": "b81d5c0e-7f3a-4e62-8d19-5a6c3f2e1b07",
   "aggregateSequence": 2,

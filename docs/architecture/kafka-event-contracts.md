@@ -3,8 +3,10 @@
 Services that exchange events agree only on the message format. They share no Java classes.
 The contract is a JSON Schema for each topic, with an example of every event type:
 
-- [Payment events](../../contracts/events/payment-event.v1.schema.json)
-- [Ledger events](../../contracts/events/ledger-event.v1.schema.json)
+- Payment events: [version 2](../../contracts/events/payment-event.v2.schema.json), and
+  [version 1](../../contracts/events/payment-event.v1.schema.json), which is no longer sent
+- Ledger events: [version 2](../../contracts/events/ledger-event.v2.schema.json), and
+  [version 1](../../contracts/events/ledger-event.v1.schema.json), which is no longer sent
 - [Examples](../../contracts/examples)
 
 ## Topics
@@ -43,7 +45,8 @@ keys to other partitions and break the order around the change.
 {
   "eventId": "0f8fad5b-d9cb-469f-a165-708672895002",
   "eventType": "PAYMENT_COMPLETED",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "workspaceId": "00000000-0000-0000-0000-00000000de00",
   "aggregateType": "PAYMENT",
   "aggregateId": "a4163029-84d7-40d9-87d8-2ff1bc58f4e0",
   "aggregateSequence": 2,
@@ -65,6 +68,7 @@ keys to other partitions and break the order around the change.
 
 - `eventId` stays the same when an event is delivered again. Consumers use it to recognise
   duplicates.
+- `workspaceId` says whose records the event is about. See [Workspaces](#workspaces).
 - `aggregateSequence` shows the order of events about the same payment or transaction.
 - Amounts are decimal strings, so that no JSON reader can round them.
 - `ledgerReferenceId` is the reference that the ledger gets for this payment or refund. It connects
@@ -72,6 +76,22 @@ keys to other partitions and break the order around the change.
   it was introduced do not have it.
 - Events contain no names, email addresses or texts written by customers. A payment's
   description and a refund's reason are left out on purpose.
+
+### Workspaces
+
+Events of all [workspaces](../adr/026-shared-services-with-separate-workspaces.md) share the topics. A consumer
+processes an event for exactly the workspace that it names:
+
+| Workspace of the event                          | What a consumer does                                        |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| In use                                          | Processes it                                                |
+| Retired, for example because the visitor left   | Processes it, so that its records stay complete             |
+| Removed with all of its records                 | Skips it and counts it in the metric `...events.obsolete`   |
+| Unknown to this service                         | Moves it to the dead-letter topic as `UNKNOWN_WORKSPACE`    |
+| Not stated in version 2                         | Moves it to the dead-letter topic as `INVALID_EVENT`        |
+| Not stated in version 1                         | Processes it for the development workspace, the only one that existed then |
+
+An event is never given to another workspace, whatever is wrong with it.
 
 ## Payment events
 
@@ -115,11 +135,15 @@ ledger service may state.
 | ----------------------------------- | ---------- | -------------------------------------------------- |
 | Add an optional field               | Yes        | Consumers must ignore fields they do not know      |
 | Add an event type                   | Yes        | Consumers must ignore types they do not know       |
+| Add a field that consumers must respect | No     | New `schemaVersion`, understood by all consumers before it is sent |
 | Rename or remove a field            | No         | New `schemaVersion` and a new topic, such as `.v2` |
 | Change a field's type or meaning    | No         | The same                                           |
 
 `PAYMENT_FRAUD_REVIEW`, the two review decisions and `ledgerReferenceId` were added in this way.
 Services that did not know them yet would have ignored them.
+
+Version 2 added `workspaceId`. A consumer that ignored it would mix up the records of two visitors, so an old
+one has to refuse such events. The topics stayed the same, because all consumers read both versions.
 
 Tests check these promises on both sides:
 

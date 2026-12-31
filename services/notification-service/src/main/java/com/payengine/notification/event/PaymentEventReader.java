@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.payengine.workspace.WorkspaceContext;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import tools.jackson.core.JacksonException;
@@ -11,6 +12,7 @@ import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import org.springframework.stereotype.Component;
 
@@ -18,7 +20,10 @@ import org.springframework.stereotype.Component;
 @Component
 class PaymentEventReader {
 
-    private static final int SUPPORTED_VERSION = 1;
+    /** From before there were workspaces. Such events can only be about the development workspace. */
+    private static final int WITHOUT_WORKSPACE = 1;
+
+    private static final int CURRENT_VERSION = 2;
 
     // Independent of the web API's settings. New fields must not break this consumer.
     private final JsonMapper json = JsonMapper.builder()
@@ -32,15 +37,18 @@ class PaymentEventReader {
     }
 
     PaymentEvent read(byte[] value) {
-        JsonNode event = parse(value);
+        ObjectNode event = parse(value);
         JsonNode version = event.path("schemaVersion");
         if (!version.isIntegralNumber()) {
             throw new InvalidEventException(FailureReason.INVALID_EVENT, "schemaVersion must be a whole number");
         }
         // Checked first, because nothing is known about the other fields of a newer version.
-        if (!version.canConvertToInt() || version.asInt() != SUPPORTED_VERSION) {
+        if (!version.canConvertToInt() || version.asInt() != WITHOUT_WORKSPACE && version.asInt() != CURRENT_VERSION) {
             throw new InvalidEventException(FailureReason.UNSUPPORTED_SCHEMA_VERSION,
-                    "The event does not have schema version " + SUPPORTED_VERSION);
+                    "The event does not have schema version " + WITHOUT_WORKSPACE + " or " + CURRENT_VERSION);
+        }
+        if (version.asInt() == WITHOUT_WORKSPACE) {
+            event.put("workspaceId", WorkspaceContext.DEVELOPMENT.toString());
         }
         PaymentEvent.Envelope envelope = convert(event, PaymentEvent.Envelope.class);
         Optional<PaymentEventType> type = PaymentEventType.named(envelope.eventType());
@@ -67,7 +75,7 @@ class PaymentEventReader {
         }
     }
 
-    private JsonNode parse(byte[] value) {
+    private ObjectNode parse(byte[] value) {
         JsonNode event;
         try {
             event = json.readTree(value == null ? new byte[0] : value);
@@ -75,10 +83,10 @@ class PaymentEventReader {
         catch (JacksonException ex) {
             throw new InvalidEventException(FailureReason.MALFORMED_JSON, "The event is not valid JSON");
         }
-        if (!event.isObject()) {
+        if (!(event instanceof ObjectNode object)) {
             throw new InvalidEventException(FailureReason.MALFORMED_JSON, "The event is not a JSON object");
         }
-        return event;
+        return object;
     }
 
     private <T> T convert(JsonNode node, Class<T> type) {

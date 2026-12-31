@@ -20,6 +20,7 @@ class ConsumerMetrics {
         }
         consumed(null);
         duplicates();
+        obsolete();
         for (FailureReason reason : FailureReason.values()) {
             deadLettered(reason);
         }
@@ -35,6 +36,12 @@ class ConsumerMetrics {
     Counter duplicates() {
         return Counter.builder("payengine.fraud.events.duplicates")
                 .description("Payment events that had already been handled").register(registry);
+    }
+
+    /** Not processed, because all records of their workspace are gone. */
+    Counter obsolete() {
+        return Counter.builder("payengine.fraud.events.obsolete")
+                .description("Events for workspaces that were removed").register(registry);
     }
 
     Counter deadLettered(FailureReason reason) {

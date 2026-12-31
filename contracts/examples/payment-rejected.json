@@ -1,7 +1,8 @@
 {
   "eventId": "0f8fad5b-d9cb-469f-a165-708672895003",
   "eventType": "PAYMENT_REJECTED",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "workspaceId": "00000000-0000-0000-0000-00000000de00",
   "aggregateType": "PAYMENT",
   "aggregateId": "a4163029-84d7-40d9-87d8-2ff1bc58f4e0",
   "aggregateSequence": 2,

@@ -60,6 +60,8 @@ happened. There is no order between different payments.
 | --------------------------------------------------- | ----------------------------------------------------------------- |
 | Not JSON, a missing or invalid field, or an unsupported `schemaVersion` | Moved to the dead-letter topic at once        |
 | Unknown event type in a supported version           | Recorded as processed and otherwise ignored                       |
+| Unknown workspace                                   | Moved to the dead-letter topic at once                            |
+| Workspace that was removed                          | Skipped and counted                                               |
 | Database unavailable                                | Retried without a limit. Later events of the partition wait       |
 | Any other error                                     | 5 attempts, then moved to the dead-letter topic                   |
 | The dead-letter topic does not accept the event     | The offset is not committed, and the event is tried again          |
@@ -83,7 +85,7 @@ A dead letter has the original key and the original bytes, and these headers:
 | ---------------------------------------------------------- | ----------------------------------------------- |
 | `original-topic`, `original-partition`, `original-offset`  | Where the event came from                       |
 | `event-id`                                                 | The event's ID, if it could be read             |
-| `failure-reason`                                           | `MALFORMED_JSON`, `INVALID_EVENT`, `UNSUPPORTED_SCHEMA_VERSION` or `PROCESSING_FAILED` |
+| `failure-reason`                                           | `MALFORMED_JSON`, `INVALID_EVENT`, `UNSUPPORTED_SCHEMA_VERSION`, `UNKNOWN_WORKSPACE` or `PROCESSING_FAILED` |
 | `failed-at`                                                | When it was moved                               |
 
 The headers contain no stack trace or database message. Details are in the service's log.

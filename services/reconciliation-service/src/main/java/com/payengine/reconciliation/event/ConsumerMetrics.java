@@ -17,6 +17,7 @@ class ConsumerMetrics {
         for (Source source : Source.values()) {
             consumed(source);
             duplicates(source);
+            obsolete(source);
             for (FailureReason reason : FailureReason.values()) {
                 deadLettered(source, reason);
             }
@@ -31,6 +32,12 @@ class ConsumerMetrics {
     Counter duplicates(Source source) {
         return Counter.builder("payengine.reconciliation.events.duplicates")
                 .description("Events that had already been handled").tag("source", source.name()).register(registry);
+    }
+
+    /** Not processed, because all records of their workspace are gone. */
+    Counter obsolete(Source source) {
+        return Counter.builder("payengine.reconciliation.events.obsolete")
+                .description("Events for workspaces that were removed").tag("source", source.name()).register(registry);
     }
 
     Counter deadLettered(Source source, FailureReason reason) {

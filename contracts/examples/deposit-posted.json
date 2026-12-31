@@ -1,7 +1,8 @@
 {
   "eventId": "0f8fad5b-d9cb-469f-a165-708672895021",
   "eventType": "DEPOSIT_POSTED",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "workspaceId": "00000000-0000-0000-0000-00000000de00",
   "aggregateType": "LEDGER_TRANSACTION",
   "aggregateId": "5b0f1c9e-3a51-4c0e-8a5e-0d5f3f0c7f11",
   "aggregateSequence": 1,

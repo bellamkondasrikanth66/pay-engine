@@ -2,6 +2,7 @@ package com.payengine.notification.event;
 
 import com.payengine.notification.correlation.CorrelationId;
 import com.payengine.workspace.WorkspaceContext;
+import com.payengine.workspace.Workspaces;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,10 +23,14 @@ class PaymentEventListener {
 
     private final ConsumerMetrics metrics;
 
-    PaymentEventListener(PaymentEventReader reader, PaymentEventHandler handler, ConsumerMetrics metrics) {
+    private final Workspaces workspaces;
+
+    PaymentEventListener(PaymentEventReader reader, PaymentEventHandler handler, ConsumerMetrics metrics,
+            Workspaces workspaces) {
         this.reader = reader;
         this.handler = handler;
         this.metrics = metrics;
+        this.workspaces = workspaces;
     }
 
     /** Returning normally commits the offset, so nothing may be left to do afterwards. */
@@ -33,7 +38,11 @@ class PaymentEventListener {
     void onEvent(ConsumerRecord<byte[], byte[]> record) {
         PaymentEvent event = reader.read(record.value());
         try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT)) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(event.envelope().workspaceId())) {
+            if (isObsolete(event)) {
+                metrics.obsolete().increment();
+                return;
+            }
             PaymentEventHandler.Result result = handler.handle(event);
             if (result.duplicate()) {
                 metrics.duplicates().increment();
@@ -50,5 +59,15 @@ class PaymentEventListener {
                     .addKeyValue("notifications", result.created().size())
                     .log("Payment event handled");
         }
+    }
+
+    /** A retired workspace still finishes what has begun. Only a removed one has no use for its events. */
+    private boolean isObsolete(PaymentEvent event) {
+        return switch (workspaces.find(event.envelope().workspaceId())) {
+            case ACTIVE, RETIRED -> false;
+            case PURGED -> true;
+            case UNKNOWN -> throw new InvalidEventException(FailureReason.UNKNOWN_WORKSPACE,
+                    "The workspace of the event is not known");
+        };
     }
 }
