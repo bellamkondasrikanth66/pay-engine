@@ -1,6 +1,5 @@
-import * as z from 'zod';
-
 import { parseExactJson } from '@/lib/json';
+import * as z from '@/lib/zod';
 
 /** The format of all errors (RFC 9457). Only the status is certain to be there. */
 const problemSchema = z.object({

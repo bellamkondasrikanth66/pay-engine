@@ -1,6 +1,6 @@
-import * as z from 'zod';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as z from '@/lib/zod';
 import { FakeGateway, problem } from '@/test/gateway/fakeGateway';
 import { stubGateway } from '@/test/render';
 

@@ -1,7 +1,6 @@
-import type * as z from 'zod';
-
 import type { Answer } from '@/api/client';
 import { ApiError } from '@/api/errors';
+import type * as z from '@/lib/zod';
 
 /**
  * What is certain after a payment or refund was submitted. The important difference is between

@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+import { securityHeaders } from './security-headers.config.ts';
+
 /*
  * The browser finds the API at the address of the page, as it does behind the web server of a real
  * deployment. The session cookie of a visitor needs that.
@@ -26,7 +28,7 @@ export default defineConfig({
     },
   },
   server: { port: 5173, strictPort: true, proxy },
-  preview: { port: 5173, strictPort: true, proxy },
+  preview: { port: 5173, strictPort: true, proxy, headers: securityHeaders },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

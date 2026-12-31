@@ -1,6 +1,5 @@
-import * as z from 'zod';
-
 import { parseExactJson } from '@/lib/json';
+import * as z from '@/lib/zod';
 
 import { currentAccess, reportRefusal } from './access';
 import { ApiError, toApiError } from './errors';

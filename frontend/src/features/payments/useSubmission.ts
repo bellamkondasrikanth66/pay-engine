@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import type * as z from 'zod';
 
 import type { Answer } from '@/api/client';
+import type * as z from '@/lib/zod';
 
 import { considerEarlierAttempts, fromAnswer, fromError, type Outcome } from './outcome';
 

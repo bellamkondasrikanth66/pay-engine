@@ -48,6 +48,7 @@ same pages work with the original.
 | Lists             | Search, filters, pages, the way back, phones                                                |
 | Accounts          | No wallet, a wallet that is being opened, frozen, ledger unavailable, a customer whose account could not be created        |
 | Reconciliation    | Undecided and acknowledged amounts stay apart, no all-clear without the service's own       |
+| Security          | The [headers](../architecture/security.md#response-headers) of a real web server in every browser test, no added script, no request to other addresses |
 | Themes            | System, choice, reload, other tabs, no flash                                                |
 | Layout            | All pages at 1920, 1440, 1280, 768, 390 and 360 pixels: nothing overflows, no amount is cut off |
 | Accessibility     | axe-core on all pages and in dialogs in both themes, a payment with the keyboard alone, focus in the header and after dialogs |

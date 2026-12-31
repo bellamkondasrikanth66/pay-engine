@@ -1,7 +1,6 @@
-import * as z from 'zod';
-
 import { get, post, remove } from '@/api/client';
 import { instant } from '@/api/schemas';
+import * as z from '@/lib/zod';
 
 const SESSIONS = '/api/v1/demo/sessions';
 const CURRENT = `${SESSIONS}/current`;

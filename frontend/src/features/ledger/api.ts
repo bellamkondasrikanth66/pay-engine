@@ -1,7 +1,6 @@
-import * as z from 'zod';
-
 import { get } from '@/api/client';
 import { id, instant, money, pageOf } from '@/api/schemas';
+import * as z from '@/lib/zod';
 
 const entrySchema = z.object({
   id,

@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '@/lib/zod';
 
 /** An exact amount as text. See parseExactJson. */
 export const money = z.string().regex(/^-?\d+\.\d{2}$/);

@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
-import * as z from 'zod';
 
 import { ApiError, describeError } from '@/api/errors';
 import { FormField } from '@/components/shared/FormField';
@@ -20,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { readable } from '@/lib/text';
 import { cn } from '@/lib/utils';
+import * as z from '@/lib/zod';
 
 import { type Account, ACCOUNT_TYPES, createAccount, createCustomer, type Customer } from '../api';
 import { accountKeys, useWallets } from '../queries';

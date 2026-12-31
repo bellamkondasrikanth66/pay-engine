@@ -1,8 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
-import * as z from 'zod';
 
 import { get } from '@/api/client';
 import { instant, money } from '@/api/schemas';
+import * as z from '@/lib/zod';
 
 const amounts = z.array(z.object({ currency: z.string(), amount: money }));
 

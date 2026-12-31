@@ -14,6 +14,7 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/consistent-type-imports': 'error',
       'no-restricted-globals': ['error', { name: 'fetch', message: 'Use the client in src/api.' }],
+      'no-restricted-imports': ['error', { name: 'zod', message: 'Use @/lib/zod, which needs no eval.' }],
     },
   },
   {
@@ -26,5 +27,6 @@ export default defineConfig([
     files: ['**/*.test.{ts,tsx}', 'e2e/**'],
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
+  { files: ['src/lib/zod.ts'], rules: { 'no-restricted-imports': 'off' } },
   { files: ['src/api/client.ts', 'e2e/**', 'src/test/**'], rules: { 'no-restricted-globals': 'off' } },
 ]);

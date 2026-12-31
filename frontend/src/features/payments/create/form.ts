@@ -1,8 +1,7 @@
-import * as z from 'zod';
-
 import type { Account } from '@/features/accounts/api';
 import type { WalletState } from '@/features/accounts/queries';
 import { formatMoney, parseAmountInput, toCents } from '@/lib/money';
+import * as z from '@/lib/zod';
 
 import type { PaymentRequest } from '../api';
 

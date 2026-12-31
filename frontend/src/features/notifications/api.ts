@@ -1,7 +1,6 @@
-import * as z from 'zod';
-
 import { get, patch } from '@/api/client';
 import { id, instant, pageOf } from '@/api/schemas';
+import * as z from '@/lib/zod';
 
 const notificationSchema = z.object({
   id,

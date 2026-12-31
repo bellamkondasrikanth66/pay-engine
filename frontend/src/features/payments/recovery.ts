@@ -1,4 +1,4 @@
-import * as z from 'zod';
+import * as z from '@/lib/zod';
 
 /**
  * What is needed to ask about a request that never got an answer: its key and its exact content.
