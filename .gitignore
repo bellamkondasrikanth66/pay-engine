@@ -42,6 +42,7 @@ pnpm-debug.log*
 # /out/ is root-only so that source packages named "out" stay tracked.
 build/
 dist/
+dist-e2e/
 /out/
 coverage/
 playwright-report/
