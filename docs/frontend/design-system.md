@@ -10,8 +10,8 @@ The look of PayEngine: quiet, dense and readable, with one accent colour.
 
 - Numbers come first. Decoration that carries no information is left out.
 - Burnt orange marks the one main action, the selected item and the current period. It is not a decoration.
-- Cards have a thin border and hardly any shadow. There are no gradients except the faint area under the
-  line of the chart.
+- Cards have a thin border and hardly any shadow. There are no gradients except the faint areas under the
+  lines of the charts.
 - Status is always a colour **and** a word.
 - An amount is never cut off. Long ones become smaller or wrap.
 

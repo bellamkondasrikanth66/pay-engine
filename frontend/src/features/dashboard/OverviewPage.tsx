@@ -11,8 +11,18 @@ import { useToday } from '@/hooks/useToday';
 import { rangeFromParams, rangeToParams } from '@/lib/dateRange';
 
 import { MetricCard } from './MetricCard';
-import { compare, formatMetric, type Metric, METRICS, splitTimeline, toSparkline } from './metrics';
-import { previousSummaryQuery, summaryQuery, timelineQuery } from './queries';
+import {
+  compare,
+  findActiveDays,
+  formatMetric,
+  type Interval,
+  type Metric,
+  METRICS,
+  splitTimeline,
+  suggestInterval,
+  toSparkline,
+} from './metrics';
+import { hourlyQuery, previousSummaryQuery, summaryQuery, timelineQuery } from './queries';
 import { RecentPayments } from './RecentPayments';
 import { StatusCard } from './StatusCard';
 import { TrendCard } from './TrendCard';
@@ -37,6 +47,16 @@ export function OverviewPage() {
     () => (timeline.data ? splitTimeline(timeline.data, chartRange) : null),
     [timeline.data, chartRange],
   );
+
+  // A few busy days in a long period would be a single spike, so they are shown by the hour instead.
+  const active = useMemo(() => periods && findActiveDays(periods, chartRange), [periods, chartRange]);
+  const [chosen, setChosen] = useState<Interval | null>(null);
+  const interval = periods && active ? (chosen ?? suggestInterval(periods, active)) : 'day';
+  const hourly = useQuery({
+    ...hourlyQuery(active ?? chartRange),
+    enabled: active !== null && interval === 'hour',
+  });
+  const byHour = active && interval === 'hour' ? { ...active, entries: hourly.data ?? null } : null;
 
   return (
     <>
@@ -68,7 +88,7 @@ export function OverviewPage() {
                       : null
                   }
                   detail={item.detail(summary.data)}
-                  sparkline={periods && toSparkline(item, periods.current)}
+                  sparkline={toSparkline(item, (byHour ? byHour.entries : periods?.current) ?? [])}
                   selected={item.key === metric.key}
                   onSelect={() => setMetric(item)}
                 />
@@ -86,8 +106,10 @@ export function OverviewPage() {
           range={chartRange}
           periods={periods}
           stale={timeline.isPlaceholderData}
-          error={timeline.error}
-          onRetry={() => void timeline.refetch()}
+          byHour={byHour}
+          onIntervalChange={active ? setChosen : undefined}
+          error={byHour ? hourly.error : timeline.error}
+          onRetry={() => void (byHour ? hourly : timeline).refetch()}
         />
         <StatusCard
           summary={summary.data}

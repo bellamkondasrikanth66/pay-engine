@@ -1,6 +1,6 @@
 import type { PaymentSummary, TimelineEntry } from '@/features/payments/api';
 import { STATUS_GROUPS, type StatusGroup } from '@/features/payments/status';
-import { formatDay, formatHour } from '@/lib/dates';
+import { addDays, formatDay, formatHour } from '@/lib/dates';
 import type { DateRange } from '@/lib/dateRange';
 import { type Change, describeChange, formatMoney, toCents } from '@/lib/money';
 
@@ -115,8 +115,42 @@ export function splitTimeline(timeline: readonly TimelineEntry[], range: DateRan
   };
 }
 
+const hasPayments = (entries: readonly TimelineEntry[]) => entries.some((entry) => entry.totalPayments > 0);
+
+/** The days from the first to the last payment of a longer period. "to" is the end of the last day. */
+export type ActiveDays = { from: Date; to: Date; days: number };
+
+/** With more days, the hours would be too narrow to read. */
+const MAX_DAYS_BY_HOUR = 7;
+
+/** With fewer days than this, one point per day says next to nothing. */
+const MIN_DAYS_FOR_DAILY = 4;
+
+/** Null if hours would not help: for a single day, without payments, or for too many days. */
+export function findActiveDays({ current }: Periods, range: DateRange): ActiveDays | null {
+  const active = current.filter((entry) => entry.totalPayments > 0);
+  const [first, last] = [active[0], active.at(-1)];
+  if (range.days === 1 || !first || !last) {
+    return null;
+  }
+  const from = new Date(first.start);
+  const to = addDays(new Date(last.start), 1);
+  // Rounded, because a change to daylight saving time makes one day longer or shorter.
+  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000);
+  return days <= MAX_DAYS_BY_HOUR ? { from, to, days } : null;
+}
+
+export type Interval = 'hour' | 'day';
+
+/** Days, unless there are only a few of them and nothing before that they could be compared with. */
+export const suggestInterval = (periods: Periods, active: ActiveDays | null): Interval =>
+  active && active.days < MIN_DAYS_FOR_DAILY && !hasPayments(periods.previous) ? 'hour' : 'day';
+
 export type ChartPoint = {
   label: string;
+  /** For the axis, where there is less room. Only some points have a tick there. */
+  axisLabel: string;
+  tick?: 'major' | 'minor';
   /** Null for a time that has not come yet, so the line ends today. */
   current: number | null;
   currentText: string | null;
@@ -125,24 +159,51 @@ export type ChartPoint = {
   previousText: string | null;
 };
 
+/** The period before is left out if nothing happened in it. A line at zero would say nothing more. */
 export function toChartPoints(
   metric: Metric,
   periods: Periods,
-  byHour: boolean,
+  interval: Interval,
   now = new Date(),
 ): ChartPoint[] {
-  const label = (start: string) => (byHour ? formatHour(start) : formatDay(start, now));
+  const label = (start: string) => (interval === 'hour' ? formatHour(start) : formatDay(start, now));
+  const comparable = hasPayments(periods.previous);
   return periods.current.map((entry, index) => {
     const future = new Date(entry.start) > now;
-    const before = periods.previous[index];
+    const before = comparable ? periods.previous[index] : undefined;
     const value = metric.part(entry);
     return {
       label: label(entry.start),
+      axisLabel: label(entry.start),
       current: future ? null : toCoordinate(metric, value),
       currentText: future ? null : formatMetric(metric, value),
       previousLabel: before ? label(before.start) : null,
       previous: before ? toCoordinate(metric, metric.part(before)) : null,
       previousText: before ? formatMetric(metric, metric.part(before)) : null,
+    };
+  });
+}
+
+/** The hours of several days. The axis names each day and, where there is room, its noon. */
+export function toHourlyPoints(
+  metric: Metric,
+  entries: readonly TimelineEntry[],
+  now = new Date(),
+): ChartPoint[] {
+  const points = toChartPoints(metric, { current: [...entries], previous: [] }, 'hour', now);
+  return entries.flatMap(({ start }, index) => {
+    const point = points[index];
+    if (!point) {
+      return [];
+    }
+    const hour = new Date(start).getHours();
+    const day = formatDay(start, now);
+    return {
+      ...point,
+      label: `${day}, ${point.label}`,
+      axisLabel: hour === 0 ? day : point.label,
+      ...(hour === 0 && { tick: 'major' as const }),
+      ...(hour === 12 && { tick: 'minor' as const }),
     };
   });
 }

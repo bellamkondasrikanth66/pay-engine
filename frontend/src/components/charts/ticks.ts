@@ -6,6 +6,16 @@ export function pickTicks(length: number, wanted: number): number[] {
   return Array.from({ length: wanted }, (_, index) => Math.round((index * (length - 1)) / (wanted - 1)));
 }
 
+/** All marked positions if there is room for them, or else the major ones. */
+export function chooseTicks(points: readonly { tick?: 'major' | 'minor' }[], wanted: number): number[] {
+  const marked = points.flatMap(({ tick }, index) => (tick ? [{ tick, index }] : []));
+  if (marked.length === 0) {
+    return pickTicks(points.length, wanted);
+  }
+  const chosen = marked.length <= wanted ? marked : marked.filter(({ tick }) => tick === 'major');
+  return pickTicks(chosen.length, wanted).flatMap((position) => chosen[position]?.index ?? []);
+}
+
 const STEPS = [1, 2, 2.5, 5, 10];
 
 /** Four equal steps from zero to a round number that is not below the highest value. */

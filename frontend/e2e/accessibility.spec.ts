@@ -22,6 +22,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 
+  test(`a short history is accessible in the ${colorScheme} theme`, async ({ page, gateway }) => {
+    gateway.payments = gateway.payments.filter(({ createdAt }) => createdAt >= '2026-12-29T06:00:00.000Z');
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open(page, '/');
+    await expect(page.getByRole('button', { name: 'Hourly' })).toHaveAttribute('aria-pressed', 'true');
+    await check(page, 'hourly');
+    await page.getByRole('button', { name: 'Daily' }).click();
+    await expect(page.getByRole('button', { name: 'Daily' })).toHaveAttribute('aria-pressed', 'true');
+    await check(page, 'daily');
+  });
+
   test(`dialogs and small screens are accessible in the ${colorScheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await open(page, '/');

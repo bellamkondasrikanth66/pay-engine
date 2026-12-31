@@ -97,6 +97,32 @@ describe('the overview', () => {
     expect(await screen.findAllByText('No payments in this period')).toHaveLength(2);
   });
 
+  it('shows a short history by the hour, and by the day if the user prefers that', async () => {
+    const gateway = new FakeGateway();
+    gateway.payments = gateway.payments.filter(({ createdAt }) => createdAt >= '2026-12-29T06:00:00.000Z');
+    const { user } = renderApp('/', gateway);
+    const chart = await screen.findByRole('table', { name: 'Net volume over time' });
+    expect(within(chart).getAllByRole('row')).toHaveLength(49);
+    expect(within(chart).getByRole('rowheader', { name: 'Dec 29, 2 PM' })).toBeInTheDocument();
+    expect(screen.getByText('Dec 29 – Dec 30, by hour')).toBeVisible();
+    expect(screen.queryByText('Previous period')).toBeNull();
+    const [request] = gateway
+      .received('GET', '/api/v1/payments/timeline')
+      .filter(({ query }) => query.get('interval') === 'HOUR');
+    expect(request?.query.get('from')).toBe('2026-12-29T06:00:00.000Z');
+    expect(request?.query.get('to')).toBe('2026-12-31T06:00:00.000Z');
+
+    await user.click(screen.getByRole('button', { name: 'Daily' }));
+    const daily = await screen.findByRole('table', { name: 'Net volume over time' });
+    expect(within(daily).getAllByRole('row')).toHaveLength(31);
+  });
+
+  it('offers no hours for a long history', async () => {
+    renderApp('/');
+    expect(await screen.findByText('Previous period')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Hourly' })).toBeNull();
+  });
+
   it('keeps working in parts if one request fails', async () => {
     const gateway = new FakeGateway().on('GET', '/api/v1/payments/timeline', () =>
       problem(503, 'SERVICE_UNAVAILABLE', 'The payment service is not available.'),

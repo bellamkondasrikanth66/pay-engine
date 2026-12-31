@@ -112,6 +112,9 @@ midnight, so a day with a clock change has 23 or 25 hours. The date range includ
   period: the volume before refunds, the success rate, the share in review, or the number of refunded payments. The
   chart leaves out the period before.
 - The chart shows both periods day by day, or hour by hour for a single day. It ends at the present.
+- If all payments of a longer period lie within three days and there were none before, the chart shows these days
+  by the hour. "Daily" switches back. For up to seven days, "Hourly" can be chosen. The hours come from the same
+  statistics, and the text above the chart names the days. The figures in the cards always cover the whole period.
 - A refund counts on the day of the original payment, because that is how the service defines it. "In
   review" is about the current state.
 - "Declined" contains the statuses `REJECTED` and `FAILED`.
