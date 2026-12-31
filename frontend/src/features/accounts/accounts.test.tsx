@@ -91,6 +91,13 @@ describe('a new account', () => {
     expect(gateway.received('POST', '/api/v1/customers')).toHaveLength(0);
   });
 
+  it('is created with Enter as well', async () => {
+    const app = await openDialog();
+    await fill(app);
+    await app.user.type(screen.getByLabelText('Email'), '{Enter}');
+    expect(await screen.findByText('Account created')).toBeVisible();
+  });
+
   it('creates the customer and the account, and says that there is no wallet', async () => {
     const app = await openDialog();
     await fill(app);

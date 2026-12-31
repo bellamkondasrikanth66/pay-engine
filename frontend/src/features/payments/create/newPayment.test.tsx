@@ -60,6 +60,16 @@ describe('the payment form', () => {
     expect(screen.getByRole('option')).toHaveTextContent('Olivia Bennett');
   });
 
+  it('is reviewed with Enter, and not cancelled', async () => {
+    const app = renderApp('/payments');
+    await openForm(app);
+    await choose(app, 'From account', /Alex Morgan/);
+    await choose(app, 'To account', /Olivia Bennett/);
+    await app.user.type(screen.getByLabelText('Amount'), '25{Enter}');
+    expect(await screen.findByRole('button', { name: 'Pay $25.00' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'New payment' })).toHaveAttribute('data-state', 'open');
+  });
+
   it('explains all mistakes and sends nothing', async () => {
     const app = renderApp('/payments');
     await openForm(app);

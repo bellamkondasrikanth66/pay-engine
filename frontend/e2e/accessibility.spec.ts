@@ -70,7 +70,9 @@ test('a payment can be made with the keyboard alone', async ({ page, gateway }) 
   await expect(page.getByLabel('Amount')).toBeFocused();
   await page.keyboard.type('25');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Pay $25.00' }).focus();
+  const confirm = page.getByRole('button', { name: 'Pay $25.00' });
+  await confirm.focus();
+  await expect(confirm).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Payment completed')).toBeVisible();
   expect(gateway.received('POST', '/api/v1/payments')).toHaveLength(1);

@@ -40,6 +40,9 @@ function Button({
 
   return (
     <Comp
+      // In a form, HTML would make every button submit it. Enter would then press the first one, which
+      // is "Cancel". A button that submits has to say so.
+      type={asChild ? undefined : 'button'}
       data-slot="button"
       data-variant={variant}
       data-size={size}
