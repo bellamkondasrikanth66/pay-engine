@@ -416,6 +416,7 @@ configuration or variable is needed. See
 | `503 SERVICE_UNAVAILABLE` from the gateway    | The service behind this endpoint does not run. After its start, wait up to 10 seconds. |
 | `404 ENDPOINT_NOT_AVAILABLE`                  | The endpoint is not [approved](docs/api/api-gateway.md#approved-endpoints) for clients, or an ID is not a UUID. |
 | `429 RATE_LIMIT_EXCEEDED`                     | Wait for the seconds in `Retry-After`.                                      |
+| `Unable to load ...MacOSDnsServerAddressStreamProvider` in the gateway's log | Harmless. The gateway uses the name resolution of the operating system instead. |
 | `403` for a web page                          | Its address is not in `GATEWAY_ALLOWED_ORIGINS`.                            |
 | A payment stays in `FRAUD_REVIEW`             | It is held on purpose. An operator can [decide about it](docs/api/operator-review.md). |
 | `403 OPERATOR_MODE_DISABLED`                  | Operator functions are off. [Enable them](docs/api/operator-review.md#enable-operator-mode). |
