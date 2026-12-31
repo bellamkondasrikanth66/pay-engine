@@ -1,5 +1,6 @@
 package com.payengine.payment;
 
+import java.net.InetAddress;
 import java.util.List;
 import java.util.Map;
 
@@ -9,6 +10,7 @@ import com.payengine.payment.support.PaymentTestClient.Response;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,6 +19,11 @@ class PaymentServiceApplicationIT {
 
     @Autowired
     private PaymentTestClient payments;
+
+    @Test
+    void listensOnThisComputerOnly(@Value("${server.address}") InetAddress address) {
+        assertThat(address.isLoopbackAddress()).isTrue();
+    }
 
     @Test
     void reportsHealthy() {

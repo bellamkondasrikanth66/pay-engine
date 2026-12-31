@@ -1,10 +1,14 @@
 package com.payengine.account;
 
+import java.net.InetAddress;
+
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,6 +22,11 @@ class AccountServiceApplicationIT {
 
     @Test
     void contextLoads() {
+    }
+
+    @Test
+    void listensOnThisComputerOnly(@Value("${server.address}") InetAddress address) {
+        assertThat(address.isLoopbackAddress()).isTrue();
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.payengine.reconciliation;
 
+import java.net.InetAddress;
 import java.util.List;
 import java.util.Map;
 
@@ -9,6 +10,7 @@ import com.payengine.reconciliation.support.ReconciliationTestClient.Response;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -18,6 +20,11 @@ class ReconciliationServiceApplicationIT {
 
     @Autowired
     private ReconciliationTestClient api;
+
+    @Test
+    void listensOnThisComputerOnly(@Value("${server.address}") InetAddress address) {
+        assertThat(address.isLoopbackAddress()).isTrue();
+    }
 
     @Test
     void reportsHealthy() {

@@ -68,6 +68,8 @@ springdoc:
   default-produces-media-type: application/json
 
 server:
+  # Only the gateway and the other services call this one, and nothing asks them who they are.
+  address: ${SERVICE_ADDRESS:127.0.0.1}
   port: ${NOTIFICATION_SERVICE_PORT:8085}
 
 management:

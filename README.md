@@ -308,7 +308,9 @@ set -a; source .env; set +a
 ./mvnw -pl services/api-gateway -am spring-boot:run
 ```
 
-`-am` also builds the shared libraries that a service needs.
+`-am` also builds the shared libraries that a service needs. All services accept connections from this machine
+only. `SERVICE_ADDRESS` can change that for the services behind the gateway, but read
+[Internal services stay private](docs/architecture/api-gateway.md#internal-services-stay-private) first.
 Flyway creates or updates each service's tables during startup. In another terminal:
 
 ```bash

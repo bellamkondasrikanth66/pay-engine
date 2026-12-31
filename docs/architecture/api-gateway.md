@@ -166,12 +166,29 @@ values stop the gateway at startup.
 
 - **There is no authentication and no authorization.** Every client can read every account and pay from
   it. Rate limits do not change that.
-- Someone who can reach the services can bypass the gateway. On a developer's computer, that is anybody
-  who uses it. The services listen on all network interfaces.
+- Someone who can reach the services can bypass the gateway. They only listen on `127.0.0.1`, so that is
+  every program and user of the same computer, but nobody in its network.
 - The fraud alerts name the rules that a payment triggered and their points. That is for a demonstration
   dashboard. The gateway cannot tell an analyst from a customer.
 - Each gateway instance has its own circuit breakers and finds out by itself that a service is down.
 - Clients behind the same address [share a quota](distributed-rate-limiting.md#who-is-a-client).
+
+## Internal services stay private
+
+The six services behind the gateway trust whoever reaches them, and the ledger's internal API can deposit
+money. That is why they only accept connections from the same computer. `SERVICE_ADDRESS` changes the address
+of all six, and `API_GATEWAY_ADDRESS` that of the gateway.
+
+| Where they run                          | `SERVICE_ADDRESS`                | Rule                                               |
+| --------------------------------------- | -------------------------------- | -------------------------------------------------- |
+| On one computer or server               | Leave it out                     | Only a reverse proxy on the same server is public  |
+| Each in a container of its own          | `0.0.0.0`, inside the container  | A private network without published `ports`        |
+| On several servers                      | The server's private address     | A firewall lets only the other services in         |
+
+Never set it to a public address, and never publish the port of a service, of PostgreSQL, Kafka or Redis. In
+Docker, a published port also gets past the usual firewall rules of the server.
+
+There is no deployment configuration yet. These rules apply to the one that will come.
 
 ## Before a public deployment
 
@@ -179,7 +196,8 @@ PayEngine is not built for the public internet. At least these things would have
 
 1. Authentication of clients, and a check in each service that an account belongs to its user.
 2. Separate access for analysts and operators, and no fraud or reconciliation data for customers.
-3. A private network, so that only the gateway can reach the services, Redis, Kafka and PostgreSQL.
+3. A private network, so that only the gateway can reach the services, Redis, Kafka and PostgreSQL. See
+   [Internal services stay private](#internal-services-stay-private).
 4. TLS for clients, and encryption and credentials between gateway, services and Redis.
 5. A trusted proxy with a [client identity](distributed-rate-limiting.md#who-is-a-client) that cannot be
    forged, or quotas for each user.
