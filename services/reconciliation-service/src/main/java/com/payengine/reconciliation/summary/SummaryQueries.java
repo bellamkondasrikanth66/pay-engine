@@ -84,7 +84,7 @@ class SummaryQueries {
                          ORDER BY finished_at DESC, id LIMIT 1) AS latest_result
                     FROM reconciliation_runs
                 )
-                SELECT *, financial + inconclusive + pending = 0
+                SELECT *, financial + inconclusive + historical + test_artifacts + pending = 0
                     AND latest_result IS NOT DISTINCT FROM 'CLEAN' AS clean
                 FROM record_counts, finding_counts, case_counts, runs
                 """)

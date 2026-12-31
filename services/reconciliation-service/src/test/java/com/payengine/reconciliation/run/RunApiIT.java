@@ -158,13 +158,17 @@ class RunApiIT {
     }
 
     @Test
-    void runWithNothingButTestArtifactsIsNotReportedAsClean() {
+    void testArtifactsAreNeverReportedAsClean() {
+        api.startRun("FULL").assertStatus(202);
+        worker.work();
+        assertThat(isClean()).isTrue();
         LedgerSnapshot artifact = TestPayment.deposit("100.00", clock.instant().minus(Duration.ofDays(1)));
         projections.saveFromEvent(artifact, UUID.randomUUID());
         verifier.verify(Subject.transaction(artifact.id()));
         String caseId = api.read("/cases").get("$.content[0].id");
         api.classify(caseId, UUID.randomUUID(), 0, TestReport.register(database, TestReport.naming(artifact)),
                 "Published by a restarted test instance").assertStatus(200);
+        assertThat(isClean()).as("the latest run is older than the finding").isFalse();
 
         Response requested = api.startRun("FULL").assertStatus(202);
         worker.work();
