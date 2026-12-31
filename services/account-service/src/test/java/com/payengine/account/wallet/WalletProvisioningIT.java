@@ -3,6 +3,7 @@ package com.payengine.account.wallet;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,6 +20,8 @@ import com.jayway.jsonpath.JsonPath;
 import com.payengine.account.IntegrationTest;
 import com.payengine.account.customer.Customer;
 import com.payengine.account.customer.CustomerRepository;
+import com.payengine.workspace.WorkspaceContext;
+import com.payengine.workspace.Workspaces;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -73,6 +76,9 @@ class WalletProvisioningIT {
     @Autowired
     private WalletProvisioner provisioner;
 
+    @Autowired
+    private Workspaces workspaces;
+
     static Stream<ResponseDefinitionBuilder> answersThatConfirmNothing() {
         return Stream.of(
                 aResponse().withStatus(503),
@@ -109,6 +115,29 @@ class WalletProvisioningIT {
         ledger.verify(postRequestedFor(urlEqualTo(WALLETS))
                 .withRequestBody(equalToJson("{\"accountId\": \"" + account + "\"}"))
                 .withHeader("X-Correlation-Id", equalTo("order-4711")));
+    }
+
+    /** Otherwise the account of a visitor who leaves too early would have no wallet for its records. */
+    @Test
+    void opensTheWalletOfAWorkspaceThatEndedMeanwhile() throws Exception {
+        UUID workspace = UUID.randomUUID();
+        workspaces.register(workspace);
+        try (WorkspaceContext.Scope scope = WorkspaceContext.use(workspace)) {
+            UUID account = accountIn(workspace);
+            workspaces.retire(workspace);
+            assertThat(workspaces.purge(workspace)).as("removed with an open request").isFalse();
+            ledgerAnswers(account, aResponse().withStatus(201).withHeader("Content-Type", "application/json")
+                    .withBody(wallet(account)));
+
+            provisioner.provisionDueWallets();
+            provisioner.provisionDueWallets();
+
+            assertThat(row(account).get("completed_at")).isNotNull();
+            assertThat(ledger.getAllServeEvents()).hasSize(1);
+            ledger.verify(postRequestedFor(urlEqualTo(WALLETS))
+                    .withHeader("X-Workspace-Id", equalTo(workspace.toString())));
+            assertThat(workspaces.purge(workspace)).isTrue();
+        }
     }
 
     @ParameterizedTest
@@ -239,6 +268,18 @@ class WalletProvisioningIT {
         String account = mvc.perform(MockMvcRequestBuilders
                         .post("/api/v1/accounts")
                         .header("X-Correlation-Id", correlationId)
+                        .contentType(MediaType.APPLICATION_JSON).content(request(customer)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return UUID.fromString(JsonPath.read(account, "$.id"));
+    }
+
+    private UUID accountIn(UUID workspace) throws Exception {
+        UUID customer = customers.save(new Customer("Ada", "Lopez", "ada@example.com")).getId();
+        String gateway = "api-gateway:test-only-0123456789-API_GATEWAY_SERVICE_SECRET";
+        String account = mvc.perform(MockMvcRequestBuilders.post("/api/v1/accounts")
+                        .header("Authorization", "Basic " + Base64.getEncoder().encodeToString(gateway.getBytes()))
+                        .header("X-Workspace-Id", workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(request(customer)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

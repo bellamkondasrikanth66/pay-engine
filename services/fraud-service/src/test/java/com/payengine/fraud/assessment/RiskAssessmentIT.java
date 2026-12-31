@@ -1,5 +1,6 @@
 package com.payengine.fraud.assessment;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,8 @@ import com.payengine.fraud.support.FraudTestClient;
 import com.payengine.fraud.support.FraudTestClient.Response;
 import com.payengine.fraud.support.IntegrationTest;
 import com.payengine.fraud.support.MutableClock;
+import com.payengine.workspace.WorkspaceContext;
+import com.payengine.workspace.Workspaces;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +41,9 @@ class RiskAssessmentIT {
     @Autowired
     private MeterRegistry metrics;
 
+    @Autowired
+    private Workspaces workspaces;
+
     private final UUID payment = UUID.randomUUID();
 
     private final UUID source = UUID.randomUUID();
@@ -47,6 +53,20 @@ class RiskAssessmentIT {
     @AfterEach
     void repair() {
         database.stopFailing();
+    }
+
+    @Test
+    void velocityCountsOnlyThePaymentsOfTheSameWorkspace() {
+        UUID elsewhere = UUID.randomUUID();
+        workspaces.register(elsewhere);
+        UUID busy = UUID.randomUUID();
+        for (int i = 0; i < 5; i++) {
+            recordAttempt(elsewhere, source);
+            recordAttempt(WorkspaceContext.DEVELOPMENT, busy);
+        }
+
+        fraud.assess(source, destination, "10.00").assertDecision(0, "ALLOW");
+        fraud.assess(busy, destination, "10.00").assertDecision(50, "REVIEW", "EXCESSIVE_PAYMENT_VELOCITY");
     }
 
     @Test
@@ -312,5 +332,13 @@ class RiskAssessmentIT {
         Response invalid = fraud.read("/api/v1/fraud/assessments/1").assertProblem(400, "INVALID_FRAUD_REQUEST");
         assertThat(invalid.<List<Map<String, String>>>get("$.errors")).containsExactly(
                 Map.of("field", "id", "message", "must be a valid UUID"));
+    }
+
+    private void recordAttempt(UUID workspace, UUID account) {
+        database.asServiceIn(workspace).update("""
+                INSERT INTO payment_activity (payment_id, source_account_id, destination_account_id, amount, currency,
+                    assessed_at, qualifying_failure)
+                VALUES (gen_random_uuid(), ?, ?, 10, 'USD', ?, FALSE)
+                """, account, destination, Timestamp.from(clock.instant()));
     }
 }
