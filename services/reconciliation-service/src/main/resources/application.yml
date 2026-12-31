@@ -6,6 +6,8 @@ spring:
     username: ${RECONCILIATION_DB_USER:reconciliation_service}
     password: ${RECONCILIATION_DB_PASSWORD}
     hikari:
+      # Every connection is a process of the database server. More are opened when they are needed.
+      minimum-idle: 1
       maximum-pool-size: 5
       connection-init-sql: SET lock_timeout = '5s'
       # Keeps a failed attempt to process an event much shorter than the time after which

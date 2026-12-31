@@ -119,6 +119,7 @@ Further reading:
 - [System overview](docs/architecture/system-overview.md)
 - [Service boundaries](docs/architecture/service-boundaries.md)
 - [API gateway architecture](docs/architecture/api-gateway.md)
+- [Running on a small server](docs/architecture/small-server.md)
 - [Distributed rate limiting](docs/architecture/distributed-rate-limiting.md)
 - [Double-entry accounting](docs/architecture/double-entry-accounting.md)
 - [Financial transaction flow](docs/architecture/financial-transaction-flow.md)

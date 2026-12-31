@@ -6,6 +6,8 @@ spring:
     username: ${FRAUD_DB_USER:fraud_service}
     password: ${FRAUD_DB_PASSWORD}
     hikari:
+      # Every connection is a process of the database server. More are opened when they are needed.
+      minimum-idle: 1
       # Assessments for one account take turns. Giving up early lets the payment service
       # hear about it before its own request times out.
       connection-init-sql: SET lock_timeout = '2s'
