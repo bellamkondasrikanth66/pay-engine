@@ -21,6 +21,7 @@
 
     <modules>
         <module>libs/test-isolation</module>
+        <module>libs/workspace</module>
         <module>libs/operator-access</module>
         <module>libs/transactional-outbox</module>
         <module>services/api-gateway</module>
@@ -49,6 +50,11 @@
                 <version>${spring-cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.payengine</groupId>
+                <artifactId>workspace</artifactId>
+                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.payengine</groupId>
