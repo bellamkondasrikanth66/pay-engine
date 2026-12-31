@@ -18,6 +18,7 @@ model behind it.
 | `GET`  | `/internal/v1/ledger/verification/transactions`  | Read all transactions in pages, for reconciliation |
 | `GET`  | `/internal/v1/ledger/verification/transactions/related` | Find a payment's transactions, for reconciliation |
 | `GET`  | `/internal/v1/ledger/verification/integrity`     | Recalculate balances, journal and funding |
+| `GET`  | `/api/v1/ledger/balances`                        | Get the balances of up to 50 accounts |
 | `GET`  | `/api/v1/ledger/accounts/{id}/balance`           | Get an account's balance             |
 | `GET`  | `/api/v1/ledger/accounts/{id}/entries`           | List an account's entries            |
 | `GET`  | `/api/v1/ledger/transactions/{id}`               | Get a transaction with its entries   |
@@ -145,11 +146,15 @@ recipient no longer has the money, the reversal is rejected.
 ```bash
 curl -s "$LEDGER/api/v1/ledger/accounts/$ALICE/balance" | jq
 curl -s "$LEDGER/api/v1/ledger/accounts/$ALICE/entries?page=0&size=20" | jq
+curl -s "$LEDGER/api/v1/ledger/balances?accountId=$ALICE&accountId=$BOB" | jq
 ```
 
 Entries are listed newest first. For a customer account, a `CREDIT` adds money and
 a `DEBIT` removes it. `page` is 0 to 1,000,000 and `size` is 1 to 100, with 20 as
 the default.
+
+The last request returns a list with the balances of up to 50 accounts at the same moment. An account
+without a wallet is not in the list.
 
 ## Request rules
 

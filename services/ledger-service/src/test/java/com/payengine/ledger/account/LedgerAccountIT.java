@@ -67,6 +67,33 @@ class LedgerAccountIT {
     }
 
     @Test
+    void returnsSeveralBalancesWithoutAccountsThatHaveNone() {
+        UUID funded = ledger.openAccount("120.50");
+        UUID empty = ledger.openAccount("0");
+        UUID unknown = UUID.randomUUID();
+
+        Response balances = ledger.read("/api/v1/ledger/balances?accountId={a}&accountId={b}&accountId={c}", funded,
+                unknown, empty);
+
+        assertThat(balances.status()).isEqualTo(200);
+        assertThat(balances.<List<String>>get("$[*].accountId"))
+                .containsExactlyInAnyOrder(funded.toString(), empty.toString());
+        assertThat(balances.body()).contains("\"balance\":120.50", "\"balance\":0.00");
+        assertThat(balances.<List<String>>get("$[*].currency")).containsOnly("USD");
+    }
+
+    @Test
+    void refusesInvalidRequestsForSeveralBalances() {
+        String tooMany = ("accountId=" + accountId + "&").repeat(51);
+        for (String query : List.of("", "accountId=", "accountId=1", tooMany)) {
+            Response response = ledger.read("/api/v1/ledger/balances?" + query);
+
+            response.assertProblem(400, "VALIDATION_FAILED");
+            assertThat(response.<List<String>>get("$.errors[*].field")).containsOnly("accountId");
+        }
+    }
+
+    @Test
     void createsNothingWhenAccountServiceIsUnavailable() {
         accountService.failsFor(accountId);
 
