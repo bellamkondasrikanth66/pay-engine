@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.payengine.account.correlation.CorrelationId;
+import com.payengine.workspace.WorkspaceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,7 +45,8 @@ class WalletProvisioner {
     }
 
     private void provision(WalletRequest request) {
-        try (CorrelationId.Scope scope = CorrelationId.use(request.correlationId())) {
+        try (CorrelationId.Scope scope = CorrelationId.use(request.correlationId());
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(request.workspaceId())) {
             try {
                 ledger.openWallet(request.accountId());
             }

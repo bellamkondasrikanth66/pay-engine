@@ -7,5 +7,5 @@ import java.util.UUID;
  *
  * @param attempt counts from 1 and identifies the attempt, because no two have the same number
  */
-record WalletRequest(UUID accountId, int attempt, String correlationId) {
+record WalletRequest(UUID accountId, UUID workspaceId, int attempt, String correlationId) {
 }

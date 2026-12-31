@@ -27,7 +27,7 @@ class DatabaseMigrationIT {
     void appliesEveryMigrationToCleanDatabase() {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2", "3");
+                .containsExactly("1", "2", "3", "4");
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
     }
 
@@ -35,8 +35,8 @@ class DatabaseMigrationIT {
     void keepsFinancialDataOutOfAccounts() {
         assertThat(jdbc.queryForList(
                 "SELECT column_name FROM information_schema.columns WHERE table_name = 'accounts'", String.class))
-                .containsExactlyInAnyOrder("id", "account_number", "customer_id", "account_type", "currency",
-                        "status", "created_at", "updated_at", "version");
+                .containsExactlyInAnyOrder("id", "workspace_id", "account_number", "customer_id", "account_type",
+                        "currency", "status", "created_at", "updated_at", "version");
     }
 
     @ParameterizedTest
@@ -61,7 +61,7 @@ class DatabaseMigrationIT {
     void walletRequestsHoldNoFinancialData() {
         assertThat(jdbc.queryForList(
                 "SELECT column_name FROM information_schema.columns WHERE table_name = 'wallet_requests'", String.class))
-                .containsExactlyInAnyOrder("account_id", "correlation_id", "attempt_count", "requested_at",
+                .containsExactlyInAnyOrder("account_id", "workspace_id", "correlation_id", "attempt_count", "requested_at",
                         "next_attempt_at", "completed_at", "last_error");
     }
 

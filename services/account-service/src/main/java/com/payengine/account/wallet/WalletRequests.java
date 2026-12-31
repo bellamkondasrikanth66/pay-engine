@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.payengine.account.correlation.CorrelationId;
+import com.payengine.workspace.WorkspaceContext;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -47,11 +48,11 @@ public class WalletRequests {
 
     /**
      * Takes the request that has been due for the longest time. If this instance stops before it
-     * reports a result, the request is due again when the lease ends.
+     * reports a result, the request is due again when the lease ends. Looks in all workspaces.
      */
     Optional<WalletRequest> claimNext() {
         Instant now = Instant.now();
-        return jdbc.sql("""
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("""
                 UPDATE wallet_requests
                 SET attempt_count = attempt_count + 1, next_attempt_at = :leaseEnd
                 WHERE account_id = (
@@ -60,13 +61,14 @@ public class WalletRequests {
                     ORDER BY next_attempt_at
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
-                RETURNING account_id, attempt_count, correlation_id
+                RETURNING account_id, workspace_id, attempt_count, correlation_id
                 """)
                 .param("leaseEnd", utc(now.plus(leaseDuration)))
                 .param("now", utc(now))
                 .query((row, number) -> new WalletRequest(row.getObject("account_id", UUID.class),
-                        row.getInt("attempt_count"), row.getString("correlation_id")))
-                .optional();
+                        row.getObject("workspace_id", UUID.class), row.getInt("attempt_count"),
+                        row.getString("correlation_id")))
+                .optional());
     }
 
     /** A wallet that exists is a fact, so it does not matter which attempt found out. */
