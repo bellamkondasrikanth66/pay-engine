@@ -10,7 +10,11 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
+import com.payengine.workspace.WorkspaceContext;
+
+import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -34,11 +38,11 @@ class OutboxStore {
     /**
      * Leases the event that has been due for the longest time. An event is not available while
      * an earlier one of the same aggregate is unpublished, even if that one has failed, so a
-     * later event can never overtake it.
+     * later event can never overtake it. Looks in all workspaces.
      */
     Optional<OutboxEvent> claimNext() {
         Instant now = clock.instant();
-        return jdbc.sql("""
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("""
                 UPDATE outbox_events
                 SET lease_owner = :owner, lease_expires_at = :expiresAt, attempt_count = attempt_count + 1
                 WHERE id = (
@@ -60,21 +64,17 @@ class OutboxStore {
                 .param("expiresAt", utc(now.plus(leaseDuration)))
                 .param("now", utc(now))
                 .query(OutboxStore::toEvent)
-                .optional();
+                .optional());
     }
 
     /** Returns false if another publisher has taken over, in which case nothing changes. */
     boolean markPublished(OutboxEvent event) {
-        return jdbc.sql("""
+        return update(event, """
                 UPDATE outbox_events
                 SET status = 'PUBLISHED', published_at = :now, next_attempt_at = NULL, lease_owner = NULL,
                     lease_expires_at = NULL, last_error = NULL
                 WHERE id = :id AND lease_owner = :owner AND status = 'PENDING'
-                """)
-                .param("now", utc(clock.instant()))
-                .param("id", event.id())
-                .param("owner", event.leaseOwner())
-                .update() == 1;
+                """, statement -> statement.param("now", utc(clock.instant())));
     }
 
     boolean scheduleRetry(OutboxEvent event, Duration delay, String error) {
@@ -87,30 +87,35 @@ class OutboxStore {
     }
 
     private boolean release(OutboxEvent event, String status, OffsetDateTime nextAttempt, String error) {
-        return jdbc.sql("""
+        return update(event, """
                 UPDATE outbox_events
                 SET status = :status, next_attempt_at = :nextAttempt, lease_owner = NULL, lease_expires_at = NULL,
                     last_error = :error
                 WHERE id = :id AND lease_owner = :owner AND status = 'PENDING'
-                """)
+                """, statement -> statement
                 .param("status", status)
                 .param("nextAttempt", nextAttempt, java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
-                .param("error", error)
-                .param("id", event.id())
-                .param("owner", event.leaseOwner())
-                .update() == 1;
+                .param("error", error));
+    }
+
+    private boolean update(OutboxEvent event, String sql, UnaryOperator<StatementSpec> parameters) {
+        try (WorkspaceContext.Scope scope = WorkspaceContext.use(event.workspaceId())) {
+            return parameters.apply(jdbc.sql(sql).param("id", event.id()).param("owner", event.leaseOwner()))
+                    .update() == 1;
+        }
     }
 
     long count(String status) {
-        return jdbc.sql("SELECT count(*) FROM outbox_events WHERE status = :status")
-                .param("status", status).query(Long.class).single();
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("SELECT count(*) FROM outbox_events WHERE status = :status")
+                .param("status", status).query(Long.class).single());
     }
 
     /** Zero if nothing is waiting. */
     Duration ageOfOldestUnpublished() {
-        return jdbc.sql("SELECT min(created_at) AS oldest FROM outbox_events WHERE status <> 'PUBLISHED'")
+        return WorkspaceContext.acrossAll(() -> jdbc
+                .sql("SELECT min(created_at) AS oldest FROM outbox_events WHERE status <> 'PUBLISHED'")
                 .query((row, number) -> Optional.ofNullable(row.getObject("oldest", OffsetDateTime.class)))
-                .single()
+                .single())
                 .map(oldest -> Duration.between(oldest.toInstant(), clock.instant()))
                 .filter(Duration::isPositive)
                 .orElse(Duration.ZERO);
@@ -119,6 +124,7 @@ class OutboxStore {
     private static OutboxEvent toEvent(ResultSet row, int number) throws SQLException {
         return new OutboxEvent(
                 row.getObject("id", UUID.class),
+                row.getObject("workspace_id", UUID.class),
                 row.getString("aggregate_type"),
                 row.getObject("aggregate_id", UUID.class),
                 row.getLong("aggregate_sequence"),

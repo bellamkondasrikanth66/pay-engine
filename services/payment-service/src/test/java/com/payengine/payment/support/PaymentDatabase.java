@@ -3,6 +3,8 @@ package com.payengine.payment.support;
 import java.util.List;
 import java.util.UUID;
 
+import com.payengine.workspace.WorkspaceContext;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -10,7 +12,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Direct connections to the test database, as each of its logins. */
+/**
+ * Direct connections to the test database, as each of its logins. They see the development workspace unless
+ * another one is named.
+ */
 public class PaymentDatabase {
 
     private final String host;
@@ -31,8 +36,22 @@ public class PaymentDatabase {
     }
 
     public JdbcTemplate connect(String user, String database) {
+        return connect(user, database, WorkspaceContext.DEVELOPMENT);
+    }
+
+    /** The service's login in another workspace, or in none. */
+    public JdbcTemplate asServiceIn(UUID workspace) {
+        return connect("payment_service", "payment_db", workspace);
+    }
+
+    public JdbcTemplate asOwnerIn(UUID workspace) {
+        return connect("payment_owner", "payment_db", workspace);
+    }
+
+    private JdbcTemplate connect(String user, String database, UUID workspace) {
         return new JdbcTemplate(new DriverManagerDataSource(
-                "jdbc:postgresql://%s:%d/%s".formatted(host, port, database), user, "test"));
+                "jdbc:postgresql://%s:%d/%s?options=-c%%20payengine.workspace=%s".formatted(host, port, database,
+                        workspace == null ? "" : workspace), user, "test"));
     }
 
     public static TransactionTemplate transactionOn(JdbcTemplate jdbc) {

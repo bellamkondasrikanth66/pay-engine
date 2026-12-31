@@ -6,6 +6,7 @@ import com.payengine.payment.workflow.Leases;
 import com.payengine.payment.workflow.Leases.WorkType;
 import com.payengine.payment.workflow.LedgerWorkflow;
 import com.payengine.payment.workflow.RecoveryProperties;
+import com.payengine.workspace.WorkspaceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,7 +54,7 @@ public class RecoveryWorker {
     /** Claims one at a time, so that a lease never runs out while its work waits in a queue. */
     private boolean recoverNext(WorkType type, LedgerWorkflow<?> workflow) {
         return leases.claimNext(type).map(work -> {
-            try {
+            try (WorkspaceContext.Scope workspace = WorkspaceContext.use(work.workspaceId())) {
                 workflow.run(work.id(), work.lease());
             }
             catch (RuntimeException ex) {

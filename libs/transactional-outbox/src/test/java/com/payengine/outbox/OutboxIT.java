@@ -23,6 +23,7 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 
 import com.jayway.jsonpath.JsonPath;
+import com.payengine.workspace.WorkspaceContext;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.kafka.clients.admin.Admin;
@@ -96,8 +97,11 @@ class OutboxIT {
 
     private TransactionTemplate transaction;
 
+    private WorkspaceContext.Scope workspace;
+
     @BeforeEach
     void createTopic() throws Exception {
+        workspace = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT);
         transaction = new TransactionTemplate(transactionManager);
         database.execute("DELETE FROM outbox_events");
         try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
@@ -107,6 +111,7 @@ class OutboxIT {
 
     @AfterEach
     void removeFailures() {
+        workspace.close();
         database.execute("DROP FUNCTION IF EXISTS inject_failure CASCADE");
     }
 
@@ -164,14 +169,15 @@ class OutboxIT {
         UUID aggregate = UUID.randomUUID();
         CountDownLatch appended = new CountDownLatch(1);
         CountDownLatch otherIsWaiting = new CountDownLatch(1);
-        CompletableFuture<Void> first = CompletableFuture.runAsync(() -> transaction.executeWithoutResult(status -> {
-            outbox.append(event(aggregate, "ONE"));
-            appended.countDown();
-            await(otherIsWaiting);
-        }));
+        CompletableFuture<Void> first = CompletableFuture.runAsync(inWorkspace(
+                () -> transaction.executeWithoutResult(status -> {
+                    outbox.append(event(aggregate, "ONE"));
+                    appended.countDown();
+                    await(otherIsWaiting);
+                })));
         await(appended);
 
-        CompletableFuture<Void> second = CompletableFuture.runAsync(() -> append(aggregate, "ONE"));
+        CompletableFuture<Void> second = CompletableFuture.runAsync(inWorkspace(() -> append(aggregate, "ONE")));
         org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).until(() -> database.queryForObject(
                 "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'", Integer.class) == 1);
         otherIsWaiting.countDown();
@@ -179,6 +185,15 @@ class OutboxIT {
         first.get(10, TimeUnit.SECONDS);
         assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(DuplicateKeyException.class);
         assertThat(sequences(aggregate)).containsExactly(1L);
+    }
+
+    /** Other threads do not inherit the workspace. */
+    private static Runnable inWorkspace(Runnable task) {
+        return () -> {
+            try (WorkspaceContext.Scope scope = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT)) {
+                task.run();
+            }
+        };
     }
 
     @Test
@@ -341,6 +356,7 @@ class OutboxIT {
         UUID aggregate = UUID.randomUUID();
         append(aggregate, "ONE");
         append(aggregate, "TWO");
+        clock.advance(Duration.ofMillis(1));
         UUID other = append(UUID.randomUUID(), "OTHER");
 
         OutboxEvent first = store.claimNext().orElseThrow();

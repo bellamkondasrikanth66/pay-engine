@@ -10,7 +10,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 
-/** Releases all tasks at the same moment and collects their results. */
+import com.payengine.workspace.WorkspaceContext;
+
+/** Releases all tasks at the same moment and collects their results. They work for the development workspace. */
 public final class Concurrently {
 
     private Concurrently() {
@@ -25,7 +27,9 @@ public final class Concurrently {
                 int index = i;
                 calls.add(() -> {
                     start.await(10, TimeUnit.SECONDS);
-                    return task.apply(index);
+                    try (WorkspaceContext.Scope scope = WorkspaceContext.use(WorkspaceContext.DEVELOPMENT)) {
+                        return task.apply(index);
+                    }
                 });
             }
             List<T> results = new ArrayList<>();

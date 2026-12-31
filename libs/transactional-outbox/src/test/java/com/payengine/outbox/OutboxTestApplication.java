@@ -3,6 +3,7 @@ package com.payengine.outbox;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
@@ -39,12 +40,16 @@ class OutboxTestApplication {
         return new MutableClock();
     }
 
-    /** Uses the migration that the services use. */
+    /** Uses the migrations of a service that has an outbox. */
     @Bean
     JdbcTemplate database(DataSource dataSource) throws Exception {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute(Files.readString(migration("payment-service", "V4"), StandardCharsets.UTF_8)
-                .replace("${runtimeRole}", jdbc.queryForObject("SELECT current_user", String.class)));
+        String role = jdbc.queryForObject("SELECT current_user", String.class);
+        try (Stream<Path> files = Files.list(migration("payment-service", "V4").getParent())) {
+            for (Path file : files.sorted().toList()) {
+                jdbc.execute(Files.readString(file, StandardCharsets.UTF_8).replace("${runtimeRole}", role));
+            }
+        }
         return jdbc;
     }
 

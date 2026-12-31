@@ -19,6 +19,11 @@
     <dependencies>
         <dependency>
             <groupId>com.payengine</groupId>
+            <artifactId>workspace</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.payengine</groupId>
             <artifactId>operator-access</artifactId>
         </dependency>
         <dependency>

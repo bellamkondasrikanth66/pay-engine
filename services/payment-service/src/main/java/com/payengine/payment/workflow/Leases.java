@@ -7,6 +7,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.payengine.workspace.WorkspaceContext;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -35,12 +37,12 @@ public class Leases {
     /**
      * Leases the work that has been due for the longest time, whether it was scheduled or
      * its previous lease expired. The row is locked only for this statement, and rows that
-     * another instance is claiming at the same moment are skipped.
+     * another instance is claiming at the same moment are skipped. Looks in all workspaces.
      */
     public Optional<ClaimedWork> claimNext(WorkType type) {
         Lease lease = newLease();
         Instant now = clock.instant();
-        return jdbc.sql("""
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("""
                 UPDATE %1$s
                 SET lease_owner = :owner, lease_expires_at = :expiresAt, retry_count = retry_count + 1,
                     version = version + 1
@@ -50,14 +52,14 @@ public class Leases {
                     ORDER BY COALESCE(lease_expires_at, next_retry_at)
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
-                RETURNING id
+                RETURNING id, workspace_id
                 """.formatted(type.table()))
                 .param("owner", lease.owner())
                 .param("expiresAt", lease.expiresAt().atOffset(ZoneOffset.UTC))
                 .param("now", now.atOffset(ZoneOffset.UTC))
-                .query(UUID.class)
-                .optional()
-                .map(id -> new ClaimedWork(id, lease));
+                .query((row, number) -> new ClaimedWork(row.getObject("id", UUID.class),
+                        row.getObject("workspace_id", UUID.class), lease))
+                .optional());
     }
 
     public enum WorkType {
@@ -75,6 +77,6 @@ public class Leases {
         }
     }
 
-    public record ClaimedWork(UUID id, Lease lease) {
+    public record ClaimedWork(UUID id, UUID workspaceId, Lease lease) {
     }
 }
