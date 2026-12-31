@@ -1,0 +1,93 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+
+import { fillPayment, open, PAGES } from './support/pages';
+import { expect, test } from './support/test';
+
+async function check(page: Page, name: string) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  const found = violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' | ')}`);
+  expect(found, name).toEqual([]);
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`all pages are accessible in the ${colorScheme} theme`, async ({ page }) => {
+    test.slow();
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const [name, path] of Object.entries(PAGES)) {
+      await open(page, path);
+      await check(page, name);
+    }
+  });
+
+  test(`dialogs and small screens are accessible in the ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open(page, '/');
+    await page.getByRole('button', { name: 'New payment' }).click();
+    await page.getByRole('button', { name: 'Review payment' }).click();
+    await expect(page.getByText('Choose the account that pays.')).toBeVisible();
+    await check(page, 'form with errors');
+    await page.keyboard.press('Escape');
+    await fillPayment(page, '6000');
+    await check(page, 'review');
+    await page.getByRole('button', { name: 'Pay $6,000.00' }).click();
+    await expect(page.getByText('Payment held for review')).toBeVisible();
+    await check(page, 'outcome');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, '/payments');
+    await check(page, 'cards');
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await check(page, 'menu');
+  });
+}
+
+test('a payment can be made with the keyboard alone', async ({ page, gateway }) => {
+  await open(page, '/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+
+  const button = page.getByRole('button', { name: 'New payment' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  for (const [label, name] of [
+    ['From account', 'Alex'],
+    ['To account', 'Olivia'],
+  ] as const) {
+    await page.getByRole('combobox', { name: label }).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(name);
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: label })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Amount')).toBeFocused();
+  await page.keyboard.type('25');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Pay $25.00' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Payment completed')).toBeVisible();
+  expect(gateway.received('POST', '/api/v1/payments')).toHaveLength(1);
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test('the focus stays on the page if the button of a dialog is gone', async ({ page }) => {
+  await open(page, '/payments?status=COMPLETED');
+  await page.getByRole('table', { name: 'Payments' }).getByRole('link').first().click();
+  await page.getByRole('button', { name: 'Refund payment' }).click();
+  await page.getByLabel('Reason').fill('Paid twice');
+  await page.getByRole('button', { name: /^Refund \$/ }).click();
+  await expect(page.getByText('Refund completed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refund payment' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('main')).toBeFocused();
+});
