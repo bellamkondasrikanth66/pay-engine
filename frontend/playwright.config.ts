@@ -25,6 +25,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run build && npm run preview',
+    // Nothing listens there. A request that no test answers must never reach a real gateway.
+    env: { API_GATEWAY_URL: 'http://localhost:9' },
     url: 'http://localhost:5173',
     reuseExistingServer: false,
   },

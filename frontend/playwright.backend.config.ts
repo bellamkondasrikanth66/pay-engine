@@ -19,7 +19,7 @@ export default defineConfig({
   use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5173', trace: 'retain-on-failure' },
   webServer: {
     command: 'npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e',
-    env: { VITE_API_BASE_URL: gateway },
+    env: { API_GATEWAY_URL: gateway },
     url: 'http://localhost:5173',
     reuseExistingServer: false,
   },

@@ -18,7 +18,7 @@ async function errorOf(promise: Promise<unknown>): Promise<ApiError> {
 }
 
 describe('the API client', () => {
-  it('sends reads without headers that need a permission of the gateway first', async () => {
+  it('sends reads without anything that they do not need', async () => {
     const gateway = stubGateway(
       new FakeGateway().on('GET', '/x', () => ({ status: 200, body: { amount: '1.00' } })),
     );

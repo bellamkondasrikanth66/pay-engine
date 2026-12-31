@@ -4,6 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+/*
+ * The browser finds the API at the address of the page, as it does behind the web server of a real
+ * deployment. The session cookie of a visitor needs that.
+ */
+const proxy = { '/api/': { target: process.env.API_GATEWAY_URL ?? 'http://localhost:8080' } };
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -19,9 +25,8 @@ export default defineConfig({
       },
     },
   },
-  // The gateway accepts requests from exactly this origin, so another port would not work.
-  server: { port: 5173, strictPort: true },
-  preview: { port: 5173, strictPort: true },
+  server: { port: 5173, strictPort: true, proxy },
+  preview: { port: 5173, strictPort: true, proxy },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
@@ -29,6 +34,6 @@ export default defineConfig({
     restoreMocks: true,
     testTimeout: 15_000,
     // Days and amounts must not depend on the computer that runs the tests.
-    env: { TZ: 'America/Chicago', VITE_API_BASE_URL: 'http://gateway.test' },
+    env: { TZ: 'America/Chicago' },
   },
 });

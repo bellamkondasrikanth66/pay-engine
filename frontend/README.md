@@ -44,12 +44,16 @@ Playwright, set `PLAYWRIGHT_SKIP_BROWSER_GC=1` for this command.
 
 ## Configuration
 
-| Variable            | Default                 | Meaning                    |
-| ------------------- | ----------------------- | -------------------------- |
-| `VITE_API_BASE_URL` | `http://localhost:8080` | Address of the API gateway |
+| Variable          | Default                 | Meaning                                                       |
+| ----------------- | ----------------------- | ------------------------------------------------------------- |
+| `API_GATEWAY_URL` | `http://localhost:8080` | Where `npm run dev` and `npm run preview` pass requests on to |
 
-Put changes into `.env.local`, which Git ignores. Everything that starts with `VITE_` becomes a part of the
-JavaScript that every visitor can read. **Never put a password or a key into it.**
+The application itself has no settings. It finds the API at its own address under `/api`, because the
+[session cookie](../docs/architecture/demo-workspaces.md) needs that. A server has to do the same as the
+development server: deliver the files of `dist/`, and pass `/api` on to the gateway.
+
+A variable that starts with `VITE_` would become a part of the JavaScript that every visitor can read.
+**Never put a password or a key into one.**
 
 ## Technology
 

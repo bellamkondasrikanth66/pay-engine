@@ -13,7 +13,7 @@ import { FakeGateway, toJson } from './gateway/fakeGateway';
 /** Sends everything that the application requests to a fake gateway. */
 export function stubGateway(gateway = new FakeGateway()): FakeGateway {
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
-    const url = new URL(input);
+    const url = new URL(input, 'http://localhost:5173');
     const answer = await gateway.handle({
       method: init.method ?? 'GET',
       path: url.pathname,

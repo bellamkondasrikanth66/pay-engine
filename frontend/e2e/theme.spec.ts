@@ -29,7 +29,7 @@ test('the system decides until the user does', async ({ page }) => {
 test('the font comes with the application', async ({ page }) => {
   const foreign: string[] = [];
   page.on('request', (request) => {
-    if (!/^(http:\/\/localhost:(5173|8080)\/|data:|blob:)/.test(request.url())) {
+    if (!/^(http:\/\/localhost:5173\/|data:|blob:)/.test(request.url())) {
       foreign.push(request.url());
     }
   });

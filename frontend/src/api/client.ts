@@ -2,7 +2,6 @@ import type * as z from 'zod';
 
 import { parseExactJson } from '@/lib/json';
 
-import { API_BASE_URL } from './config';
 import { ApiError, toApiError } from './errors';
 
 type QueryValue = string | number | boolean | Date | null | undefined;
@@ -26,7 +25,6 @@ const READ_TIMEOUT_MS = 15_000;
 const WRITE_TIMEOUT_MS = 30_000;
 
 export async function get<T>(schema: z.ZodType<T>, path: string, options: ReadOptions = {}): Promise<T> {
-  // Without a header of our own, the browser does not have to ask for permission before each read.
   const answer = await send(
     schema,
     `${path}${serialize(options.query)}`,
@@ -77,7 +75,8 @@ async function send<T>(
   let response: Response;
   let body: string;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    // The page and the API have the same origin. Otherwise, the browser would not send the session.
+    response = await fetch(path, {
       ...init,
       headers: { Accept: 'application/json, application/problem+json', ...init.headers },
       signal: signal ? AbortSignal.any([signal, expired]) : expired,
