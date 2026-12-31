@@ -51,6 +51,17 @@ curl -s "$GATEWAY/ledger/accounts/$ALICE/balance" | jq
 }
 ```
 
+Accounts contain `customerName`. Payments and ledger entries contain only account IDs, so ask for the names
+and balances of a whole table at once, with up to 50 IDs in each request:
+
+```bash
+curl -s "$GATEWAY/accounts?id=$ALICE&id=$BOB&size=50" | jq '.content[] | {id, customerName, accountNumber}'
+curl -s "$GATEWAY/ledger/balances?accountId=$ALICE&accountId=$BOB" | jq
+```
+
+An account without a wallet is missing in the second answer. `GET /api/v1/accounts?search=ali` finds
+accounts by a part of the name or by the beginning of the account number.
+
 ## Pay
 
 ```bash
@@ -260,6 +271,7 @@ Some rules have a code of their own and no `errors`, such as `INVALID_AMOUNT` an
 
 ```bash
 curl -s "$GATEWAY/payments/summary" | jq
+curl -s "$GATEWAY/payments/timeline?from=2026-12-01T06:00:00Z&to=2026-12-31T06:00:00Z&timeZone=America/Chicago" | jq
 curl -s "$GATEWAY/fraud/summary" | jq
 curl -s "$GATEWAY/fraud/alerts?size=5" | jq
 curl -s "$GATEWAY/reconciliation/summary" | jq
@@ -268,6 +280,7 @@ curl -s "$GATEWAY/reconciliation/summary" | jq
 | Source           | Notes                                                                                  |
 | ---------------- | -------------------------------------------------------------------------------------- |
 | Payments         | The [counts](payment-service.md#statistics) add up to the total. `fraudReviewPayments` are held |
+| Payments over time | The [intervals](payment-service.md#statistics-over-time) add up to the counts and amounts of the same period |
 | Fraud            | For a demonstration dashboard only. Never show it to the customer who made the payment |
 | Reconciliation   | See the next table. Runs, findings and cases need the local tools                      |
 

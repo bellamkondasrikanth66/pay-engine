@@ -125,6 +125,9 @@ class RoutingIT {
             # Endpoints that a service might add one day
             GET,   /api/v1/payments/export
             GET,   /api/v1/payments/ID/raw
+            GET,   /api/v1/payments/timeline/ID
+            GET,   /api/v1/ledger/accounts
+            POST,  /api/v1/ledger/balances/ID
             GET,   /api/v2/payments
             GET,   /
             """)
@@ -148,7 +151,8 @@ class RoutingIT {
     @ParameterizedTest
     @CsvSource({"DELETE, /api/v1/payments, 'GET,POST'", "PUT, /api/v1/payments/ID, GET",
             "PATCH, /api/v1/customers/ID, GET", "POST, /api/v1/ledger/accounts/ID/balance, GET",
-            "DELETE, /api/v1/notifications/ID/read, PATCH", "POST, /api/v1/reconciliation/summary, GET",
+            "DELETE, /api/v1/notifications/ID/read, PATCH", "POST, /api/v1/ledger/balances, GET",
+            "PATCH, /api/v1/payments/timeline, GET", "POST, /api/v1/reconciliation/summary, GET",
             "HEAD, /api/v1/payments, 'GET,POST'"})
     void unsupportedMethodIsRefusedWithoutAskingAService(String method, String path, String allowed) {
         Response response = gateway.send(method, path.replace("ID", ID), null);

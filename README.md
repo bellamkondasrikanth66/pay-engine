@@ -169,6 +169,7 @@ Further reading:
 - [ADR 021: Centralized API gateway](docs/adr/021-centralized-api-gateway.md)
 - [ADR 022: Rate limiting with Redis](docs/adr/022-redis-rate-limiting.md)
 - [ADR 023: Failure handling in the gateway](docs/adr/023-gateway-failure-handling.md)
+- [ADR 024: Read endpoints for the frontend](docs/adr/024-read-endpoints-for-the-frontend.md)
 
 ## Services
 
