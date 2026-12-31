@@ -56,6 +56,36 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+test('the navigation shows the focus of the keyboard within the header', async ({ page }) => {
+  await open(page, '/payments');
+  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Accounts' });
+  const words = link.getByText('Accounts');
+  const ring = () => words.evaluate((element) => getComputedStyle(element).boxShadow);
+  const withoutFocus = await ring();
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Overview' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  await expect.poll(ring).not.toBe(withoutFocus);
+  const header = await page.getByRole('banner').boundingBox();
+  const box = await words.boundingBox();
+  expect(box!.y).toBeGreaterThan(header!.y + 2);
+  expect(box!.y + box!.height).toBeLessThan(header!.y + header!.height - 2);
+
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Accounts' })).toBeVisible();
+});
+
+test('the navigation shows no focus after a click', async ({ page }) => {
+  await open(page, '/');
+  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Accounts' });
+  const ring = () => link.getByText('Accounts').evaluate((element) => getComputedStyle(element).boxShadow);
+  const withoutFocus = await ring();
+  await link.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Accounts' })).toBeVisible();
+  expect(await ring()).toBe(withoutFocus);
+});
+
 test('a payment can be made with the keyboard alone', async ({ page, gateway }) => {
   await open(page, '/');
   await page.keyboard.press('Tab');

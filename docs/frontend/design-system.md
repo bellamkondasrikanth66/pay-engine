@@ -115,6 +115,8 @@ Corners have 12 pixels on cards and dialogs, 8 on buttons and inputs, and 6 or 4
 The goal is level AA of WCAG 2.2.
 
 - Everything works with the keyboard. Dialogs keep the focus, and give it back when they close.
+- The focus is always visible for people who use the keyboard. In the header, the ring surrounds the words of a link,
+  while the whole height can be clicked. A click with the mouse shows no ring.
 - Every form field has a label. Errors are connected to their field, and the first one gets the focus.
 - Charts have a table with the same numbers for screen readers.
 - Results of a payment are announced.

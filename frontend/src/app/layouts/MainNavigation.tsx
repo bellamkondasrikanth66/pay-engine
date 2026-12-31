@@ -14,7 +14,11 @@ import { cn } from '@/lib/utils';
 const ALWAYS_VISIBLE = 4;
 
 const item =
-  'relative flex h-full items-center rounded-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:transition-colors';
+  'group relative flex h-full items-center font-medium outline-none whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:transition-colors';
+
+/** The link is as high as the header, so that it is easy to hit. The focus only surrounds its words. */
+const words =
+  '-mx-2 flex items-center gap-1 rounded-md px-2 py-1 group-focus-visible:ring-2 group-focus-visible:ring-ring';
 
 const itemColours = (active: boolean) =>
   active
@@ -31,19 +35,17 @@ export function MainNavigation() {
       <ul className="flex h-full gap-6.5">
         {MAIN_NAVIGATION.map(({ to, label }, index) => (
           <li key={to} className={cn('h-full', index >= ALWAYS_VISIBLE && 'hidden wide:block')}>
-            <NavLink
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) => cn(item, 'focus-ring', itemColours(isActive))}
-            >
-              {label}
+            <NavLink to={to} end={to === '/'} className={({ isActive }) => cn(item, itemColours(isActive))}>
+              <span className={words}>{label}</span>
             </NavLink>
           </li>
         ))}
         <li className="h-full wide:hidden">
           <DropdownMenu>
-            <DropdownMenuTrigger className={cn(item, 'focus-ring gap-1', itemColours(hiddenActive))}>
-              More <ChevronDownIcon className="size-4" aria-hidden="true" />
+            <DropdownMenuTrigger className={cn(item, itemColours(hiddenActive))}>
+              <span className={words}>
+                More <ChevronDownIcon className="size-4" aria-hidden="true" />
+              </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {overflow.map(({ to, label }) => (
