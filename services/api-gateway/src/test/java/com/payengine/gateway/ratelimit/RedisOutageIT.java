@@ -1,0 +1,113 @@
+package com.payengine.gateway.ratelimit;
+
+import java.time.Duration;
+import java.util.List;
+
+import com.payengine.gateway.support.Downstream;
+import com.payengine.gateway.support.TestGateway;
+import com.payengine.gateway.support.TestGateway.Response;
+import com.payengine.gateway.support.TestRedis;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.shaded.org.awaitility.Awaitility;
+
+import static com.payengine.gateway.support.TestGateway.ID;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Has a Redis of its own, which it stops and freezes. */
+class RedisOutageIT {
+
+    private TestRedis redis;
+
+    private Downstream downstream;
+
+    @BeforeEach
+    void start() {
+        redis = new TestRedis();
+        downstream = Downstream.shared();
+    }
+
+    @AfterEach
+    void stop() {
+        redis.close();
+    }
+
+    @Test
+    void nothingIsForwardedWithoutRedisAndEverythingWorksAfterItsReturn() {
+        try (TestGateway gateway = TestGateway.start(redis, downstream)) {
+            assertThat(gateway.pay("before").status()).isEqualTo(200);
+            assertThat(gateway.get("/actuator/health/readiness").status()).isEqualTo(200);
+            downstream.reset();
+            redis.stop();
+
+            Response refused = gateway.pay("during").assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
+            assertThat(refused.<String>json("$.outcome")).isEqualTo("NOT_PERFORMED");
+            gateway.get("/api/v1/payments/" + ID).assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
+            gateway.get("/api/v1/reconciliation/summary").assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
+            gateway.send("PATCH", "/api/v1/notifications/" + ID + "/read", null)
+                    .assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
+            assertThat(downstream.requests()).isEmpty();
+            assertThat(gateway.metric("payengine.gateway.redis.failures")).isEqualTo(4);
+            assertThat(gateway.get("/actuator/health/readiness").status()).isEqualTo(503);
+            assertThat(gateway.get("/actuator/health/liveness").status()).as("a restart would not help")
+                    .isEqualTo(200);
+
+            redis.start();
+
+            Awaitility.await().atMost(Duration.ofSeconds(20))
+                    .untilAsserted(() -> assertThat(gateway.pay("after").status()).isEqualTo(200));
+            assertThat(gateway.get("/actuator/health/readiness").status()).isEqualTo(200);
+        }
+    }
+
+    /** The worst case: the connection exists, but no answer comes. */
+    @Test
+    void frozenRedisDelaysRequestsOnlyBriefly() {
+        try (TestGateway gateway = TestGateway.start(redis, downstream)) {
+            assertThat(gateway.pay("before").status()).isEqualTo(200);
+            downstream.reset();
+            redis.freeze();
+            try {
+                long start = System.nanoTime();
+                List<Response> responses = TestGateway.concurrently(50,
+                        i -> gateway.sendAsync("GET", "/api/v1/payments/" + ID, null));
+                Duration duration = Duration.ofNanos(System.nanoTime() - start);
+
+                assertThat(responses).allSatisfy(
+                        response -> response.assertProblem(503, "RATE_LIMITER_UNAVAILABLE"));
+                assertThat(duration).as("all wait at the same time").isLessThan(Duration.ofSeconds(5));
+                assertThat(downstream.requests()).isEmpty();
+            }
+            finally {
+                redis.unfreeze();
+            }
+            Awaitility.await().atMost(Duration.ofSeconds(20))
+                    .untilAsserted(() -> assertThat(gateway.pay("after").status()).isEqualTo(200));
+        }
+    }
+
+    @Test
+    void gatewayStartsWithoutRedisAndConnectsLater() {
+        redis.stop();
+        try (TestGateway gateway = TestGateway.start(redis, downstream)) {
+            List<Response> responses = TestGateway.concurrently(50,
+                    i -> gateway.sendAsync("GET", "/api/v1/payments/" + ID, null));
+            assertThat(responses).allSatisfy(response -> response.assertProblem(503, "RATE_LIMITER_UNAVAILABLE"));
+            assertThat(downstream.requests()).isEmpty();
+            redis.start();
+
+            Awaitility.await().atMost(Duration.ofSeconds(20))
+                    .untilAsserted(() -> assertThat(gateway.pay("later").status()).isEqualTo(200));
+        }
+    }
+
+    /** Any error of Redis is an outage, and not only a missing connection. */
+    @Test
+    void redisThatRefusesTheGatewayAdmitsNobody() {
+        try (TestGateway gateway = TestGateway.start(redis, downstream, "--REDIS_PASSWORD=wrong")) {
+            gateway.pay("key").assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
+        }
+        assertThat(downstream.requests()).isEmpty();
+    }
+}
