@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { chooseAccount } from '../support/pages';
 
-const API = `${process.env.E2E_GATEWAY_URL}/api/v1`;
+const API = '/api/v1';
 
 /*
  * The fraud rules are real as well. They hold the sixth payment of an account within a minute and
@@ -14,8 +14,12 @@ const problems: string[] = [];
 // These tests click faster than a person and sometimes reach the read limit of the gateway. The
 // application then waits as long as the gateway asks for, so the tests need no pauses.
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
   problems.length = 0;
+  // The demo data is in the development workspace.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open it' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
     // The browser reports every answer from 400 on. The tests look at those themselves.
@@ -40,7 +44,9 @@ async function pay(page: Page, from: string, to: string, amount: string) {
 async function read<T>(page: Page, path: string): Promise<T> {
   let body: unknown;
   await expect(async () => {
-    const response = await page.request.get(`${API}${path}`);
+    const response = await page.request.get(`${API}${path}`, {
+      headers: { 'X-Development-Access': 'true' },
+    });
     expect(response.status()).toBe(200);
     body = await response.json();
   }).toPass({ timeout: 10_000 });
