@@ -47,7 +47,7 @@ class DownstreamCircuits {
             CircuitBreaker circuit = CircuitBreaker.of(service.name(), config);
             circuit.getEventPublisher().onStateTransition(event -> {
                 State state = event.getStateTransition().getToState();
-                log.atWarn().addKeyValue("service", service).addKeyValue("state", state).log("Circuit changed");
+                log.atWarn().addKeyValue("downstreamService", service).addKeyValue("state", state).log("Circuit changed");
                 if (state == State.OPEN) {
                     opened.increment();
                 }

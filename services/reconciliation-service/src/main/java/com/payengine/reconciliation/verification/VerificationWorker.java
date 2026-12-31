@@ -65,7 +65,7 @@ public class VerificationWorker {
         }
         catch (SourceUnavailableException ex) {
             queue.postpone(claim, clock.instant().plus(properties.retryDelay()));
-            log.atWarn().addKeyValue("service", ex.service()).addKeyValue("subjectId", claim.subject().id())
+            log.atWarn().addKeyValue("downstreamService", ex.service()).addKeyValue("subjectId", claim.subject().id())
                     .addKeyValue("attempts", claim.attempts())
                     .log("Verification is postponed because a service is unavailable");
             return false;
