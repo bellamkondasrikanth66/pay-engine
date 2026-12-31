@@ -61,22 +61,23 @@ never too early.
 | -------- | ---------------------------------------------------------------------------------- |
 | Key      | `payengine:rate-limit:<category>:<client>`                                         |
 | Value    | Remaining units, and when they were calculated                                     |
-| Expiry   | When the bucket would be full, which means the same as no key. At most 20 seconds with the default quotas |
+| Expiry   | When the bucket would be full, which means the same as no key. With the default quotas, that is at most 20 seconds, and an hour for launches and resets |
 
-Keys disappear by themselves, so their number depends only on the clients of the last seconds. Redis
-contains no balances, payments, idempotency keys or anything else that has to survive.
+Keys disappear by themselves, so their number depends only on recent clients. The
+[sessions of demo visitors](../adr/029-anonymous-visitor-sessions.md) are in the same Redis, with keys that begin with
+`payengine:session:`. Redis contains no balances, payments, idempotency keys or anything else that has to survive.
 
 | Setting          | Value                                 | Reason                                                 |
 | ---------------- | ------------------------------------- | ------------------------------------------------------ |
 | Version          | `8.2.13-alpine3.22`                   | Runs natively on Apple Silicon and Intel               |
 | Address          | `127.0.0.1:${REDIS_PORT}`             | Not reachable from other computers                     |
-| Persistence      | None                                  | Nothing is worth keeping                               |
+| Persistence      | None                                  | Quotas and visits may end with a restart               |
 | Memory           | 32 MB for data, 64 MB for the container | Enough for far more clients than one computer has    |
 | When it is full  | `noeviction`                          | Deleting a bucket would give its client a new quota. New clients get `503` instead |
-| Login            | One user with a random password       | May only run this script on these keys. `KEYS`, `CONFIG` and `FLUSHALL` are refused |
+| Login            | One user with a random password       | May only use the keys of quotas and sessions, with the few commands that the gateway needs. `KEYS`, `CONFIG` and `FLUSHALL` are refused |
 
-**After a restart of Redis, all quotas are full again.** This allows one additional burst for each client
-and has no other effect.
+**After a restart of Redis, all quotas are full again**, which allows one additional burst for each client. Visitors
+have to launch the demo again. How many workspaces exist is counted in PostgreSQL and stays correct.
 
 ## Who is a client
 

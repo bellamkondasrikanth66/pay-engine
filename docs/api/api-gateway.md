@@ -165,6 +165,8 @@ Errors of a service arrive unchanged. These come from the gateway itself, in the
 | 503    | `RATE_LIMITER_UNAVAILABLE` | Redis cannot be reached, so no quota can be checked              |
 | 504    | `GATEWAY_TIMEOUT`          | The service did not answer in time                               |
 
+The errors about sessions, such as `401 SESSION_REQUIRED`, are in the [session guide](demo-sessions.md#errors).
+
 A request from a web page that is not approved gets a plain `403` without a body.
 
 For requests that change something, `outcome` tells what happened to them:
@@ -185,6 +187,8 @@ All others are dropped, among them `Authorization`, `Cookie`, `X-Forwarded-For`,
 `X-Operator`. `X-Correlation-Id` may have at most 64 letters, digits, `.`, `_` and `-`. Any other
 value is replaced. `Location` contains only a path, which is valid at the gateway.
 
+The gateway adds its own credentials and the workspace of the session. A client cannot choose either of them.
+
 The gateway never creates an `Idempotency-Key`. Without one, the payment service answers
 `400 INVALID_PAYMENT_REQUEST`.
 
@@ -192,7 +196,8 @@ The gateway never creates an `Idempotency-Key`. Without one, the payment service
 
 `/actuator/health` tells whether the gateway runs, and `/actuator/health/readiness` whether it can
 forward requests, which needs Redis. The state of the services does not count. These metrics are at
-`/actuator/metrics/{name}`, counted since the gateway started:
+`/actuator/metrics/{name}`, counted since the gateway started. Only a developer on the same computer can read them, with
+`LOCAL_DEVELOPMENT_ACCESS=true`:
 
 | Name                                    | Tags                 | Counts                                      |
 | --------------------------------------- | -------------------- | ------------------------------------------- |

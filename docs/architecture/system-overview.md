@@ -16,10 +16,10 @@ Seven Spring Boot services build, start and expose `/actuator/health`. Six have 
 functionality, each with its own PostgreSQL database. The seventh is the gateway. A web frontend uses it:
 
 - The [frontend](../frontend/frontend-architecture.md) is a web application that uses only the API gateway.
-- The API gateway forwards approved requests of clients and limits their number with Redis. See
+- The API gateway knows the session of each visitor, forwards approved requests and limits their number with Redis. See
   [API gateway architecture](api-gateway.md).
 - The account service manages customers and accounts, and has the ledger service open a wallet for each new
-  account. See [ADR 025](../adr/025-automatic-wallets.md).
+  account. See [ADR 025](../adr/025-automatic-wallets.md). It also prepares and removes demo workspaces.
 - The ledger service posts simulated deposits, transfers and reversals, and calls the
   account service to check accounts. See
   [Financial transaction flow](financial-transaction-flow.md).
@@ -34,6 +34,24 @@ functionality, each with its own PostgreSQL database. The seventh is the gateway
 
 Operators decide about payments that were held or have an unknown outcome. See
 [Manual review](manual-review.md).
+
+## Workspaces
+
+Every record belongs to a workspace. Each anonymous visitor gets a temporary one, and everything from local development
+is in the development workspace. All workspaces share the same services, databases and topics:
+
+```mermaid
+flowchart LR
+    V["Visitor"] -->|"session"| GW["api-gateway"]
+    GW -->|"workspace of the session"| S["Services"]
+    S -->|"workspace of the request"| DB[("PostgreSQL<br/>shows only this workspace")]
+    S -->|"workspace in each event"| K[("Kafka")]
+    K -->|"workspace of the event"| S
+```
+
+The gateway decides once which workspace a request belongs to. From there, it travels with every call, database
+connection, event and piece of background work. See [Demo workspaces](demo-workspaces.md) and
+[Security architecture](security.md).
 
 ## Payment flow
 
@@ -65,9 +83,9 @@ sequenceDiagram
 If the fraud service answers `BLOCK`, the payment is rejected. If it answers `REVIEW`, the
 payment is held, and no transfer is requested unless an operator approves it.
 
-The notification, fraud and reconciliation services consume the published events. Consuming events is never part of a client's request, so an outage of
-the notification or reconciliation service does not block payments.
-The ledger service publishes its postings through an outbox of its own.
+The notification, fraud and reconciliation services consume the published events. Consuming events is never part of a
+client's request, so an outage of the notification or reconciliation service does not block payments. The ledger
+service publishes its postings through an outbox of its own.
 
 The payment service orchestrates the transfer, and the ledger service performs it.
 The API gateway exposes ledger data for reading, but clients can never initiate a ledger posting
@@ -139,7 +157,9 @@ All of this is implemented.
 
 | Failure                                    | Intended behaviour                                                         |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
-| Redis unavailable                          | The gateway refuses new requests. Payments in progress continue            |
+| Redis unavailable                          | The gateway refuses new requests. Payments in progress continue. After a restart, visitors launch again |
+| A session ends during a payment            | The payment still reaches its outcome. Then the records of the workspace are removed |
+| A service stops while a workspace is prepared | The next attempt continues where it stopped, or the visitor sees a failure after two minutes |
 | Response of the payment service is lost    | The client learns that the outcome is unknown and repeats the request with the same key |
 | Transfer request times out                 | Outcome is unknown, so look it up and retry with the same identifier       |
 | Ledger unavailable                         | Payment stays incomplete and no money moves. Wallets of new accounts are opened later |
