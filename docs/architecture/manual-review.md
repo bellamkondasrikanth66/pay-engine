@@ -119,7 +119,7 @@ These functions decide about money, so they need more than the rest of the local
 | ------------------ | ------------------------------------------------------------------------------- |
 | Off by default     | Without `OPERATOR_MODE_ENABLED=true`, every request gets `403`                  |
 | Credentials        | HTTP Basic with a name and a random password from `.env`. A missing, short or default password stops the service at startup |
-| This computer only | Requests from another address or through a proxy get `403`. A future gateway therefore cannot expose them by accident |
+| This computer only | Requests from another address or through a proxy get `403`. The [gateway](../adr/021-centralized-api-gateway.md) marks its requests and does not know these functions |
 | Identity           | The name in the audit comes from the verified credentials. Headers such as `X-Operator` have no effect |
 | Traces             | Denied access is logged and counted, without the credentials                    |
 

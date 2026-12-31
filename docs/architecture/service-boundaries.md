@@ -1,8 +1,7 @@
 # Service boundaries
 
 This document defines what each service is responsible for and which data it
-owns. The API gateway has no business functionality yet, so its boundary is the target design.
-All other services follow theirs today.
+owns. All of this is implemented.
 
 ## Rules
 
@@ -10,7 +9,7 @@ All other services follow theirs today.
 2. Services exchange information only through HTTP APIs and events.
 3. Only the ledger service creates or changes financial balances and entries.
 4. A copy of another service's data is never authoritative.
-5. External clients never initiate ledger postings. The API gateway may expose
+5. External clients never initiate ledger postings. The API gateway exposes
    ledger data for reading only.
 
 [ADR 003](../adr/003-service-database-ownership.md) explains how database
@@ -20,7 +19,7 @@ ownership is enforced.
 
 | Service                  | Owns                                                         | Does not own                          |
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------- |
-| `api-gateway`            | Routing and rate-limit configuration                         | Business data or business rules       |
+| `api-gateway`            | The list of approved endpoints, and rate limits in Redis     | Business data or business rules       |
 | `account-service`        | Customers, account metadata and account lifecycle            | Account balances                      |
 | `payment-service`        | Payments, refunds, payment status, idempotency records, and operators' decisions about payments | Balances or ledger entries            |
 | `ledger-service`         | Balances, immutable ledger entries and its idempotency records | Customer details or payment lifecycle |
@@ -29,6 +28,12 @@ ownership is enforced.
 | `reconciliation-service` | Reconciliation runs, findings, investigation cases and copies for comparison | Correction of financial records       |
 
 ## Boundaries that are easy to blur
+
+### Requests of clients
+
+The [gateway](api-gateway.md) decides whether a request may pass, and nothing else. It does not know what a
+payment is, never changes an answer of a service and never repeats a request. Services call each other
+directly, so the gateway has no part in a payment that has started.
 
 ### Accounts and balances
 
@@ -101,7 +106,7 @@ differences and cannot decide about payments. See [Manual review](manual-review.
 
 | Service                  | Calls synchronously              | Consumes events from |
 | ------------------------ | -------------------------------- | -------------------- |
-| `api-gateway`            | Services with public APIs        | None                 |
+| `api-gateway`            | All services, approved endpoints only | None            |
 | `account-service`        | None                             | None                 |
 | `payment-service`        | Account, fraud and ledger        | None                 |
 | `ledger-service`         | Account                          | None                 |

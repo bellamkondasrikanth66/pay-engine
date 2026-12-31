@@ -12,9 +12,11 @@ all, even when requests are retried, services fail or events arrive twice.
 
 ## Current state
 
-Seven Spring Boot services build, start and expose `/actuator/health`. All except the API
-gateway have business functionality, each with its own PostgreSQL database:
+Seven Spring Boot services build, start and expose `/actuator/health`. Six have business
+functionality, each with its own PostgreSQL database. The seventh is the gateway:
 
+- The API gateway forwards approved requests of clients and limits their number with Redis. See
+  [API gateway architecture](api-gateway.md).
 - The account service manages customers and accounts.
 - The ledger service posts simulated deposits, transfers and reversals, and calls the
   account service to check accounts. See
@@ -30,9 +32,6 @@ gateway have business functionality, each with its own PostgreSQL database:
 
 Operators decide about payments that were held or have an unknown outcome. See
 [Manual review](manual-review.md).
-
-In the payment flow below, the gateway does not exist yet. Clients currently call the
-payment service directly.
 
 ## Payment flow
 
@@ -69,8 +68,8 @@ the notification or reconciliation service does not block payments.
 The ledger service publishes its postings through an outbox of its own.
 
 The payment service orchestrates the transfer, and the ledger service performs it.
-The API gateway may expose ledger data for reading, but external clients can never
-initiate a ledger posting directly.
+The API gateway exposes ledger data for reading, but clients can never initiate a ledger posting
+through it.
 
 ## Communication
 
@@ -138,6 +137,8 @@ All of this is implemented.
 
 | Failure                                    | Intended behaviour                                                         |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
+| Redis unavailable                          | The gateway refuses new requests. Payments in progress continue            |
+| Response of the payment service is lost    | The client learns that the outcome is unknown and repeats the request with the same key |
 | Transfer request times out                 | Outcome is unknown, so look it up and retry with the same identifier       |
 | Ledger unavailable                         | Payment stays incomplete and no money moves                                |
 | Fraud service unavailable                  | New payments wait and no money moves. They are held for review after the last attempt |
@@ -153,6 +154,5 @@ All of this is implemented.
 - Identifiers are UUIDs and timestamps are stored in UTC.
 - Configuration comes from environment variables. Credentials are never stored
   in the repository.
-- A correlation ID follows each request through every service. The payment,
-  ledger, fraud, notification and reconciliation services log it, and events contain it. The account service does
-  not log it yet.
+- A correlation ID follows each request through every service. Every
+  service logs it and returns it, and events contain it.

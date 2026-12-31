@@ -235,8 +235,12 @@ assessment.
 
 The customer learns that the payment was declined or is being reviewed, and that no money moved.
 The payment API, the events and the notifications contain neither the score nor the rules.
-Someone who knew the limits could stay just below them. The fraud service's own API shows all
-of it, so the gateway must not expose that API to customers.
+Someone who knew the limits could stay just below them.
+
+The fraud service's own API shows all of it. The [gateway](../api/api-gateway.md) passes on only the
+statistics and the alerts, for the demonstration dashboard. Alerts name the triggered rules and their
+points, but no limits. Rules and full assessments are not reachable through it. Before real customers use
+the gateway, the alerts have to be restricted to analysts too.
 
 ## Metrics
 
