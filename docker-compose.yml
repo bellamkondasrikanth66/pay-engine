@@ -1,5 +1,5 @@
 # Local development infrastructure. Start it with ./scripts/provision-databases.sh and
-# ./scripts/provision-kafka.sh.
+# ./scripts/provision-kafka.sh. Redis needs no preparation.
 name: payengine
 
 services:
@@ -97,6 +97,32 @@ services:
       timeout: 3s
       retries: 12
       start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # Holds the API gateway's rate limits, and never anything that has to be kept.
+  redis:
+    image: redis:8.2.13-alpine3.22
+    command: ["sh", "/opt/payengine/start.sh"]
+    user: redis
+    environment:
+      REDIS_USER: ${REDIS_USER:-gateway}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      REDIS_MAX_MEMORY: 32mb
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./infrastructure/redis/start.sh:/opt/payengine/start.sh:ro
+    # The image expects this folder, but nothing is stored in it.
+    tmpfs: /data
+    read_only: true
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli --user \"$$REDIS_USER\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
