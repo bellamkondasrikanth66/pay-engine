@@ -80,7 +80,7 @@ class DownstreamCallFilter implements GlobalFilter {
 
     private GatewayException failure(ApprovedEndpoint endpoint, String reason, GatewayError error, Throwable cause) {
         Counter.builder("payengine.gateway.downstream.failures").description("Requests that got no response")
-                .tag("service", endpoint.service().name()).tag("reason", reason).register(metrics).increment();
+                .tag("target", endpoint.service().name()).tag("reason", reason).register(metrics).increment();
         log.atWarn().addKeyValue("downstreamService", endpoint.service()).addKeyValue("reason", reason)
                 .addKeyValue("cause", cause.getClass().getName()).log("No response from a service");
         return new GatewayException(error, explain(endpoint, error), cause);

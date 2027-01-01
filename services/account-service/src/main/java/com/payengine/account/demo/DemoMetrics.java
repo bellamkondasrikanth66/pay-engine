@@ -34,6 +34,11 @@ class DemoMetrics {
                         Tags.of("state", "READY"), Workspaces::ready)
                 .gauge("payengine.demo.workspaces.stored", "All workspaces whose records exist, also ended ones",
                         Workspaces::stored);
+        // Registered at once, because an alert cannot see the first increase of a new counter.
+        preparation("READY");
+        preparation("FAILED");
+        cleanup("REMOVED");
+        cleanup("POSTPONED");
         Gauge.builder("payengine.demo.workspaces.limit", demo::maxActive).tag("kind", "ACTIVE").register(registry);
         Gauge.builder("payengine.demo.workspaces.limit", demo::maxStored).tag("kind", "STORED").register(registry);
     }
@@ -53,26 +58,30 @@ class DemoMetrics {
     }
 
     void prepared(DemoTask task) {
-        preparation("READY", task);
+        preparation("READY").record(Duration.between(task.createdAt(), Instant.now()));
     }
 
     /** The visitor sees an error instead of the workspace. */
     void givenUp(DemoTask task) {
-        preparation("FAILED", task);
+        preparation("FAILED").record(Duration.between(task.createdAt(), Instant.now()));
     }
 
     void removed() {
-        counter("payengine.demo.cleanup", "outcome", "REMOVED").increment();
+        cleanup("REMOVED").increment();
     }
 
     void removalPostponed() {
-        counter("payengine.demo.cleanup", "outcome", "POSTPONED").increment();
+        cleanup("POSTPONED").increment();
     }
 
-    private void preparation(String outcome, DemoTask task) {
-        Timer.builder("payengine.demo.preparation").tag("outcome", outcome)
+    private Timer preparation(String outcome) {
+        return Timer.builder("payengine.demo.preparation").tag("outcome", outcome)
                 .description("From the request for a demo workspace until it is ready or given up")
-                .register(registry).record(Duration.between(task.createdAt(), Instant.now()));
+                .register(registry);
+    }
+
+    private Counter cleanup(String outcome) {
+        return counter("payengine.demo.cleanup", "outcome", outcome);
     }
 
     private Counter counter(String name, String tag, String value) {

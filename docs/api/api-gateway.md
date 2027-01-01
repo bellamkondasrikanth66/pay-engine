@@ -212,7 +212,7 @@ forward requests, which needs Redis. The state of the services does not count. T
 | `payengine.gateway.requests`            | `category`, `status` | All requests, and how long they took        |
 | `payengine.gateway.rate.limited`        | `category`           | Requests that were refused with `429`       |
 | `payengine.gateway.redis.failures`      |                      | Requests refused because Redis did not answer |
-| `payengine.gateway.downstream.failures` | `service`, `reason`  | Requests without an answer: `TIMEOUT`, `UNAVAILABLE`, `CONNECTION_LOST` or `CIRCUIT_OPEN` |
-| `payengine.gateway.circuit.opened`      | `service`            | How often requests to a service were suspended |
+| `payengine.gateway.downstream.failures` | `target`, `reason`   | Requests without an answer: `TIMEOUT`, `UNAVAILABLE`, `CONNECTION_LOST` or `CIRCUIT_OPEN` |
+| `payengine.gateway.circuit.opened`      | `target`             | How often requests to a service were suspended |
 
 No tag contains an ID, an address or a path.

@@ -56,7 +56,7 @@ class DownstreamFailureIT {
         Response read = gateway.get("/api/v1/payments/" + ID).assertProblem(503, "SERVICE_UNAVAILABLE");
         assertThat(read.body()).doesNotContain("outcome");
         assertThat(gateway.get("/api/v1/accounts/" + ID).status()).isEqualTo(200);
-        assertThat(gateway.metric("payengine.gateway.downstream.failures", "service", "PAYMENT", "reason",
+        assertThat(gateway.metric("payengine.gateway.downstream.failures", "target", "PAYMENT", "reason",
                 "UNAVAILABLE")).isEqualTo(2);
     }
 
@@ -76,7 +76,7 @@ class DownstreamFailureIT {
         gateway.get("/api/v1/payments/" + ID).assertProblem(504, "GATEWAY_TIMEOUT");
         assertThat(gateway.pay("key").status()).isEqualTo(200);
 
-        assertThat(gateway.metric("payengine.gateway.downstream.failures", "service", "PAYMENT", "reason",
+        assertThat(gateway.metric("payengine.gateway.downstream.failures", "target", "PAYMENT", "reason",
                 "TIMEOUT")).isEqualTo(1);
     }
 
@@ -96,8 +96,8 @@ class DownstreamFailureIT {
         assertThat(refused.header("Retry-After")).isEqualTo("2");
         assertThat(downstream.requests()).as("the service gets time to recover").isEmpty();
         assertThat(gateway.get("/api/v1/accounts/" + ID).status()).isEqualTo(200);
-        assertThat(gateway.metric("payengine.gateway.circuit.opened", "service", "LEDGER")).isEqualTo(1);
-        assertThat(gateway.metric("payengine.gateway.downstream.failures", "service", "LEDGER", "reason",
+        assertThat(gateway.metric("payengine.gateway.circuit.opened", "target", "LEDGER")).isEqualTo(1);
+        assertThat(gateway.metric("payengine.gateway.downstream.failures", "target", "LEDGER", "reason",
                 "CIRCUIT_OPEN")).isEqualTo(1);
 
         Awaitility.await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(300))

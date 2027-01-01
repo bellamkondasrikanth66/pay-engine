@@ -42,7 +42,7 @@ class DownstreamCircuits {
                 .build();
         for (DownstreamService service : DownstreamService.values()) {
             Counter opened = Counter.builder("payengine.gateway.circuit.opened")
-                    .description("How often requests to a service were suspended").tag("service", service.name())
+                    .description("How often requests to a service were suspended").tag("target", service.name())
                     .register(metrics);
             CircuitBreaker circuit = CircuitBreaker.of(service.name(), config);
             circuit.getEventPublisher().onStateTransition(event -> {

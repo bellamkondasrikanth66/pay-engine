@@ -1,7 +1,12 @@
 package com.payengine.payment.metrics;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
 import com.payengine.observability.Measurements;
 import com.payengine.payment.recovery.RecoveryWorker;
@@ -27,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import static com.payengine.payment.support.PaymentTestClient.body;
 import static com.payengine.payment.support.PaymentTestClient.newKey;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /** A payment is one payment, however many requests, attempts and workers it takes. */
@@ -66,6 +72,9 @@ class PaymentMetricsIT {
     @Autowired
     private MeterRegistry registry;
 
+    @Autowired
+    private DataSource connections;
+
     private UUID source;
 
     private UUID destination;
@@ -80,6 +89,32 @@ class PaymentMetricsIT {
     @AfterEach
     void removeFailures() {
         payments.reset();
+    }
+
+    @Test
+    void theDatabaseTellsWhoWaitsForALock() throws Exception {
+        double committed = measurements.gauge("payengine.database.committed");
+        assertThat(committed).isPositive();
+        assertThat(measurements.gauge("payengine.database.lock.waits")).isZero();
+
+        try (Connection holder = connections.getConnection(); Connection waiting = connections.getConnection()) {
+            lock(holder);
+            CompletableFuture<Void> second = CompletableFuture.runAsync(() -> lock(waiting));
+            await().untilAsserted(() ->
+                    assertThat(measurements.gauge("payengine.database.lock.waits")).isEqualTo(1));
+            holder.createStatement().execute("SELECT pg_advisory_unlock(4711)");
+            second.get(10, TimeUnit.SECONDS);
+            waiting.createStatement().execute("SELECT pg_advisory_unlock(4711)");
+        }
+    }
+
+    private static void lock(Connection connection) {
+        try {
+            connection.createStatement().execute("SELECT pg_advisory_lock(4711)");
+        }
+        catch (SQLException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     @Test
