@@ -85,6 +85,22 @@ payengine:
       notification: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
       reconciliation: ${RECONCILIATION_SERVICE_URL:http://localhost:8086}
 
+  # The Simulation Lab. See docs/architecture/simulation-lab.md.
+  simulations:
+    enabled: ${SIMULATIONS_ENABLED:true}
+    # Without them, three scenarios only show their recorded demonstration.
+    controlled-failures: ${SIMULATION_CONTROLLED_FAILURES:true}
+    # At the same time, for all visitors together.
+    max-running: ${SIMULATION_MAX_RUNNING:5}
+    max-runs: ${SIMULATION_MAX_RUNS:20}
+    poll-interval: ${SIMULATION_POLL_INTERVAL:500ms}
+    patience: 3s
+    retry-delay: 1s
+    preparation-timeout: 1m
+    timeout: ${SIMULATION_TIMEOUT:10m}
+    # Longer than one call to another service.
+    lease-duration: 45s
+
 springdoc:
   # Error responses are described explicitly in OpenApiConfiguration.
   override-with-generic-response: false
