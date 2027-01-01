@@ -28,49 +28,83 @@ async function save(page: Page, name: string, first: Locator, last = first) {
   await page.screenshot({ path: path(name), fullPage: true, clip });
 }
 
+/** From the heading of the page to the end of its last card */
+async function savePage(page: Page, name: string) {
+  const main = page.getByRole('main');
+  await page.mouse.move(0, 0);
+  await save(page, name, main.getByRole('link', { name: 'Simulation Lab' }), main.locator('section').last());
+}
+
+const SCENARIOS = [
+  'duplicate-payment',
+  'concurrent-payments',
+  'insufficient-balance',
+  'high-value-payment',
+  'fraudulent-payment',
+  'service-outage',
+  'delayed-notification',
+  'payment-refund',
+  'financial-integrity',
+];
+
 test('simulation lab', async ({ browser }) => {
   test.setTimeout(240_000);
   const { page } = await Visitor.launch(browser, LARGE);
   const card = (name: string) => page.getByRole('region', { name, exact: true });
+  const openTab = (name: string) => page.getByRole('tab', { name }).click();
 
-  await start(page, 'concurrent-payments');
-  await seesResult(page);
-  await save(page, 'concurrent', card('Result'), card('Expected and actual'));
+  for (const scenario of SCENARIOS) {
+    await start(page, scenario);
+    await seesResult(page);
+    await savePage(page, scenario);
+  }
 
-  await start(page, 'duplicate-payment');
-  await seesResult(page);
-  await save(page, 'duplicate', card('Result'), card('Timeline'));
-  await save(page, 'balances', card('Balances'));
-  await card('Technical details').locator('summary').click();
-  await save(page, 'details', card('Technical details'));
+  await page.goto('/simulations/high-value-payment');
+  await expect(card('Expected flow')).toBeVisible();
+  await savePage(page, 'preview');
 
   await start(page, 'lost-response');
   await expect(page.getByText('Pending recovery', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Outcome unknown, payment waits for proof')).toBeVisible();
-  await save(page, 'recovery', card('Progress'), card('Timeline'));
+  await expect(card('Transaction flow').getByText('Response lost').first()).toBeVisible();
+  await save(page, 'live', card('Progress'), card('Transaction flow'));
   await seesResult(page);
-  await save(page, 'timeline', card('Timeline'));
+  await savePage(page, 'lost-response');
+  await openTab('Execution Details');
+  await savePage(page, 'details');
+  await openTab('How It Works');
+  await savePage(page, 'explanation');
 
+  await openTab('Overview');
+  const replay = page.getByRole('group', { name: 'Visual replay' });
+  for (let step = 0; step < 4; step++) {
+    await replay.getByRole('button', { name: 'Next step' }).click();
+  }
+  await page.mouse.move(0, 0);
+  await save(page, 'replay', card('Transaction flow'));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(replay).toBeVisible();
+  await savePage(page, 'result-dark');
+
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/simulations/service-outage?view=recording');
   await expect(page.getByRole('heading', { name: 'Recorded result' })).toBeVisible();
-  await page.getByRole('region', { name: 'Recording' }).evaluate((recording) => {
-    recording.previousElementSibling?.scrollIntoView();
-    window.scrollBy(0, -90);
-  });
-  await page.screenshot({ path: path('recording') });
+  await savePage(page, 'recording');
 
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/simulations');
-    await expect(page.getByRole('link', { name: /^Last result/ })).toHaveCount(3);
+    await expect(page.getByRole('link', { name: /^Last result/ })).toHaveCount(10);
     await page.screenshot({ path: path(colorScheme) });
   }
 
   await page.emulateMedia({ colorScheme: 'light' });
+  const { url } = await page
+    .getByRole('link', { name: /^Last result of Lost/ })
+    .evaluate((link) => ({ url: (link as HTMLAnchorElement).href }));
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('link', { name: /^Last result/ })).toHaveCount(3);
+  await page.goto(url);
+  await expect(replay).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: path('mobile') });
+  await save(page, 'mobile', card('Transaction flow'));
 });
