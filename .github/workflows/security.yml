@@ -47,9 +47,18 @@ jobs:
         with:
           persist-credentials: false
       - run: ./scripts/ci/install-tools.sh "$RUNNER_TEMP/tools" trivy && echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Trivy would otherwise ask Maven Central for hundreds of files, which answers that it is too much.
+      - name: Load the libraries
+        run: ./scripts/ci/explain.sh Libraries ./mvnw --batch-mode --no-transfer-progress --quiet package -DskipTests
       - name: Search
         run: >
-          trivy filesystem --quiet --scanners vuln,misconfig --ignorefile .trivyignore.yaml
+          ./scripts/ci/explain.sh Trivy
+          trivy filesystem --quiet --offline-scan --scanners vuln,misconfig --ignorefile .trivyignore.yaml
           --format json --output "$RUNNER_TEMP/dependencies.json" .
       - name: Findings
         run: python3 scripts/ci/scan_report.py "Dependencies and Dockerfiles" "$RUNNER_TEMP/dependencies.json"

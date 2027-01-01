@@ -66,9 +66,9 @@ jobs:
           grep -qE '^distributionUrl=https://repo\.maven\.apache\.org/maven2/' .mvn/wrapper/maven-wrapper.properties
           test -z "$(git ls-files '*.jar')"
       - name: Settings, networks and secrets of the containers
-        run: ./scripts/test-deployment.sh configuration
+        run: ./scripts/ci/explain.sh Settings ./scripts/test-deployment.sh configuration
       - name: Alert rules and dashboards
-        run: python3 infrastructure/observability/tests/check_definitions.py
+        run: ./scripts/ci/explain.sh Monitoring python3 infrastructure/observability/tests/check_definitions.py
 
   backend:
     name: Backend
@@ -92,7 +92,7 @@ jobs:
       - name: Compile, unit tests and integration tests
         # The same as "./mvnw clean verify", and it records which code the tests use. The integration tests
         # start PostgreSQL, Kafka and Redis themselves, and refuse every other address.
-        run: ./mvnw --batch-mode --no-transfer-progress -Pcoverage clean verify
+        run: ./scripts/ci/explain.sh Maven ./mvnw --batch-mode --no-transfer-progress -Pcoverage clean verify
       - name: Report of the tests
         if: ${{ !cancelled() }}
         run: >
@@ -213,7 +213,7 @@ jobs:
         working-directory: frontend
       # Real sessions are used here, so no trace or picture of a failure is uploaded.
       - name: Visitors, simulations and the development workspace
-        run: ./scripts/test-frontend-with-services.sh
+        run: ./scripts/ci/explain.sh "Real services" ./scripts/test-frontend-with-services.sh
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/services.xml
       - name: Report of the tests
