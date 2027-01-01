@@ -1,0 +1,35 @@
+# Connects the monitoring in infrastructure/observability with the containers of the deployment. Used
+# by ./scripts/deploy-local.sh together with that file; paths are relative to it.
+services:
+  prometheus:
+    # The only way to the metrics of the services. It still needs the token.
+    networks: [observability, services]
+    extra_hosts: !reset []
+
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: !reset null
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-password
+    secrets: [grafana-password]
+
+  # The services send their traces through the private network, so no port is needed.
+  tempo:
+    networks: [observability, services]
+    ports: !reset []
+
+networks:
+  services:
+    external: true
+    name: ${DEPLOY_PROJECT}_services
+
+secrets:
+  metrics-token: !override
+    file: ${DEPLOY_HOME:?}/secrets/METRICS_TOKEN
+  grafana-password:
+    file: ${DEPLOY_HOME:?}/secrets/GRAFANA_PASSWORD
+
+volumes:
+  # Written by the services, read by Alloy.
+  deployment-logs:
+    external: true
+    name: ${DEPLOY_PROJECT}_logs

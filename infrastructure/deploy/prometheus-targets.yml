@@ -1,0 +1,15 @@
+# The services by their names in the private network.
+- targets: [api-gateway:8080]
+  labels: {service: api-gateway}
+- targets: [account-service:8081]
+  labels: {service: account-service}
+- targets: [payment-service:8082]
+  labels: {service: payment-service}
+- targets: [ledger-service:8083]
+  labels: {service: ledger-service}
+- targets: [fraud-service:8084]
+  labels: {service: fraud-service}
+- targets: [notification-service:8085]
+  labels: {service: notification-service}
+- targets: [reconciliation-service:8086]
+  labels: {service: reconciliation-service}
