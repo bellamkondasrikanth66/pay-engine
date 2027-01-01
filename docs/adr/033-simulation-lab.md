@@ -42,12 +42,14 @@ it reads the stored outcomes instead of repeating the actions. An action that wa
 sent again with the same idempotency key, which is derived from the run.
 
 ```
-CREATED -> PREPARING -> RUNNING -> VERIFYING -> PASSED | FAILED | INCONCLUSIVE
-                           |           |
-                           +--> PENDING_RECOVERY --> RUNNING | VERIFYING
+CREATED --> PREPARING --> RUNNING --> VERIFYING --> PASSED | FAILED | INCONCLUSIVE
+                            |  ^
+                            v  |
+                       PENDING_RECOVERY
 ```
 
 - A run waits a few seconds for a result. After that, it becomes `PENDING_RECOVERY` and gives its worker back.
+- Every unfinished state can also end as `INCONCLUSIVE`.
 - No transaction is open during a call to another service.
 - After ten minutes without proof, the run is `INCONCLUSIVE`. So is one whose visitor has left. What happens to its
   payment is decided by the payment service alone.

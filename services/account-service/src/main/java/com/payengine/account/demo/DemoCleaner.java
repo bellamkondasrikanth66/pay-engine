@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.payengine.account.correlation.CorrelationId;
-import com.payengine.account.demo.DemoServices.Service;
+import com.payengine.account.demo.ServiceCalls.Service;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import org.slf4j.Logger;
@@ -29,14 +29,17 @@ class DemoCleaner {
 
     private final Workspaces workspaces;
 
+    private final DemoLabs labs;
+
     private final DemoProperties demo;
 
     DemoCleaner(DemoWorkspaces registry, DemoTasks tasks, DemoServices services, Workspaces workspaces,
-            DemoProperties demo) {
+            DemoLabs labs, DemoProperties demo) {
         this.registry = registry;
         this.tasks = tasks;
         this.services = services;
         this.workspaces = workspaces;
+        this.labs = labs;
         this.demo = demo;
     }
 
@@ -53,11 +56,15 @@ class DemoCleaner {
         try (CorrelationId.Scope scope = CorrelationId.use(task.workspaceId().toString());
                 WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId())) {
             try {
+                Optional<UUID> lab = labs.find();
+                lab.ifPresent(this::retire);
                 retire(task.workspaceId());
                 if (!task.announced()) {
                     tasks.announced(task);
                 }
                 else {
+                    // The lab first, because afterwards nobody would know that it exists.
+                    lab.ifPresent(this::purge);
                     purge(task.workspaceId());
                     tasks.removed(task);
                     log.atInfo().addKeyValue("workspaceId", task.workspaceId()).log("Demo workspace removed");

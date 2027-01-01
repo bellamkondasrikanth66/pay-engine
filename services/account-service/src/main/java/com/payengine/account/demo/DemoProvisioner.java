@@ -18,7 +18,7 @@ import com.payengine.account.account.Currency;
 import com.payengine.account.correlation.CorrelationId;
 import com.payengine.account.customer.CreateCustomerRequest;
 import com.payengine.account.customer.CustomerService;
-import com.payengine.account.demo.DemoServices.Service;
+import com.payengine.account.demo.ServiceCalls.Service;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import org.slf4j.Logger;
