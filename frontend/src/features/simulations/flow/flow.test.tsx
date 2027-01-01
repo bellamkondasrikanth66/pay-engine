@@ -33,6 +33,35 @@ const RESULTS: Record<string, Record<string, [tone: string, note: string]>> = {
     ledger: ['rejected', 'Only $100.00 available'],
     account: ['idle', 'Unchanged, $0.00'],
   },
+  'high-value-payment': {
+    account: ['done', 'Accounts validated'],
+    fraud: ['pending', 'Review required'],
+    review: ['pending', 'Payment held for review'],
+    ledger: ['idle', 'No transfer posted'],
+  },
+  'fraudulent-payment': {
+    fraud: ['rejected', 'Payment refused'],
+    declined: ['rejected', 'No money moved'],
+    ledger: ['idle', 'No transfer posted'],
+  },
+  'lost-response': {
+    payment: ['done', 'Outcome confirmed'],
+    ledger: ['done', 'Exactly one transfer'],
+    recovery: ['done', 'Finished after 3.1 s'],
+    lookup: ['done', 'Existing transfer found'],
+    completed: ['done', 'Payment completed'],
+  },
+  'service-outage': {
+    retry: ['done', 'One retry needed'],
+    ledger: ['done', 'One transfer posted'],
+    completed: ['done', 'Payment completed'],
+  },
+  'delayed-notification': {
+    completed: ['done', 'After 0.1 s'],
+    outbox: ['done', 'Published after 5.3 s'],
+    kafka: ['done', 'Event confirmed'],
+    notification: ['done', 'Notified 5.3 s after the payment'],
+  },
 };
 
 const SCENARIOS = Object.keys(RESULTS);
@@ -141,6 +170,16 @@ describe('a diagram', () => {
     renderApp(`/simulations/concurrent-payments?run=${id}`, gateway);
     const card = await screen.findByRole('region', { name: 'Transaction flow' });
     expect(card).toHaveTextContent(/Dashed tile: concept.*got the lock first is not recorded/);
+  });
+
+  it('leaves the outcome open as long as it is unknown', () => {
+    const last = readFrames(flowOf('lost-response')!, runOf('lost-response', 'PENDING_RECOVERY')).at(-1)!;
+    expect(last.title).toBe('Outcome unknown, awaiting confirmation');
+    expect(last.nodes.ledger?.note).toBe('One transfer posted');
+    expect(last.nodes.payment).toEqual({ tone: 'pending', note: 'Outcome unknown' });
+    expect(last.nodes.completed).toEqual({ tone: 'pending', note: 'Pending confirmation' });
+    expect(last.nodes.lookup).toBeUndefined();
+    expect(last.links['ledger>payment']).toEqual({ tone: 'rejected', label: 'Response lost' });
   });
 
   it('compares the funds only if the payment was too large', async () => {
