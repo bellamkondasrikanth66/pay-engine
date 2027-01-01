@@ -8,7 +8,7 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 9.1 are implemented.** The account service manages customers and
+**Phases 1 to 10 are implemented.** The account service manages customers and
 accounts, the ledger service holds their balances in a double-entry ledger, and the
 payment service pays and refunds by coordinating the two. The fraud service assesses every
 payment with configurable demonstration rules before any money moves. The payment and ledger
@@ -22,9 +22,17 @@ Anybody can try it without an account: **Launch Interactive Demo** gives each vi
 [workspace](docs/architecture/demo-workspaces.md) with customers, virtual money and some payments. There is no public
 installation yet, so this works on your own computer.
 
+In the [Simulation Lab](docs/architecture/simulation-lab.md), a visitor runs ten scenarios with the real services, such
+as five clicks on Pay, five payments at the same moment, or an answer that gets lost after the money has moved. Each
+run shows what every service did and proves the result with the records of the ledger.
+
 | Welcome page | Dashboard of a visitor |
 | ------------ | ---------------------- |
 | ![The welcome page](docs/frontend/images/welcome-light.png) | ![The overview page](docs/frontend/images/overview-light.png) |
+
+| Simulation Lab | Result of a simulation |
+| -------------- | ---------------------- |
+| ![The Simulation Lab](docs/frontend/images/simulation-light.png) | ![Five concurrent payments](docs/frontend/images/simulation-concurrent.png) |
 
 | Area                                                      | Status      |
 | --------------------------------------------------------- | ----------- |
@@ -65,7 +73,8 @@ installation yet, so this works on your own computer.
 | Automatic preparation, reset and removal of demo workspaces | Implemented |
 | Limits for visitors, workspaces and storage               | Implemented |
 | Authenticated calls between services                      | Implemented |
-| Simulation Lab                                            | Planned     |
+| Simulation Lab with ten scenarios, timelines and verified results | Implemented |
+| Controlled failures of single simulated payments, and recorded demonstrations | Implemented |
 | Dashboards, tracing, CI/CD and deployment                 | Planned     |
 
 Demo visitors are anonymous. A session separates them from each other, but there are no user accounts. Operator
@@ -137,6 +146,7 @@ Further reading:
 - [Service boundaries](docs/architecture/service-boundaries.md)
 - [API gateway architecture](docs/architecture/api-gateway.md)
 - [Demo workspaces](docs/architecture/demo-workspaces.md)
+- [Simulation Lab](docs/architecture/simulation-lab.md)
 - [Security architecture](docs/architecture/security.md)
 - [Running on a small server](docs/architecture/small-server.md)
 - [Distributed rate limiting](docs/architecture/distributed-rate-limiting.md)
@@ -159,6 +169,7 @@ Further reading:
 - [Frontend testing](docs/frontend/testing.md)
 - [API gateway](docs/api/api-gateway.md)
 - [Demo sessions](docs/api/demo-sessions.md)
+- [Simulation API](docs/api/simulations.md)
 - [Frontend integration](docs/api/frontend-integration.md)
 - [Account service API](docs/api/account-service.md)
 - [Ledger service API](docs/api/ledger-service.md)
@@ -214,7 +225,7 @@ Further reading:
 | Service                  | Port | Responsibility                                               |
 | ------------------------ | ---- | ------------------------------------------------------------ |
 | `api-gateway`            | 8080 | Demo sessions, approved endpoints and rate limits            |
-| `account-service`        | 8081 | Customers, account metadata and status, demo workspaces      |
+| `account-service`        | 8081 | Customers, accounts, demo workspaces and simulations         |
 | `payment-service`        | 8082 | Payment orchestration, idempotency, lifecycle and refunds    |
 | `ledger-service`         | 8083 | Balances, double-entry ledger and atomic transfers           |
 | `fraud-service`          | 8084 | Configurable fraud rules, risk scoring and alerts            |
@@ -387,7 +398,8 @@ npm run dev
 Open <http://localhost:5173> and choose:
 
 - **Launch Interactive Demo** prepares a workspace with customers, money and payments. It needs all seven services
-  and takes some seconds.
+  and takes some seconds. Then open **Simulation Lab** in the navigation and
+  [run a scenario](docs/architecture/simulation-lab.md#run-a-scenario).
 - **Open it**, below the button, opens the development workspace. This link appears only on your own computer, with
   `LOCAL_DEVELOPMENT_ACCESS=true`. Everything that you create there stays.
 
@@ -562,6 +574,6 @@ pay-engine/
 | 8     | API gateway, Redis and rate limiting                | Complete |
 | 9     | React financial dashboard                           | Complete |
 | 9.1   | Refined dashboard and secure interactive demo       | Complete |
-| 10    | Interactive Simulation Lab                          | Planned  |
+| 10    | Interactive Simulation Lab                          | Complete |
 | 11    | Monitoring, tracing and performance testing         | Planned  |
 | 12    | CI/CD, deployment and final documentation           | Planned  |
