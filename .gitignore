@@ -90,3 +90,7 @@ compose.override.yml
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+
+# Performance tests
+/performance/.work/
+/performance/reports/raw/

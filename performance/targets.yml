@@ -1,0 +1,15 @@
+# The services of ./performance/environment.sh, which use other ports than the development environment.
+- targets: [host.docker.internal:18080]
+  labels: {service: api-gateway}
+- targets: [host.docker.internal:18081]
+  labels: {service: account-service}
+- targets: [host.docker.internal:18082]
+  labels: {service: payment-service}
+- targets: [host.docker.internal:18083]
+  labels: {service: ledger-service}
+- targets: [host.docker.internal:18084]
+  labels: {service: fraud-service}
+- targets: [host.docker.internal:18085]
+  labels: {service: notification-service}
+- targets: [host.docker.internal:18086]
+  labels: {service: reconciliation-service}
