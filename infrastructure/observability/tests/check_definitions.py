@@ -2,7 +2,8 @@
 """Checks what Prometheus and Grafana would accept without a word, although nobody could use it.
 
 Without an argument, only the files are read. With the address of a running Prometheus, every query is
-executed as well, and metrics that no service delivers are listed:
+executed as well, and metrics that no service delivers are listed. That needs a few minutes of requests,
+because nothing can be calculated from none:
 
     check_definitions.py [http://localhost:9090]
 """
@@ -24,7 +25,7 @@ WORDS = set("""sum rate increase max min avg count by without on ignoring group_
     max_over_time avg_over_time sum_over_time""".split())
 # They appear with the first event of their kind. Until then, a panel says "No data".
 ON_DEMAND = {"payengine_operator_actions_total", "payengine_simulations_refused_total",
-             "payengine_demo_workspaces_ended_total", "payengine_demo_workspaces_refused_total",
+             "payengine_demo_workspaces_ended_total", "payengine_gateway_rate_limited_total", "ALERTS", "payengine_demo_workspaces_refused_total",
              "process_resident_memory_bytes"}
 
 problems = []
