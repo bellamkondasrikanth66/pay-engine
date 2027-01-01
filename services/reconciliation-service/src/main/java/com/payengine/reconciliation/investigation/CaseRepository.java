@@ -27,7 +27,4 @@ interface CaseRepository extends JpaRepository<InvestigationCase, UUID>,
 
     @Query("SELECT found.finding.id FROM InvestigationCase found WHERE found.id = :id")
     Optional<UUID> findFindingId(UUID id);
-
-    @Query("SELECT count(found) FROM InvestigationCase found WHERE found.closedAt IS NULL")
-    long countOpen();
 }

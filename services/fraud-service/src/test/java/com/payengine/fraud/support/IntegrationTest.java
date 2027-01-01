@@ -5,6 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import com.payengine.observability.Measurements;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,7 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
         "spring.datasource.hikari.connection-timeout=1000"})
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
-@Import({TestInfrastructure.class, FraudTestClient.class, PaymentEventStream.class})
+@Import({TestInfrastructure.class, FraudTestClient.class, PaymentEventStream.class, Measurements.class})
 @ExtendWith(InDevelopmentWorkspace.class)
 public @interface IntegrationTest {
 }

@@ -26,6 +26,9 @@ class AssessmentMetrics {
             triggers(rule);
         }
         replays();
+        for (Failure failure : Failure.values()) {
+            failures(failure);
+        }
     }
 
     void assessed(AssessmentResponse assessment, long nanoseconds) {
@@ -35,6 +38,10 @@ class AssessmentMetrics {
 
     void replayed() {
         replays().increment();
+    }
+
+    void failed(Failure failure) {
+        failures(failure).increment();
     }
 
     private Timer assessments(RiskDecision decision) {
@@ -51,5 +58,19 @@ class AssessmentMetrics {
     private Counter replays() {
         return Counter.builder("payengine.fraud.assessments.replayed")
                 .description("Requests that were answered with an earlier assessment").register(registry);
+    }
+
+    private Counter failures(Failure failure) {
+        return Counter.builder("payengine.fraud.assessments.failed").tag("reason", failure.name())
+                .description("Requests without an assessment, which the payment service repeats or holds")
+                .register(registry);
+    }
+
+    enum Failure {
+        /** The payment was assessed before with other details. */
+        CONFLICT,
+        /** The database was busy or not available. */
+        DATABASE,
+        UNEXPECTED
     }
 }

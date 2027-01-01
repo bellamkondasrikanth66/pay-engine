@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.payengine.observability.Committed;
 import com.payengine.reconciliation.projection.Subject;
 import com.payengine.reconciliation.verification.Discrepancy;
 import com.payengine.reconciliation.verification.DiscrepancyType;
@@ -106,7 +107,7 @@ public class FindingRegister {
         }
         listener.onChange(finding, change);
         if (change == FindingChange.DETECTED || change == FindingChange.REAPPEARED) {
-            confirmed(finding.getFindingType()).increment();
+            Committed.count(confirmed(finding.getFindingType())::increment);
         }
         log.atWarn().addKeyValue("findingId", finding.getId()).addKeyValue("type", finding.getFindingType())
                 .addKeyValue("severity", finding.getSeverity()).addKeyValue("change", change)

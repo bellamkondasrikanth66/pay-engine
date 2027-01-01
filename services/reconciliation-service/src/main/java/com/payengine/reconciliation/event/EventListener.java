@@ -1,5 +1,7 @@
 package com.payengine.reconciliation.event;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -57,7 +59,13 @@ class EventListener {
                 return;
             }
             boolean duplicate = !handle.test(event);
-            (duplicate ? metrics.duplicates(source) : metrics.consumed(source)).increment();
+            if (duplicate) {
+                metrics.duplicates(source).increment();
+            }
+            else {
+                metrics.consumed(source).increment();
+                metrics.delay(source).record(Duration.between(event.envelope().occurredAt(), Instant.now()));
+            }
             log.atInfo()
                     .addKeyValue("eventId", event.envelope().eventId())
                     .addKeyValue("aggregateId", event.envelope().aggregateId())

@@ -5,6 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import com.payengine.observability.Measurements;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,7 +26,7 @@ import org.springframework.context.annotation.Import;
         "OPERATOR_NAME=" + ReconciliationTestClient.OPERATOR,
         "OPERATOR_PASSWORD=" + ReconciliationTestClient.OPERATOR_PASSWORD})
 @AutoConfigureMockMvc
-@Import({TestInfrastructure.class, EventStream.class, ReconciliationTestClient.class})
+@Import({TestInfrastructure.class, EventStream.class, ReconciliationTestClient.class, Measurements.class})
 @ExtendWith(InDevelopmentWorkspace.class)
 public @interface IntegrationTest {
 }

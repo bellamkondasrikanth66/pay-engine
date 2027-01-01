@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import com.payengine.fraud.activity.PaymentActivity;
 import com.payengine.fraud.alert.FraudAlerts;
+import com.payengine.fraud.assessment.AssessmentMetrics.Failure;
 import com.payengine.fraud.exception.ErrorCode;
 import com.payengine.fraud.exception.FraudException;
 import com.payengine.fraud.rule.FraudEvaluationContext;
@@ -21,9 +22,11 @@ import com.payengine.fraud.scoring.RiskScoreCalculator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -75,6 +78,18 @@ class RiskAssessmentService {
     /** Returns the original assessment if the payment was assessed before. */
     AssessmentResponse assess(AssessmentRequest request) {
         PaymentToAssess payment = request.toPayment();
+        try {
+            return assess(payment);
+        }
+        catch (RuntimeException ex) {
+            metrics.failed(ex instanceof FraudException ? Failure.CONFLICT
+                    : ex instanceof DataAccessException || ex instanceof TransactionException ? Failure.DATABASE
+                    : Failure.UNEXPECTED);
+            throw ex;
+        }
+    }
+
+    private AssessmentResponse assess(PaymentToAssess payment) {
         long start = System.nanoTime();
         Outcome outcome;
         try {

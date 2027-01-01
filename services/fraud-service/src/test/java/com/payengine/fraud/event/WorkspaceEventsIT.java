@@ -42,6 +42,7 @@ class WorkspaceEventsIT {
         workspaces.register(workspace);
         workspaces.register(UUID.randomUUID());
         TestEvent event = event(workspace);
+        long measured = metrics.delay().count();
 
         stream.publishAndAwait(event);
         stream.publishAndAwait(event);
@@ -49,6 +50,7 @@ class WorkspaceEventsIT {
         assertThat(count(workspace, event)).isEqualTo(1);
         assertThat(count(WorkspaceContext.DEVELOPMENT, event)).isZero();
         assertThat(inAllWorkspaces(event)).isEqualTo(1);
+        assertThat(metrics.delay().count()).as("a duplicate has no delay").isEqualTo(measured + 1);
     }
 
     @Test

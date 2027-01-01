@@ -14,6 +14,7 @@ import com.payengine.fraud.support.IntegrationTest;
 import com.payengine.fraud.support.MutableClock;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -210,6 +211,8 @@ class RiskAssessmentIT {
 
     @Test
     void refusesOtherDetailsForAnAssessedPayment() {
+        Counter conflicts = metrics.get("payengine.fraud.assessments.failed").tag("reason", "CONFLICT").counter();
+        double before = conflicts.count();
         Response first = fraud.assess(body(payment, source, destination, "10.00")).assertOk();
 
         for (String changed : List.of(
@@ -219,6 +222,7 @@ class RiskAssessmentIT {
             fraud.assess(changed).assertProblem(409, "ASSESSMENT_CONFLICT");
         }
 
+        assertThat(conflicts.count()).isEqualTo(before + 3);
         assertThat(fraud.assess(body(payment, source, destination, "10.00")).body()).isEqualTo(first.body());
         assertThat(database.count("payment_activity", "payment_id = ?", payment)).isEqualTo(1);
     }

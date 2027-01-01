@@ -1,5 +1,8 @@
 package com.payengine.notification.event;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import com.payengine.notification.correlation.CorrelationId;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
@@ -49,6 +52,7 @@ class PaymentEventListener {
             }
             else {
                 metrics.consumed(event.type()).increment();
+                metrics.delay().record(Duration.between(event.envelope().occurredAt(), Instant.now()));
                 result.created().forEach(type -> metrics.created(type).increment());
             }
             log.atInfo()

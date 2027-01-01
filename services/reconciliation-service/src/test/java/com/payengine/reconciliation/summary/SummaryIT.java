@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.payengine.observability.Measurements;
 import com.payengine.reconciliation.projection.LedgerSnapshot;
 import com.payengine.reconciliation.projection.PaymentStatus;
 import com.payengine.reconciliation.projection.Projections;
@@ -50,6 +51,9 @@ class SummaryIT {
     @Autowired
     private MutableClock clock;
 
+    @Autowired
+    private Measurements measurements;
+
     private Instant longAgo;
 
     @BeforeEach
@@ -94,6 +98,8 @@ class SummaryIT {
 
         Response summary = api.read("/summary");
         assertCounts(summary, 0, 1, 3, 0);
+        assertThat(measurements.gauge("payengine.reconciliation.queue.pending")).isGreaterThanOrEqualTo(2);
+        assertThat(measurements.gauge("payengine.reconciliation.last.success")).as("no run so far").isNaN();
         assertThat(summary.<Integer>get("$.matchedPayments")).isOne();
         assertThat(api.read("/findings").<Integer>get("$.totalElements")).isOne();
         assertThat(matched.id).isNotEqualTo(changed.id);
@@ -114,6 +120,10 @@ class SummaryIT {
         Response before = api.read("/summary");
         assertCounts(before, 3, 1, 0, 0);
         assertThat(before.<Integer>get("$.highSeverityFindings")).isOne();
+        assertThat(measurements.gauge("payengine.reconciliation.findings", "category", "FINANCIAL_DISCREPANCY"))
+                .isEqualTo(3);
+        assertThat(measurements.gauge("payengine.reconciliation.findings", "category", "INCONCLUSIVE")).isEqualTo(1);
+        assertThat(measurements.gauge("payengine.reconciliation.findings.severe")).isEqualTo(1);
         assertThat(amounts(before, "amountsUnderInvestigation")).containsExactly(350.0);
 
         // The reversal is still unexplained, and it is about the same money.
@@ -129,6 +139,11 @@ class SummaryIT {
         verifier.verify(Subject.transaction(missing.transfer().id()));
         Response after = api.read("/summary");
         assertCounts(after, 0, 1, 0, 2);
+        assertThat(measurements.gauge("payengine.reconciliation.findings", "category", "FINANCIAL_DISCREPANCY"))
+                .isZero();
+        assertThat(measurements.gauge("payengine.reconciliation.findings", "category", "HISTORICAL_EXCEPTION"))
+                .isEqualTo(2);
+        assertThat(measurements.gauge("payengine.reconciliation.cases.open")).isEqualTo(1);
         assertThat(amounts(after, "amountsUnderInvestigation")).isEmpty();
         assertThat(amounts(after, "inconclusiveAmounts")).containsExactly(100.0);
         assertThat(amounts(after, "acknowledgedExceptionAmounts")).containsExactly(50.0);

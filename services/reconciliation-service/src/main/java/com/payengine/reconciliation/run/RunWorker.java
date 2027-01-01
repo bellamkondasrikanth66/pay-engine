@@ -190,7 +190,8 @@ class RunWorker {
 
     private void finished(ReconciliationRun run) {
         Timer.builder("payengine.reconciliation.runs").description("Finished runs, from their first start to the end")
-                .tag("type", run.type().name()).tag("status", run.status().name()).register(metrics)
+                .tag("type", run.type().name()).tag("status", run.status().name())
+                .tag("result", run.result() == null ? "NONE" : run.result().name()).register(metrics)
                 .record(Duration.between(run.startedAt(), run.finishedAt()));
         log.atInfo().addKeyValue("runId", run.id()).addKeyValue("status", run.status())
                 .addKeyValue("result", run.result())

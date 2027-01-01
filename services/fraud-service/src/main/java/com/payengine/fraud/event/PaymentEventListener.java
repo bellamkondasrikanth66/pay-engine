@@ -1,5 +1,8 @@
 package com.payengine.fraud.event;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import com.payengine.fraud.correlation.CorrelationId;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
@@ -49,6 +52,7 @@ class PaymentEventListener {
             }
             else {
                 metrics.consumed(event.outcome()).increment();
+                metrics.delay().record(Duration.between(event.envelope().occurredAt(), Instant.now()));
             }
             log.atInfo()
                     .addKeyValue("eventId", event.envelope().eventId())

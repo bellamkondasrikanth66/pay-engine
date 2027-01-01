@@ -2,6 +2,7 @@ package com.payengine.reconciliation.event;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 import org.springframework.stereotype.Component;
 
@@ -18,6 +19,7 @@ class ConsumerMetrics {
             consumed(source);
             duplicates(source);
             obsolete(source);
+            delay(source);
             for (FailureReason reason : FailureReason.values()) {
                 deadLettered(source, reason);
             }
@@ -27,6 +29,16 @@ class ConsumerMetrics {
     Counter consumed(Source source) {
         return Counter.builder("payengine.reconciliation.events.consumed")
                 .description("Events handled, without duplicates").tag("source", source.name()).register(registry);
+    }
+
+    /**
+     * An event that had to wait, for example because this service was stopped, counts with its whole
+     * delay. Duplicates do not count.
+     */
+    Timer delay(Source source) {
+        return Timer.builder("payengine.events.delay")
+                .description("From a change until the event about it was handled")
+                .tag("source", source.name()).register(registry);
     }
 
     Counter duplicates(Source source) {

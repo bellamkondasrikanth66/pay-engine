@@ -3,6 +3,7 @@ package com.payengine.fraud.event;
 import com.payengine.fraud.activity.PaymentOutcome;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 import org.springframework.stereotype.Component;
 
@@ -21,6 +22,7 @@ class ConsumerMetrics {
         consumed(null);
         duplicates();
         obsolete();
+        delay();
         for (FailureReason reason : FailureReason.values()) {
             deadLettered(reason);
         }
@@ -31,6 +33,15 @@ class ConsumerMetrics {
         return Counter.builder("payengine.fraud.events.consumed")
                 .description("Payment events handled, without duplicates")
                 .tag("outcome", outcome == null ? "NONE" : outcome.name()).register(registry);
+    }
+
+    /**
+     * An event that had to wait, for example because this service was stopped, counts with its whole
+     * delay. Duplicates do not count.
+     */
+    Timer delay() {
+        return Timer.builder("payengine.events.delay")
+                .description("From a change until the event about it was handled").register(registry);
     }
 
     Counter duplicates() {
