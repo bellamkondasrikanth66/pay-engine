@@ -5,7 +5,7 @@
 ./scripts/test-deployment.sh scenarios       # about 15 minutes with the first build
 ./scripts/test-deployment.sh monitoring      # about 7 minutes
 ./scripts/test-deployment.sh browser         # about 3 minutes
-./scripts/test-deployment.sh releases        # about 15 minutes
+./scripts/test-deployment.sh releases        # about 15 to 20 minutes
 ./scripts/test-deployment.sh delete          # deletes the test deployment
 ```
 
@@ -75,10 +75,36 @@ nothing crosses a workspace, and no event is waiting. It never corrects anything
 update with a migration, a rollback, a version that never becomes healthy, one whose tables have no way back, a backup while
 visitors pay, and a restoration into another deployment.
 
+Measured on January 1, 2027 on computers of GitHub with 4 processors and 16 GB, for the commit `80e99dd`. The databases
+were small: 5,017 rows and 0.7 MB in the backup.
+
+| What                                                            | x86       | ARM      |
+| --------------------------------------------------------------- | --------: | -------: |
+| First deployment of a release                                   | 70.1 s    | 60.9 s   |
+| Update with a migration, without the application for            | 67 s      | 57 s     |
+| Rollback, without the application for                           | 64 s      | 56 s     |
+| A release that never becomes healthy, until the old one works again | 105.7 s | 90.9 s  |
+| Backup while a visitor pays                                     | 3.6 s     | 2.5 s    |
+| of which requests waited                                        | 1.8 s     | 1.4 s    |
+| Test of the backup in a temporary database                      | 4.5 s     | 3.6 s    |
+| Restoration of all six databases                                | 3.4 s     | 2.7 s    |
+| From the begin of the restoration until the application answered | 73 s     | 61 s     |
+
+- **The money was right after every step.** At the end, debits and credits were both 325,706.28, and each of 76 completed
+  or refunded payments had one transfer.
+- **The restored deployment continued the work.** It contained the three payments from before the backup, and none of the nine
+  from after it. 411 events were sent again, and no notification existed twice.
+- **A rollback across tables that the older release cannot read was refused,** and the newer release went on.
+- **400 requests at once from one visitor:** 257 were answered and the others refused. Another visitor paid after 0.2 s.
+
 ## On GitHub
 
 The [workflow Containers](../../.github/workflows/containers.yml) runs `scenarios` and `releases` on a computer with x86 and on
-one with ARM, and `monitoring` and `browser` on x86.
+one with ARM, and `monitoring` and `browser` on x86. The scenarios A to M, O and P passed on both, and N on x86. Each run
+[shows its measurements](https://github.com/bellamkondasrikanth66/pay-engine/actions/workflows/containers.yml) without a
+search in the log.
+
+These computers are busier than a laptop while several containers start. That made some of the problems below visible.
 
 ## What is not tested
 
@@ -101,3 +127,9 @@ one with ARM, and `monitoring` and `browser` on x86.
   The builds now [install the corrected packages](../cicd/container-images.md).
 - **The commands for a restoration were incomplete.** A new deployment needs its secrets first. The restoration refused to
   begin, and the description now contains the step.
+- **Two tests of the gateway were unreliable.** They read a log entry and a metric that are written just after the answer, and
+  sometimes came too early. They now wait for them.
+
+**Not explained:** once, a visitor got a single 503 while the demo was being prepared, when many containers
+started at the same time. Nothing was lost, and the page asks again. It did not happen again, and a failed run now shows
+the reason of the gateway.

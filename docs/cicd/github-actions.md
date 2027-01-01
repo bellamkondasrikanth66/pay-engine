@@ -38,16 +38,16 @@ Anybody can send a pull request with code of their own, which then runs here. So
 
 ## Duration and costs
 
-Measured on January 1, 2027 for the commit `0858ba9`:
+Measured on January 1, 2027, Backend for the commit `093e5df` and everything else for `80e99dd`:
 
 | Job                                          | Time        |
 | -------------------------------------------- | ----------: |
-| Backend, 1,999 tests                         | 12.4 min    |
-| Browser tests with real services             | 6.4 min     |
-| Browser tests, Chromium and Firefox          | 3.8 and 4.4 min |
-| Frontend, 490 tests                          | 1.3 min     |
-| Scenarios of the containers                  | 12.3 min    |
-| Releases, backup and restoration             | about 15 min |
+| Backend, 2,006 tests                         | 13.0 min    |
+| Browser tests with real services             | 6.2 min     |
+| Browser tests, Chromium and Firefox          | 3.5 and 4.6 min |
+| Frontend, 490 tests                          | 1.1 min     |
+| Scenarios of the containers, x86 and ARM     | 11.1 and 11.9 min |
+| Releases and restoration, x86 and ARM        | 19.2 and 17.0 min |
 | Code analysis, Java                          | 4.4 min     |
 
 GitHub does not charge for its standard computers while the repository is public. **If it becomes private,** minutes and
