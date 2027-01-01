@@ -20,7 +20,9 @@
 Images of others, such as Kafka and Grafana, are searched as well, but never stop anything: nobody can repair them here.
 The result is part of the run. They have no way to the internet, and none of them is reachable from there.
 
-The tools are downloaded in a fixed version and compared with a checksum. Before gitleaks searches the history, a
+Trivy 0.77.0, gitleaks 8.30.1, zizmor 1.34.0, actionlint 1.7.12 and ShellCheck 0.12.0 are downloaded in this version and
+[compared with a checksum](../../scripts/ci/install-tools.sh). CodeQL comes with the action 4.39.7. Trivy loads its list of
+vulnerabilities anew each time, without an account; if that is not possible, the search fails instead of finding nothing. Before gitleaks searches the history, a
 [test](../../scripts/ci/test-secret-scan.sh) creates random secrets in a temporary folder and proves that it finds each
 kind. Otherwise, a search that finds nothing could simply be broken.
 
@@ -32,11 +34,12 @@ counts again. [`scan_report.py`](../../scripts/ci/scan_report.py) refuses one wi
 | File                                                     | For     | Now           |
 | -------------------------------------------------------- | ------- | ------------- |
 | [`.trivyignore.yaml`](../../.trivyignore.yaml)           | Trivy   | None          |
-| [`.codeql-accepted.yaml`](../../.codeql-accepted.yaml)   | CodeQL  | Two, until June 30, 2027 |
+| [`.codeql-accepted.yaml`](../../.codeql-accepted.yaml)   | CodeQL  | Three, until June 30, 2027 |
 
-Both exceptions concern the same class, which checks the secrets between services. CodeQL misses a protection against
-CSRF there, but services know no cookies. And it notices that a header decides about access, but this header can only take
-access away.
+- Two concern the class that checks the secrets between services. CodeQL misses a protection against CSRF there, but
+  services know no cookies. And it notices that a header decides about access, but this header can only take access away.
+- One concerns the file with the time of the last backup, which everybody may read. A container with another user shows it to
+  Prometheus, and the folder around it keeps everybody else out.
 
 ## What was found and corrected
 

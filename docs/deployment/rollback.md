@@ -11,6 +11,12 @@ A rollback does the same as [a deployment](deployment.md#what-happens), with the
 **It replaces programs, and never the databases.** A container goes back in a second. The tables stay as the newer
 release left them, with every payment that was made since.
 
+| What should go back | How                                                                                        | Loses               |
+| ------------------- | ------------------------------------------------------------------------------------------ | ------------------- |
+| The application     | `rollback`, in about a minute                                                              | Sessions            |
+| The configuration   | Change `settings.env` by hand, then `deploy` the same version. A copy of the file before each change helps. A rollback does not touch it: settings of the newer release may stay | Sessions |
+| The data            | [A backup](backup-and-restore.md#restoring), into a new deployment, and only by a decision | Everything since it |
+
 ## Which tables does a program understand?
 
 Each release says so for each database, in

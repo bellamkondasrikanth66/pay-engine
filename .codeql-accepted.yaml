@@ -12,3 +12,8 @@ findings:
     count: 1
     statement: The header only takes access away from a request that is otherwise allowed. Requests without credentials are possible only with the setting for local development, which the deployment switches off and verify.py checks.
     expired_at: 2027-06-30
+  - id: py/overly-permissive-file
+    paths: [infrastructure/operations/common.py]
+    count: 1
+    statement: Only the status for Prometheus is written like this, with the times of backups and the limits for the disk. The user of the container that shows it is another one than the owner. Nobody else can open the folder of the deployment around it, and everything else is written for the owner only.
+    expired_at: 2027-06-30
