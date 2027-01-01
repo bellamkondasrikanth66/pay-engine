@@ -16,6 +16,8 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24-slim@sha256:5d8bb9437d74a600e
 COPY infrastructure/nginx/*.conf /etc/nginx/
 COPY --from=build /build/page-headers.conf /etc/nginx/
 COPY --from=build /build/frontend/dist /srv/payengine
+# The image has chosen this user already. A new version of it must not change that unnoticed.
+USER 101:101
 EXPOSE 8080 8443
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 --start-period=10s --start-interval=1s \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
