@@ -364,6 +364,9 @@ class DemoSessionIT {
 
     @Test
     void visitorCanLeave() {
+        double started = gateway.metric("payengine.gateway.sessions", "event", "STARTED");
+        double ended = gateway.metric("payengine.gateway.sessions", "event", "ENDED");
+        double unknown = gateway.metric("payengine.gateway.sessions", "event", "UNKNOWN");
         Visitor visitor = Visitor.with(gateway, registry, workspace);
         Visitor otherTab = visitor.at(gateway);
 
@@ -374,6 +377,9 @@ class DemoSessionIT {
         assertThat(registry.requests("POST", Registry.PATH + "/" + workspace + "/retirement")).isEqualTo(1);
         otherTab.send("GET", READ, null).assertProblem(401, "SESSION_REQUIRED");
         assertThat(otherTab.send("DELETE", CURRENT, null).status()).as("repeated").isEqualTo(204);
+        assertThat(gateway.metric("payengine.gateway.sessions", "event", "STARTED")).isEqualTo(started + 1);
+        assertThat(gateway.metric("payengine.gateway.sessions", "event", "ENDED")).isEqualTo(ended + 1);
+        assertThat(gateway.metric("payengine.gateway.sessions", "event", "UNKNOWN")).isEqualTo(unknown + 2);
     }
 
     @Test

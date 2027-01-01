@@ -7,6 +7,8 @@ import com.payengine.gateway.support.Downstream;
 import com.payengine.gateway.support.TestGateway;
 import com.payengine.gateway.support.TestGateway.Response;
 import com.payengine.gateway.support.TestRedis;
+import com.payengine.observability.SampledGauges;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +51,10 @@ class RedisOutageIT {
                     .assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
             assertThat(downstream.requests()).isEmpty();
             assertThat(gateway.metric("payengine.gateway.redis.failures")).isEqualTo(4);
+            gateway.bean(SampledGauges.class).sample();
+            assertThat(gateway.bean(MeterRegistry.class).get("payengine.redis.available").gauge().value()).isZero();
+            assertThat(gateway.bean(MeterRegistry.class).get("payengine.redis.memory.used").gauge().value())
+                    .as("unknown, and not zero").isNaN();
             assertThat(gateway.get("/actuator/health/readiness").status()).isEqualTo(503);
             assertThat(gateway.get("/actuator/health/liveness").status()).as("a restart would not help")
                     .isEqualTo(200);

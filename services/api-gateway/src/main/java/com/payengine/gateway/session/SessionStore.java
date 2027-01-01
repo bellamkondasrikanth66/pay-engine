@@ -6,15 +6,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
-import com.payengine.gateway.GatewayProperties;
 import com.payengine.gateway.error.GatewayError;
-import com.payengine.gateway.error.GatewayException;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.payengine.gateway.redis.RedisCalls;
+import com.payengine.gateway.redis.RedisCalls.Operation;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -30,8 +25,6 @@ class SessionStore {
 
     static final String KEY_PREFIX = "payengine:session:";
 
-    private static final Logger log = LoggerFactory.getLogger(SessionStore.class);
-
     private static final List<Object> FIELDS =
             List.of("workspace", "generation", "ready", "csrf", "created", "expires", "ends");
 
@@ -40,15 +33,11 @@ class SessionStore {
 
     private final ReactiveStringRedisTemplate redis;
 
-    private final GatewayProperties properties;
+    private final RedisCalls calls;
 
-    private final Counter failures;
-
-    SessionStore(ReactiveStringRedisTemplate redis, GatewayProperties properties, MeterRegistry metrics) {
+    SessionStore(ReactiveStringRedisTemplate redis, RedisCalls calls) {
         this.redis = redis;
-        this.properties = properties;
-        this.failures = Counter.builder("payengine.gateway.redis.failures")
-                .description("Requests refused because Redis did not answer").register(metrics);
+        this.calls = calls;
     }
 
     /** Empty if there is no such session or if it has ended. */
@@ -57,7 +46,7 @@ class SessionStore {
                 .filter(values -> !values.contains(null))
                 .map(values -> read(id, values))
                 .filter(session -> session.expiresAt().isAfter(Instant.now()))
-                .transform(this::protect);
+                .transform(call -> protect(Operation.SESSION_READ, call));
     }
 
     Mono<Void> create(VisitorSession session) {
@@ -73,7 +62,7 @@ class SessionStore {
     }
 
     Mono<Void> delete(String id) {
-        return redis.delete(KEY_PREFIX + id).then().transform(this::protect);
+        return redis.delete(KEY_PREFIX + id).then().transform(call -> protect(Operation.SESSION_WRITE, call));
     }
 
     private Mono<Boolean> store(VisitorSession session, String expectedGeneration) {
@@ -87,7 +76,7 @@ class SessionStore {
                 "created", Long.toString(session.createdAt().toEpochMilli()),
                 "ends", Long.toString(session.endsAt().toEpochMilli())));
         return redis.execute(STORE, List.of(KEY_PREFIX + session.id()), arguments).next()
-                .map(stored -> stored == 1).transform(this::protect);
+                .map(stored -> stored == 1).transform(call -> protect(Operation.SESSION_WRITE, call));
     }
 
     private static VisitorSession read(String id, List<String> values) {
@@ -96,18 +85,8 @@ class SessionStore {
                 Boolean.parseBoolean(values.get(2)), values.get(3), time.apply(4), time.apply(5), time.apply(6));
     }
 
-    private <T> Mono<T> protect(Mono<T> call) {
-        // Opening the first connection blocks, which must not happen on a thread that serves requests.
-        return call.subscribeOn(Schedulers.boundedElastic())
-                .timeout(properties.rateLimiterTimeout())
-                .onErrorMap(this::unavailable);
-    }
-
-    private GatewayException unavailable(Throwable ex) {
-        failures.increment();
-        // The type says enough. A message could contain the address or the key.
-        log.atWarn().addKeyValue("reason", ex.getClass().getSimpleName()).log("Session store unavailable");
-        return new GatewayException(GatewayError.SESSION_STORE_UNAVAILABLE, "The request was not processed, because "
-                + "the session cannot be checked at the moment. Try again later.", ex);
+    private <T> Mono<T> protect(Operation operation, Mono<T> call) {
+        return calls.protect(operation, call, GatewayError.SESSION_STORE_UNAVAILABLE, "The request was not processed, "
+                + "because the session cannot be checked at the moment. Try again later.");
     }
 }

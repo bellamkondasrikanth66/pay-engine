@@ -121,6 +121,11 @@ server:
   forward-headers-strategy: none
 
 management:
+  metrics:
+    enable:
+      # Measured as payengine.gateway.requests, with the kind of the request instead of a path, and
+      # as spring.cloud.gateway.requests for each route.
+      http: false
   endpoint:
     health:
       group:

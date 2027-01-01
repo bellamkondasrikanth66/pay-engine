@@ -1,6 +1,7 @@
 package com.payengine.gateway.web;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.payengine.gateway.FilterOrder;
 import com.payengine.gateway.route.ApprovedEndpoint;
@@ -33,8 +34,11 @@ class RequestMetricsFilter implements WebFilter {
 
     private final MeterRegistry metrics;
 
+    private final AtomicInteger active;
+
     RequestMetricsFilter(MeterRegistry metrics) {
         this.metrics = metrics;
+        this.active = metrics.gauge("payengine.gateway.requests.active", new AtomicInteger());
     }
 
     @Override
@@ -47,8 +51,11 @@ class RequestMetricsFilter implements WebFilter {
             return chain.filter(exchange);
         }
         long start = System.nanoTime();
-        return chain.filter(exchange)
-                .doFinally(signal -> record(exchange, signal, Duration.ofNanos(System.nanoTime() - start)));
+        active.incrementAndGet();
+        return chain.filter(exchange).doFinally(signal -> {
+            active.decrementAndGet();
+            record(exchange, signal, Duration.ofNanos(System.nanoTime() - start));
+        });
     }
 
     private void record(ServerWebExchange exchange, SignalType signal, Duration duration) {

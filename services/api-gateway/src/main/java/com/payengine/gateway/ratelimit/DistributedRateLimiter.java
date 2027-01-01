@@ -6,13 +6,9 @@ import java.util.Locale;
 
 import com.payengine.gateway.GatewayProperties;
 import com.payengine.gateway.error.GatewayError;
-import com.payengine.gateway.error.GatewayException;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.payengine.gateway.redis.RedisCalls;
+import com.payengine.gateway.redis.RedisCalls.Operation;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -31,8 +27,6 @@ class DistributedRateLimiter {
 
     static final String KEY_PREFIX = "payengine:rate-limit:";
 
-    private static final Logger log = LoggerFactory.getLogger(DistributedRateLimiter.class);
-
     @SuppressWarnings("rawtypes")
     private static final RedisScript<List> TOKEN_BUCKET =
             RedisScript.of(new ClassPathResource("scripts/token-bucket.lua"), List.class);
@@ -41,13 +35,12 @@ class DistributedRateLimiter {
 
     private final GatewayProperties properties;
 
-    private final Counter failures;
+    private final RedisCalls calls;
 
-    DistributedRateLimiter(ReactiveStringRedisTemplate redis, GatewayProperties properties, MeterRegistry metrics) {
+    DistributedRateLimiter(ReactiveStringRedisTemplate redis, GatewayProperties properties, RedisCalls calls) {
         this.redis = redis;
         this.properties = properties;
-        this.failures = Counter.builder("payengine.gateway.redis.failures")
-                .description("Requests refused because Redis did not answer").register(metrics);
+        this.calls = calls;
     }
 
     /** Takes a token if there is one. Fails with an error if Redis does not answer in time. */
@@ -55,13 +48,12 @@ class DistributedRateLimiter {
         GatewayProperties.Quota quota = properties.rateLimits().get(category);
         List<String> arguments = List.of(Integer.toString(quota.requests()), Long.toString(quota.per().toMillis()),
                 Integer.toString(quota.burst()));
-        return redis.execute(TOKEN_BUCKET, List.of(key(category, client)), arguments).next()
-                // Opening the first connection blocks, which must not happen on a thread that serves requests.
-                .subscribeOn(Schedulers.boundedElastic())
-                .timeout(properties.rateLimiterTimeout())
+        Mono<RateLimitDecision> decision = redis
+                .execute(TOKEN_BUCKET, List.of(key(category, client)), arguments).next()
                 .map(answer -> decide(quota, answer))
-                .switchIfEmpty(Mono.error(() -> new IllegalStateException("Redis returned nothing")))
-                .onErrorMap(this::unavailable);
+                .switchIfEmpty(Mono.error(() -> new IllegalStateException("Redis returned nothing")));
+        return calls.protect(Operation.RATE_LIMIT, decision, GatewayError.RATE_LIMITER_UNAVAILABLE,
+                "The request was not processed, because its quota cannot be checked at the moment. Try again later.");
     }
 
     static String key(RateCategory category, String client) {
@@ -75,13 +67,5 @@ class DistributedRateLimiter {
 
     private static long number(List<?> answer, int index) {
         return ((Number) answer.get(index)).longValue();
-    }
-
-    private GatewayException unavailable(Throwable ex) {
-        failures.increment();
-        // The type says enough. A message could contain the address or the key.
-        log.atWarn().addKeyValue("reason", ex.getClass().getSimpleName()).log("Rate limiter unavailable");
-        return new GatewayException(GatewayError.RATE_LIMITER_UNAVAILABLE, "The request was not processed, because "
-                + "its quota cannot be checked at the moment. Try again later.", ex);
     }
 }

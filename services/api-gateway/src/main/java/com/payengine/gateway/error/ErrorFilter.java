@@ -6,6 +6,7 @@ import java.time.Instant;
 import com.payengine.gateway.FilterOrder;
 import com.payengine.gateway.correlation.CorrelationId;
 import com.payengine.gateway.route.ApprovedEndpoints;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
@@ -37,7 +38,10 @@ class ErrorFilter implements WebFilter {
 
     private final JsonMapper json;
 
-    ErrorFilter(JsonMapper json) {
+    private final MeterRegistry metrics;
+
+    ErrorFilter(JsonMapper json, MeterRegistry metrics) {
+        this.metrics = metrics;
         this.json = json.rebuild().addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class).build();
     }
 
@@ -49,6 +53,7 @@ class ErrorFilter implements WebFilter {
 
     private ProblemDetail describe(ServerWebExchange exchange, Throwable ex) {
         if (ex instanceof GatewayException expected) {
+            count(expected.error());
             ProblemDetail problem = problem(expected.error().status(), expected.error().title(),
                     expected.error().name(), expected.getMessage());
             addOutcome(exchange, expected.error(), problem);
@@ -62,7 +67,12 @@ class ErrorFilter implements WebFilter {
                     : problem(known, known.getReasonPhrase(), known.name(), "The request cannot be processed.");
         }
         log.error("Unexpected error while handling a request", ex);
+        count(GatewayError.INTERNAL_ERROR);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, GatewayError.INTERNAL_ERROR);
+    }
+
+    private void count(GatewayError error) {
+        metrics.counter("payengine.gateway.errors", "code", error.name()).increment();
     }
 
     /** Says for a request that would change something whether it may have done so. */
