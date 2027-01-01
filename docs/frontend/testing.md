@@ -44,6 +44,7 @@ same pages work with the original.
 | Refunds           | Reason, double clicks, lost answers, a recipient without enough money                       |
 | Welcome page      | Texts, launch, double clicks, lost answers, all workspaces in use, progress, failed preparation |
 | Sessions          | Reset, exit, warning, end, longest duration, extension by activity only, several tabs, late answers of an old workspace, no credentials in the storage |
+| Simulation Lab    | Filter, confirmation, double clicks, lost answers, reload and back button, progress, pending recovery, failed and inconclusive runs, limits, recordings that are always marked, the end of a session, keyboard |
 | Overview          | Figures, comparison, other figures without one, hours for a short history, chart as a table, empty periods, failure of one part |
 | Lists             | Search, filters, pages, the way back, phones                                                |
 | Accounts          | No wallet, a wallet that is being opened, frozen, ledger unavailable, a customer whose account could not be created        |
@@ -65,13 +66,14 @@ repository:
 The script starts PostgreSQL, Kafka, Redis and all seven services on ports of their own, as a separate Compose
 project with random passwords. It creates the [demo data](demo-data.md) twice to prove that the second time
 adds nothing and that the expected notifications are unread, runs the tests in Chromium and removes the
-environment with its volumes. This takes two to three minutes and a few gigabytes of memory. After a failure,
+environment with its volumes. This takes three to four minutes and a few gigabytes of memory. After a failure,
 it prints where the logs are.
 
 | Tests | Workspace | What they check |
 | ----- | --------- | --------------- |
 | [workflows.spec.ts](../../frontend/e2e/backend/workflows.spec.ts) | Development workspace with the demo data | Pages, payments, refunds, lost answers, holds and new accounts |
 | [visitors.spec.ts](../../frontend/e2e/backend/visitors.spec.ts) | Two visitors in browser contexts of their own | $25,000 each, nothing shared, the same idempotency key in both, reset in all tabs, exit, no data without a session |
+| [simulations.spec.ts](../../frontend/e2e/backend/simulations.spec.ts) | Two visitors in browser contexts of their own | Both simulate at once, nothing shared, no own account changed, reload, recording, a failure and its recovery, reset during a run |
 
 `npm run e2e:backend` alone runs the same tests against `E2E_GATEWAY_URL` and refuses port 8080. The fraud
 rules are real too: they hold large daily totals, so every run needs new demo data.
@@ -79,7 +81,8 @@ rules are real too: they hold large daily totals, so every run needs new demo da
 ## Pictures
 
 `npm run screenshots` renews the pictures in `docs/frontend/images` and the one on the welcome page. They show
-the data of the fake gateway. The picture on the welcome page is the complete overview in both themes. If its size
+the data of the fake gateway. Those of the Simulation Lab show real runs instead, and
+`SCREENSHOTS=1 ./scripts/test-frontend-with-services.sh` renews them. The picture on the welcome page is the complete overview in both themes. If its size
 changes, change `width` and `height` in `DashboardPreview.tsx` too.
 
 | Page | Picture |
@@ -93,6 +96,8 @@ changes, change `width` and `height` in `DashboardPreview.tsx` too.
 | Fraud Monitor | [fraud](images/fraud.png) |
 | Reconciliation | [reconciliation](images/reconciliation.png) |
 | Notifications | [notifications](images/notifications.png) |
+| Simulation Lab | [light](images/simulation-light.png), [dark](images/simulation-dark.png), [phone](images/simulation-mobile.png) |
+| A simulation | [duplicate payment](images/simulation-duplicate.png), [concurrent payments](images/simulation-concurrent.png), [balances](images/simulation-balances.png), [timeline](images/simulation-timeline.png), [recovery](images/simulation-recovery.png), [technical details](images/simulation-details.png), [recording](images/simulation-recording.png) |
 
 ## If something fails
 

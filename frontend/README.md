@@ -2,7 +2,8 @@
 
 The web application of [PayEngine](../README.md). A visitor launches a demo and gets a temporary workspace.
 There, the application shows accounts, payments, the ledger, fraud screening, reconciliation and
-notifications, and it makes and refunds payments. All money is virtual.
+notifications, and it makes and refunds payments. The [Simulation Lab](../docs/architecture/simulation-lab.md) shows
+how PayEngine handles repeated requests, fraud and failures. All money is virtual.
 
 It talks to the API gateway and to nothing else.
 

@@ -58,6 +58,8 @@ only after it. With a workspace:
 | `/fraud`          | Decisions, triggered rules and alerts                              | Nothing                         |
 | `/reconciliation` | The latest result of the comparison with the ledger                | Nothing                         |
 | `/notifications`  | What customers would be told                                       | Mark as read                    |
+| `/simulations`    | The scenarios of the [Simulation Lab](../architecture/simulation-lab.md) and recent runs | Start a run |
+| `/simulations/:scenario` | One scenario. `?run=` shows a run and `?view=recording` its recording | Start a run              |
 
 Each page is loaded when it is first opened. A defect of one page shows an error there and leaves the
 navigation usable.
@@ -68,6 +70,7 @@ navigation usable.
 | ----------------------------------- | -------------------- | ----------------------------------------------------------- |
 | Data of the services                | TanStack Query       | In memory only, and gone after a reload                     |
 | Filters, page and date range        | The address          | A list can be reloaded, bookmarked and returned to          |
+| Which simulation run is shown       | The address          | A reload shows the same run and cannot start another one    |
 | A form                              | The form             | Nobody else needs it                                        |
 | A payment or refund without an answer | `sessionStorage`   | It has to [survive a reload](api-integration.md#payments-and-refunds) |
 | The chosen theme                    | `localStorage`       | It applies to the next visit                                |
@@ -83,6 +86,7 @@ navigation usable.
 | Recent payments of the overview        | Every 30 seconds                                             |
 | Number of unread notifications         | Every 60 seconds                                             |
 | A payment in progress                  | After 1, 2, 4 and 8 seconds, then every 15 seconds, for about 10 minutes |
+| A simulation in progress               | Every second for half a minute, then every 3 and 5 seconds, for about 15 minutes |
 | The session                            | Every 60 seconds, and when the window gets the focus. This does not extend it |
 | Everything else                        | When a page is opened or the window gets the focus, if it is older than 15 seconds |
 | Names of accounts                      | Rarely, because they hardly change                           |
@@ -129,6 +133,17 @@ midnight, so a day with a clock change has 23 or 25 hours. The date range includ
 - A refund counts on the day of the original payment, because that is how the service defines it. "In
   review" is about the current state.
 - "Declined" contains the statuses `REJECTED` and `FAILED`.
+
+## Simulations
+
+- The page shows what the account service reports, and calculates no result of its own. Only the net change of the two
+  balances is a subtraction of two amounts from the ledger.
+- `scenarios.ts` explains a scenario: problem, solution, pattern and links to the documents. Names, amounts and
+  expectations come from the service.
+- Each click gets one idempotency key, which is kept until there is an answer. So double clicks and repeated requests
+  lead to one run.
+- Live transactions, controlled failures and recordings have labels with different words, icons and colours. The schema
+  of a recording refuses a run that does not call itself recorded.
 
 ## Known limitations
 

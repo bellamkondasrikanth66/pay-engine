@@ -66,10 +66,11 @@ The server decides about all of this. The page only follows, so changing it give
 | Fraud Monitor   | `fraud/summary`, `fraud/alerts`                                                           |
 | Reconciliation  | `reconciliation/summary`                                                                  |
 | Notifications   | `notifications`, `notifications/summary`                                                  |
+| Simulation Lab  | `simulations`, `simulations/{scenario}` with `recording`, `simulation-runs`, `simulation-runs/{id}` |
 | All of them     | `demo/sessions/current`, once a minute                                                    |
 
 Changes are `POST customers`, `POST accounts`, `POST payments`, `POST payments/{id}/refund`,
-`PATCH notifications/{id}/read` and those of the session. That is everything the page can change.
+`PATCH notifications/{id}/read`, `POST simulations/{scenario}/runs` and those of the session. That is everything the page can change.
 
 Payments contain account IDs. One more request, `accounts?id=…&id=…`, gets all names of a table. A page
 needs 2 to 6 requests.
