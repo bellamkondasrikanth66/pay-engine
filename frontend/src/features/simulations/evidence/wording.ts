@@ -78,6 +78,6 @@ export const inWords = (count: number): string => WORDS[count] ?? String(count);
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "one payment", "five payments" or "no payment" */
+/** "one payment", "five payments", "two retries" or "no payment" */
 export const quantity = (count: number, noun: string): string =>
-  `${inWords(count)} ${noun}${count > 1 ? 's' : ''}`;
+  `${inWords(count)} ${count > 1 ? `${noun}s`.replace(/rys$/, 'ries') : noun}`;

@@ -76,3 +76,11 @@ export function formatDuration(milliseconds: number): string {
   const seconds = Math.round(milliseconds / 1000);
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
+
+/** "+446 ms" or "+3.85 s" since the start. The clock of another service can be a little behind. */
+export function formatElapsed(start: string, moment: string): string {
+  const milliseconds = Date.parse(moment) - Date.parse(start);
+  const size = Math.abs(milliseconds);
+  const sign = milliseconds < 0 ? '−' : '+';
+  return size < 1000 ? `${sign}${size} ms` : `${sign}${(size / 1000).toFixed(2)} s`;
+}

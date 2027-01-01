@@ -41,6 +41,7 @@ type ResultSummaryProps = { run: Run; title: string; recorded: boolean };
 export function ResultSummary({ run, title, recorded }: ResultSummaryProps) {
   const { label, tone } = describeRunStatus(run.status);
   const finished = isFinished(run.status);
+  const metrics = readMetrics(run);
   const Icon = ICONS[run.status] ?? LoaderCircleIcon;
   return (
     <Card aria-labelledby="result-title" className="mb-2 overflow-hidden">
@@ -77,15 +78,17 @@ export function ResultSummary({ run, title, recorded }: ResultSummaryProps) {
               {formatDateTime(run.createdAt)}
             </dd>
           </div>
-          <div>
-            <dt className="text-muted-foreground">Execution time</dt>
-            <dd className="font-medium tabular-nums">
-              {run.durationMs === null ? 'In progress' : formatDuration(run.durationMs)}
-            </dd>
-          </div>
+          {!metrics.some(({ label: name }) => name === 'Duration') && (
+            <div>
+              <dt className="text-muted-foreground">Duration</dt>
+              <dd className="font-medium tabular-nums">
+                {run.durationMs === null ? 'In progress' : formatDuration(run.durationMs)}
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
-      <SimulationMetrics metrics={readMetrics(run)} finished={finished} />
+      <SimulationMetrics metrics={metrics} finished={finished} />
     </Card>
   );
 }

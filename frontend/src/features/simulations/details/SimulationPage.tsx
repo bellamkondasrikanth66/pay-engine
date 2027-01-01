@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import type { Catalog, Simulation } from '../api';
 import { whyUnavailable } from '../availability';
 import { ExecutionLabel } from '../ExecutionLabel';
+import { ExpectedFlow } from '../flow/SimulationFlow';
 import { catalogQuery, runListQuery } from '../queries';
 import { RunButton } from '../RunButton';
 import { RecordingSection, RunSection } from './RunSection';
@@ -99,7 +100,12 @@ function SimulationDetails({ simulation, catalog }: { simulation: Simulation; ca
       ) : (
         <SimulationTabs
           panels={{
-            overview: <ScenarioSetup simulation={simulation} showLatest />,
+            overview: (
+              <div className="grid gap-4.5">
+                <ExpectedFlow simulation={simulation} />
+                <ScenarioSetup simulation={simulation} showLatest />
+              </div>
+            ),
             details: (
               <Card>
                 <EmptyState title="Nothing was executed yet">

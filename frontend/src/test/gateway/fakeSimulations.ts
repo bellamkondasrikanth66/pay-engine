@@ -364,7 +364,10 @@ export class FakeSimulations {
     const captured = move(CAPTURED[run.scenarioId] as Captured, run.createdAt);
     const known = final && status !== 'INCONCLUSIVE' ? captured : cut(captured, status);
     run.steps = known.steps;
-    run.evidence = status === 'FAILED' ? contradict(known.evidence, definition.amount) : known.evidence;
+    run.evidence = known.evidence;
+    if (status === 'FAILED') {
+      Object.assign(run, contradict(known, definition.amount));
+    }
     if (final) {
       run.durationMs = captured.durationMs;
       run.completedAt = captured.completedAt;
@@ -434,7 +437,7 @@ function cut({ steps, evidence, ...times }: Captured, status: string): Captured 
 }
 
 /** Evidence of a mistake that PayEngine must never make: the money has moved once more than it should. */
-function contradict(evidence: Evidence, amount: string | null): Evidence {
+function contradict({ steps, evidence }: Captured, amount: string | null): Pick<Run, 'steps' | 'evidence'> {
   const wrong =
     amount === null ? 0 : evidence.expectations.findIndex(({ title }) => /^Transfers/.test(title));
   const expectations = evidence.expectations.map((expectation, index) =>
@@ -447,7 +450,7 @@ function contradict(evidence: Evidence, amount: string | null): Evidence {
       : expectation,
   );
   if (amount === null) {
-    return { ...evidence, expectations };
+    return { steps, evidence: { ...evidence, expectations } };
   }
   const move = (balance: string, cents: bigint) => fromCents(toCents(balance) + cents);
   const balances = evidence.balances.map((balance, index) =>
@@ -462,7 +465,14 @@ function contradict(evidence: Evidence, amount: string | null): Evidence {
   const createdAt = evidence.balances.at(-1)?.observedAt ?? NOW.toISOString();
   const second = { id: uuid(22, 99), type: 'TRANSFER', amount, reversalOf: null, createdAt };
   const ledgerTransactions = [...evidence.ledgerTransactions, second];
-  return { ...evidence, expectations, balances, ledgerTransactions };
+  const step = {
+    title: 'Ledger committed the transfer',
+    detail: `$${amount}, with one debit and one credit entry`,
+    source: 'Ledger Service',
+    occurredAt: createdAt,
+    recordedAt: createdAt,
+  };
+  return { steps: [...steps, step], evidence: { ...evidence, expectations, balances, ledgerTransactions } };
 }
 
 function record(run: Run): Recording {

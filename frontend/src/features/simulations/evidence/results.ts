@@ -200,7 +200,7 @@ const RESULTS: Record<string, Result> = {
     sentence: (run) => {
       const [moved, retries] = [amountTransferred(run), countSteps(run, 'RETRIED')];
       return moved && retries > 0 && countPostings(run, 'TRANSFER') === 1
-        ? `The ledger was unavailable at first. The payment completed after ${inWords(retries)} ${retries > 1 ? 'retries' : 'retry'}, and ${formatMoney(moved)} was transferred exactly once.`
+        ? `The ledger was unavailable at first. The payment completed after ${quantity(retries, 'retry')}, and ${formatMoney(moved)} was transferred exactly once.`
         : null;
     },
   },
