@@ -3,7 +3,10 @@ package com.payengine.account.customer;
 import java.util.UUID;
 
 import com.payengine.account.exception.ConstraintViolations;
+import com.payengine.observability.Committed;
 import com.payengine.workspace.access.DemoLimits;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,11 +28,14 @@ public class CustomerService {
 
     private final int maxCustomers;
 
+    private final Counter created;
+
     public CustomerService(CustomerRepository customers, DemoLimits limits,
-            @Value("${payengine.demo.max-customers}") int maxCustomers) {
+            @Value("${payengine.demo.max-customers}") int maxCustomers, MeterRegistry meters) {
         this.customers = customers;
         this.limits = limits;
         this.maxCustomers = maxCustomers;
+        this.created = meters.counter("payengine.customers.created");
     }
 
     /**
@@ -49,6 +55,7 @@ public class CustomerService {
             throw ex;
         }
         limits.count("CUSTOMER", maxCustomers, "new customers");
+        Committed.count(created::increment);
         log.atInfo().addKeyValue("customerId", customer.getId()).log("Customer created");
         return CustomerResponse.from(customer);
     }

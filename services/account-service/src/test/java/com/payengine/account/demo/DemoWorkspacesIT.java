@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
+import com.payengine.observability.Measurements;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +47,9 @@ class DemoWorkspacesIT {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private Measurements measurements;
 
     @BeforeEach
     void startWithoutWorkspaces() {
@@ -91,10 +95,18 @@ class DemoWorkspacesIT {
 
     @Test
     void simultaneousLaunchesNeverExceedTheCapacity() throws Exception {
+        long requested = measurements.count("payengine.demo.workspaces.requested", "origin", "LAUNCH");
+        long refused = measurements.count("payengine.demo.workspaces.refused");
+
         List<Object> results = atOnce(15, () -> attempt(() -> registry.launch(key())));
 
         assertThat(results).filteredOn(DemoWorkspace.class::isInstance).hasSize(10);
         assertThat(results).filteredOn("DEMO_CAPACITY_REACHED"::equals).hasSize(5);
+        assertThat(measurements.count("payengine.demo.workspaces.requested", "origin", "LAUNCH"))
+                .isEqualTo(requested + 10);
+        assertThat(measurements.count("payengine.demo.workspaces.refused")).isEqualTo(refused + 5);
+        assertThat(measurements.gauge("payengine.demo.workspaces.active", "state", "PREPARING")).isEqualTo(10);
+        assertThat(measurements.gauge("payengine.demo.workspaces.limit", "kind", "ACTIVE")).isEqualTo(10);
         mvc.perform(put(LAUNCHES + key()).with(caller("api-gateway")))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("DEMO_CAPACITY_REACHED"))

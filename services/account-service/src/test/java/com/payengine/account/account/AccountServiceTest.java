@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.payengine.account.customer.CustomerRepository;
 import com.payengine.account.wallet.WalletRequests;
 import com.payengine.workspace.access.DemoLimits;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,7 @@ class AccountServiceTest {
     @BeforeEach
     void customerExists() {
         service = new AccountService(accounts, customers, accountNumbers, walletRequests, transactionManager, limits,
-                30);
+                30, new SimpleMeterRegistry());
         given(customers.existsById(REQUEST.customerId())).willReturn(true);
     }
 

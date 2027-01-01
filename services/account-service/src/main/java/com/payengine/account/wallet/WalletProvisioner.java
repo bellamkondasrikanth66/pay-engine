@@ -27,10 +27,14 @@ class WalletProvisioner {
 
     private final WalletProvisioningProperties provisioning;
 
-    WalletProvisioner(WalletRequests requests, LedgerClient ledger, WalletProvisioningProperties provisioning) {
+    private final WalletMetrics metrics;
+
+    WalletProvisioner(WalletRequests requests, LedgerClient ledger, WalletProvisioningProperties provisioning,
+            WalletMetrics metrics) {
         this.requests = requests;
         this.ledger = ledger;
         this.provisioning = provisioning;
+        this.metrics = metrics;
     }
 
     /** Claims one at a time, so that a lease never runs out while its request waits in a queue. */
@@ -53,6 +57,7 @@ class WalletProvisioner {
             catch (WalletNotConfirmedException ex) {
                 Duration delay = provisioning.delayAfter(request.attempt(), ThreadLocalRandom.current().nextDouble());
                 requests.retryAfter(request, delay, ex.code());
+                metrics.postponed();
                 log.atWarn()
                         .addKeyValue("accountId", request.accountId())
                         .addKeyValue("attempt", request.attempt())
@@ -63,6 +68,7 @@ class WalletProvisioner {
                 return;
             }
             requests.complete(request);
+            metrics.opened();
             log.atInfo()
                     .addKeyValue("accountId", request.accountId())
                     .addKeyValue("attempt", request.attempt())

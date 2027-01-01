@@ -42,10 +42,13 @@ class DemoWorkspaces {
 
     private final DemoProperties demo;
 
-    DemoWorkspaces(JdbcClient jdbc, Workspaces workspaces, DemoProperties demo) {
+    private final DemoMetrics metrics;
+
+    DemoWorkspaces(JdbcClient jdbc, Workspaces workspaces, DemoProperties demo, DemoMetrics metrics) {
         this.jdbc = jdbc;
         this.workspaces = workspaces;
         this.demo = demo;
+        this.metrics = metrics;
     }
 
     /** @throws DemoWorkspaceException if the launch is too old to be a repetition, or its workspace has ended */
@@ -111,14 +114,14 @@ class DemoWorkspaces {
         if (old.status() == DemoStatus.ENDED) {
             throw DemoWorkspaceException.ended();
         }
-        end(id, now);
+        end(id, now, DemoMetrics.End.RESET);
         return create(null, id, old.generation() + 1, old.endsAt(), now);
     }
 
     /** The visitor has left. Does nothing if the workspace has ended already. */
     @Transactional
     void retire(UUID id) {
-        end(id, now());
+        end(id, now(), DemoMetrics.End.EXIT);
     }
 
     /** Several instances may do this at once. */
@@ -129,10 +132,10 @@ class DemoWorkspaces {
                 SELECT id FROM demo_workspaces WHERE retired_at IS NULL AND expires_at <= :now
                 FOR UPDATE SKIP LOCKED
                 """).param("now", utc(now)).query(UUID.class).list();
-        expired.forEach(id -> end(id, now));
+        expired.forEach(id -> end(id, now, DemoMetrics.End.EXPIRED));
     }
 
-    private void end(UUID id, Instant now) {
+    private void end(UUID id, Instant now, DemoMetrics.End reason) {
         int ended = jdbc.sql("""
                 UPDATE demo_workspaces SET status = 'RETIRED', retired_at = :now, next_attempt_at = :now
                 WHERE id = :id AND retired_at IS NULL
@@ -140,6 +143,7 @@ class DemoWorkspaces {
         if (ended == 1) {
             // This service stops accepting the visitor's requests at once, and the others soon.
             workspaces.retire(id);
+            metrics.ended(reason);
             log.atInfo().addKeyValue("workspaceId", id).log("Demo workspace ended");
         }
     }
@@ -152,6 +156,7 @@ class DemoWorkspaces {
                 """).param("maxStored", demo.maxStored()).param("maxActive", demo.maxActive())
                 .param("now", utc(now)).query(Boolean.class).single();
         if (!free) {
+            metrics.refused();
             log.warn("A demo workspace was refused, because the limit is reached");
             throw DemoWorkspaceException.capacityReached();
         }
@@ -170,6 +175,7 @@ class DemoWorkspaces {
                 .param("expiresAt", utc(now.plus(demo.idleTimeout())))
                 .param("endsAt", utc(endsAt))
                 .update();
+        metrics.requested(replaces != null);
         log.atInfo().addKeyValue("workspaceId", id).addKeyValue("generation", generation)
                 .log("Demo workspace requested");
         return find(id, now);

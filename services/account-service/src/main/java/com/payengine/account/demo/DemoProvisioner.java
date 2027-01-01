@@ -56,9 +56,11 @@ class DemoProvisioner {
 
     private final DemoProperties demo;
 
+    private final DemoMetrics metrics;
+
     DemoProvisioner(DemoTasks tasks, DemoServices services, Workspaces workspaces, CustomerService customers,
             AccountService accounts, JdbcClient jdbc, PlatformTransactionManager transactionManager,
-            DemoProperties demo) {
+            DemoProperties demo, DemoMetrics metrics) {
         this.tasks = tasks;
         this.services = services;
         this.workspaces = workspaces;
@@ -67,6 +69,7 @@ class DemoProvisioner {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.demo = demo;
+        this.metrics = metrics;
     }
 
     /** @return false if no workspace is waiting */
@@ -81,6 +84,7 @@ class DemoProvisioner {
                 WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId())) {
             try {
                 if (carryOut(task)) {
+                    metrics.prepared(task);
                     log.atInfo()
                             .addKeyValue("workspaceId", task.workspaceId())
                             .addKeyValue("attempt", task.attempt())
@@ -130,7 +134,9 @@ class DemoProvisioner {
     private void postpone(DemoTask task, String error, Throwable cause) {
         boolean givenUp = Instant.now().isAfter(task.createdAt().plus(demo.provisioningTimeout()));
         if (givenUp) {
-            tasks.fail(task, error);
+            if (tasks.fail(task, error)) {
+                metrics.givenUp(task);
+            }
         }
         else {
             tasks.prepareAgain(task, demo.retryDelay(), error);

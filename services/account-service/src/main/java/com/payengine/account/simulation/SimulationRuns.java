@@ -17,6 +17,7 @@ import com.payengine.account.demo.DemoStepException;
 import com.payengine.account.simulation.SimulationRunResponse.Problem;
 import com.payengine.account.simulation.SimulationRunResponse.Step;
 import com.payengine.workspace.WorkspaceContext;
+import com.payengine.workspace.access.DemoLimitException;
 import com.payengine.workspace.access.DemoLimits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,9 +59,11 @@ class SimulationRuns {
 
     private final SimulationProperties simulations;
 
+    private final SimulationMetrics metrics;
+
     SimulationRuns(JdbcClient jdbc, PlatformTransactionManager transactionManager, SimulationCatalog catalog,
             LabServices services, DemoLimits limits, DemoLabs labs, JsonMapper json,
-            SimulationProperties simulations) {
+            SimulationProperties simulations, SimulationMetrics metrics) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.catalog = catalog;
@@ -69,6 +72,7 @@ class SimulationRuns {
         this.labs = labs;
         this.json = json;
         this.simulations = simulations;
+        this.metrics = metrics;
     }
 
     /**
@@ -76,6 +80,20 @@ class SimulationRuns {
      * requests arrive at once.
      */
     StartedRun start(String scenario, String key) {
+        try {
+            return requireStart(scenario, key);
+        }
+        catch (SimulationException ex) {
+            metrics.refused(ex.code());
+            throw ex;
+        }
+        catch (DemoLimitException ex) {
+            metrics.refused(ex.code());
+            throw ex;
+        }
+    }
+
+    private StartedRun requireStart(String scenario, String key) {
         if (WorkspaceContext.current().equals(WorkspaceContext.DEVELOPMENT)) {
             throw SimulationException.onlyInDemo();
         }
@@ -90,6 +108,7 @@ class SimulationRuns {
         requireAllowance(definition);
         StartedRun started = transaction.execute(status -> store(definition, key));
         if (!started.repeated()) {
+            metrics.requested(definition);
             log.atInfo().addKeyValue("simulationId", started.run().id()).addKeyValue("scenario", scenario)
                     .log("Simulation requested");
         }

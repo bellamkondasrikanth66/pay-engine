@@ -5,6 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import com.payengine.observability.Measurements;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,7 +21,7 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(properties = {"management.prometheus.metrics.export.enabled=true",
         "payengine.wallet-provisioning.enabled=false", "payengine.demo.enabled=false"})
 @AutoConfigureMockMvc
-@Import(TestInfrastructure.class)
+@Import({TestInfrastructure.class, Measurements.class})
 @ExtendWith(InDevelopmentWorkspace.class)
 public @interface IntegrationTest {
 }

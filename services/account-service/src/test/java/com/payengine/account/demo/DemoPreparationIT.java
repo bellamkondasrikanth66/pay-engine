@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.http.Fault;
+import com.payengine.observability.Measurements;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import com.payengine.workspace.Workspaces.State;
@@ -51,6 +52,9 @@ class DemoPreparationIT {
     @Autowired
     private WireMockServer server;
 
+    @Autowired
+    private Measurements measurements;
+
     private OtherServices others;
 
     @BeforeEach
@@ -62,11 +66,16 @@ class DemoPreparationIT {
 
     @Test
     void workspaceIsReadyWithAllOfItsRecords() {
+        long prepared = measurements.timed("payengine.demo.preparation", "outcome", "READY");
+        long customers = measurements.count("payengine.customers.created");
         UUID id = registry.launch(key()).id();
 
         assertThat(provisioner.prepareNext()).isTrue();
 
         assertThat(registry.get(id).status()).isEqualTo(DemoStatus.READY);
+        assertThat(measurements.timed("payengine.demo.preparation", "outcome", "READY")).isEqualTo(prepared + 1);
+        assertThat(measurements.count("payengine.customers.created")).isEqualTo(customers + 5);
+        assertThat(measurements.gauge("payengine.demo.workspaces.active", "state", "READY")).isEqualTo(1);
         assertThat(count("customers", id)).isEqualTo(5);
         assertThat(count("accounts", id)).isEqualTo(7);
         assertThat(others.requests("PUT", OtherServices.WORKSPACES, id)).as("registrations").isEqualTo(5);
@@ -141,6 +150,7 @@ class DemoPreparationIT {
 
     @Test
     void preparationIsGivenUpInTheEnd() {
+        long failed = measurements.timed("payengine.demo.preparation", "outcome", "FAILED");
         UUID id = registry.launch(key()).id();
         others.fail(OtherServices.DEPOSITS, aResponse().withStatus(503));
         jdbc.update("UPDATE demo_workspaces SET created_at = created_at - INTERVAL '3 minutes' WHERE id = ?", id);
@@ -149,6 +159,7 @@ class DemoPreparationIT {
 
         assertThat(registry.get(id).status()).isEqualTo(DemoStatus.FAILED);
         assertThat(error(id)).isEqualTo("LEDGER_HTTP_503");
+        assertThat(measurements.timed("payengine.demo.preparation", "outcome", "FAILED")).isEqualTo(failed + 1);
         assertThat(provisioner.prepareNext()).isFalse();
         assertThat(registry.replace(id).status()).as("the visitor can try again").isEqualTo(DemoStatus.PROVISIONING);
     }

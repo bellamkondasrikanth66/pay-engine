@@ -97,7 +97,22 @@ public class WalletRequests {
                 .update();
     }
 
+    /** Looks in all workspaces, and only at the small index of the requests that are not completed. */
+    Backlog backlog() {
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("""
+                SELECT count(*) AS pending, min(requested_at) AS oldest FROM wallet_requests
+                WHERE completed_at IS NULL
+                """).query((row, number) -> {
+                    OffsetDateTime oldest = row.getObject("oldest", OffsetDateTime.class);
+                    return new Backlog(row.getInt("pending"), oldest == null ? Duration.ZERO
+                            : Duration.between(oldest.toInstant(), Instant.now()));
+                }).single());
+    }
+
     private static OffsetDateTime utc(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
+    }
+
+    record Backlog(int pending, Duration oldestAge) {
     }
 }

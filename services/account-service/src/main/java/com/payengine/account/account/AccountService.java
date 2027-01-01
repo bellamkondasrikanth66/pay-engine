@@ -10,7 +10,10 @@ import com.payengine.account.customer.CustomerNotFoundException;
 import com.payengine.account.customer.CustomerRepository;
 import com.payengine.account.exception.ConstraintViolations;
 import com.payengine.account.wallet.WalletRequests;
+import com.payengine.observability.Committed;
 import com.payengine.workspace.access.DemoLimits;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,10 +48,12 @@ public class AccountService {
 
     private final int maxAccounts;
 
+    private final Counter created;
+
     public AccountService(AccountRepository accounts, CustomerRepository customers,
             AccountNumberGenerator accountNumbers, WalletRequests walletRequests,
             PlatformTransactionManager transactionManager, DemoLimits limits,
-            @Value("${payengine.demo.max-accounts}") int maxAccounts) {
+            @Value("${payengine.demo.max-accounts}") int maxAccounts, MeterRegistry meters) {
         this.accounts = accounts;
         this.customers = customers;
         this.accountNumbers = accountNumbers;
@@ -56,6 +61,7 @@ public class AccountService {
         this.transaction = new TransactionTemplate(transactionManager);
         this.limits = limits;
         this.maxAccounts = maxAccounts;
+        this.created = meters.counter("payengine.accounts.created");
     }
 
     /**
@@ -70,6 +76,8 @@ public class AccountService {
             String accountNumber = accountNumbers.generate();
             try {
                 AccountResponse account = transaction.execute(status -> insert(request, accountNumber));
+                // Opening the first accounts of a demo workspace is a part of a larger transaction.
+                Committed.count(created::increment);
                 log.atInfo()
                         .addKeyValue("accountId", account.id())
                         .addKeyValue("customerId", account.customerId())

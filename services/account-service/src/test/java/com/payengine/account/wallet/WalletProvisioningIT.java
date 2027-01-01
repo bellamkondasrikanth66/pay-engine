@@ -20,6 +20,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.payengine.account.IntegrationTest;
 import com.payengine.account.customer.Customer;
 import com.payengine.account.customer.CustomerRepository;
+import com.payengine.observability.Measurements;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,6 +79,9 @@ class WalletProvisioningIT {
 
     @Autowired
     private Workspaces workspaces;
+
+    @Autowired
+    private Measurements measurements;
 
     static Stream<ResponseDefinitionBuilder> answersThatConfirmNothing() {
         return Stream.of(
@@ -237,6 +241,7 @@ class WalletProvisioningIT {
     void accountIsNotCreatedIfItsWalletCannotBeRequested() throws Exception {
         UUID customer = customers.save(new Customer("Ada", "Lopez", UUID.randomUUID() + "@example.com")).getId();
         long before = count("accounts");
+        long counted = measurements.count("payengine.accounts.created");
         jdbc.execute("ALTER TABLE wallet_requests ADD CONSTRAINT ck_test CHECK (false)");
         try {
             mvc.perform(MockMvcRequestBuilders.post("/api/v1/accounts")
@@ -248,6 +253,33 @@ class WalletProvisioningIT {
         }
 
         assertThat(count("accounts")).isEqualTo(before);
+        assertThat(measurements.count("payengine.accounts.created")).isEqualTo(counted);
+    }
+
+    @Test
+    void measuresWhatIsWaitingAndEveryAttempt() throws Exception {
+        long created = measurements.count("payengine.accounts.created");
+        long opened = measurements.count("payengine.wallets.attempts", "outcome", "OPENED");
+        long postponed = measurements.count("payengine.wallets.attempts", "outcome", "POSTPONED");
+        assertThat(measurements.gauge("payengine.wallets.pending")).isZero();
+        assertThat(measurements.gauge("payengine.wallets.pending.age")).isZero();
+
+        UUID account = openAccount("test");
+        ledgerAnswers(account, aResponse().withStatus(503));
+        provisioner.provisionDueWallets();
+        jdbc.update("UPDATE wallet_requests SET requested_at = requested_at - interval '1 minute'");
+
+        assertThat(measurements.count("payengine.accounts.created")).isEqualTo(created + 1);
+        assertThat(measurements.count("payengine.wallets.attempts", "outcome", "POSTPONED")).isEqualTo(postponed + 1);
+        assertThat(measurements.gauge("payengine.wallets.pending")).isEqualTo(1);
+        assertThat(measurements.gauge("payengine.wallets.pending.age")).isBetween(60.0, 120.0);
+
+        makeDue(account);
+        ledgerAnswers(account, okJson(wallet(account)));
+        provisioner.provisionDueWallets();
+
+        assertThat(measurements.count("payengine.wallets.attempts", "outcome", "OPENED")).isEqualTo(opened + 1);
+        assertThat(measurements.gauge("payengine.wallets.pending")).isZero();
     }
 
     @Test

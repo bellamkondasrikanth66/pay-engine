@@ -33,14 +33,17 @@ class DemoCleaner {
 
     private final DemoProperties demo;
 
+    private final DemoMetrics metrics;
+
     DemoCleaner(DemoWorkspaces registry, DemoTasks tasks, DemoServices services, Workspaces workspaces,
-            DemoLabs labs, DemoProperties demo) {
+            DemoLabs labs, DemoProperties demo, DemoMetrics metrics) {
         this.registry = registry;
         this.tasks = tasks;
         this.services = services;
         this.workspaces = workspaces;
         this.labs = labs;
         this.demo = demo;
+        this.metrics = metrics;
     }
 
     void cleanUp() {
@@ -67,6 +70,7 @@ class DemoCleaner {
                     lab.ifPresent(this::purge);
                     purge(task.workspaceId());
                     tasks.removed(task);
+                    metrics.removed();
                     log.atInfo().addKeyValue("workspaceId", task.workspaceId()).log("Demo workspace removed");
                 }
             }
@@ -103,6 +107,7 @@ class DemoCleaner {
 
     private void postpone(DemoTask task, String error, Throwable cause) {
         tasks.removeAgain(task, demo.cleanupRetryDelay(), error);
+        metrics.removalPostponed();
         log.atWarn()
                 .addKeyValue("workspaceId", task.workspaceId())
                 .addKeyValue("reason", error)

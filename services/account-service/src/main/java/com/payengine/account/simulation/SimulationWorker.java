@@ -33,12 +33,15 @@ class SimulationWorker {
 
     private final SimulationProperties simulations;
 
+    private final SimulationMetrics metrics;
+
     SimulationWorker(SimulationTasks tasks, SimulationCatalog catalog, DemoLabs labs,
-            SimulationProperties simulations) {
+            SimulationProperties simulations, SimulationMetrics metrics) {
         this.tasks = tasks;
         this.catalog = catalog;
         this.labs = labs;
         this.simulations = simulations;
+        this.metrics = metrics;
     }
 
     /** @return false if no run is due */
@@ -112,6 +115,7 @@ class SimulationWorker {
 
     private void finish(SimulationTask task, SimulationStatus result, SimulationProblem problem) {
         if (tasks.finish(task, result, problem)) {
+            metrics.finished(catalog.get(task.scenario()).definition(), task, result);
             log.atInfo()
                     .addKeyValue("simulationId", task.id())
                     .addKeyValue("scenario", task.scenario())

@@ -1,6 +1,7 @@
 package com.payengine.account.simulation;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -11,6 +12,7 @@ import java.util.function.IntFunction;
 
 import com.payengine.account.demo.DemoCleanerAccess;
 import com.payengine.account.simulation.SimulationTestClient.Response;
+import com.payengine.observability.Measurements;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import com.payengine.workspace.Workspaces.State;
@@ -31,6 +33,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SimulationTest
 @Import(DemoCleanerAccess.class)
 class SimulationRunsIT {
+
+    private static final String REQUESTED = "payengine.simulations.requested";
+
+    private static final String REFUSED = "payengine.simulations.refused";
 
     private static final String PAYMENTS = "/api/v1/payments";
 
@@ -57,6 +63,9 @@ class SimulationRunsIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private Measurements measurements;
+
     private UUID visitor;
 
     @BeforeEach
@@ -66,12 +75,16 @@ class SimulationRunsIT {
 
     @Test
     void sameKeyStartsOneRunHoweverManyRequestsArrive() throws Exception {
+        long requested = measurements.count(REQUESTED, "scenario", "duplicate-payment", "execution", "LIVE");
+
         List<Response> answers = together(8, i -> lab.start(visitor, "duplicate-payment", "one-key"));
 
         assertThat(answers).extracting(Response::status).containsOnlyOnce(202).contains(200);
         assertThat(answers).extracting(answer -> answer.<String>get("$.id")).containsOnly(
                 answers.getFirst().<String>get("$.id"));
         assertThat(lab.read(visitor, RUNS).<Integer>get("$.totalElements")).isEqualTo(1);
+        assertThat(measurements.count(REQUESTED, "scenario", "duplicate-payment", "execution", "LIVE"))
+                .as("repetitions are not simulations").isEqualTo(requested + 1);
         lab.start(visitor, "payment-refund", "one-key").assertProblem(409, "IDEMPOTENCY_CONFLICT");
     }
 
@@ -117,6 +130,38 @@ class SimulationRunsIT {
 
         lab.start(visitor, "insufficient-balance").assertProblem(409, "DEMO_LIMIT_REACHED");
         assertThat(lab.read(visitor, "/api/v1/simulations").<Integer>get("$.usedRuns")).isEqualTo(20);
+    }
+
+    @Test
+    void refusalsAndResultsAreMeasuredSeparately() {
+        long unknown = measurements.count(REFUSED, "code", "SIMULATION_NOT_FOUND");
+        long limited = measurements.count(REFUSED, "code", "DEMO_LIMIT_REACHED");
+        String[] controlled = {"scenario", "lost-response", "execution", "CONTROLLED_FAILURE", "result"};
+        long passed = timed(controlled, "PASSED");
+        long inconclusive = timed(controlled, "INCONCLUSIVE");
+
+        lab.start(visitor, "a-name-that-a-visitor-chose").assertStatus(404);
+        services.usedPayments(100);
+        lab.start(visitor, "lost-response").assertStatus(409);
+        services.usedPayments(0);
+        lab.complete(visitor, "lost-response").assertResult("PASSED");
+
+        assertThat(measurements.count(REFUSED, "code", "SIMULATION_NOT_FOUND")).isEqualTo(unknown + 1);
+        assertThat(measurements.count(REFUSED, "code", "DEMO_LIMIT_REACHED")).isEqualTo(limited + 1);
+        assertThat(timed(controlled, "PASSED")).isEqualTo(passed + 1);
+        assertThat(timed(controlled, "INCONCLUSIVE")).isEqualTo(inconclusive);
+        assertThat(measurements.timed("payengine.simulations.duration", "scenario", "a-name-that-a-visitor-chose"))
+                .isZero();
+
+        double active = measurements.gauge("payengine.simulations.unfinished", "state", "ACTIVE");
+        lab.start(visitor, "lost-response").assertStatus(202);
+        assertThat(measurements.gauge("payengine.simulations.unfinished", "state", "ACTIVE")).isEqualTo(active + 1);
+    }
+
+    private long timed(String[] tags, String result) {
+        String[] all = Arrays.copyOf(tags, tags.length + 1);
+        all[tags.length] = result;
+        return measurements.timed("payengine.simulations.duration", all);
     }
 
     @Test
