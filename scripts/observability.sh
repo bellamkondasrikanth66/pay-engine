@@ -59,6 +59,8 @@ case "${1:-}" in
         run loki -config.file=/etc/loki/loki.yml -verify-config -log.level=error
         run tempo -config.file=/etc/tempo/tempo.yml -config.verify=true
         run alloy validate /etc/alloy/config.alloy
+        run -v "$PWD/infrastructure:/repo/infrastructure:ro" -v "$PWD/docs:/repo/docs:ro" --entrypoint python \
+            alert-receiver /repo/infrastructure/observability/tests/check_definitions.py
         echo "All files are valid"
         ;;
     *) usage ;;
