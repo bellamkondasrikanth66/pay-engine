@@ -180,10 +180,11 @@ for (const width of [1920, 1440, 1280, 1024, 768, 390, 320]) {
     expect(picture.width / picture.height).toBeCloseTo(natural.width / natural.height, 2);
     expect(await cutOffBy(image)).toEqual([]);
 
-    // The content has the same margin on both sides, and the picture ends where the content ends. A scrollbar that
-    // takes space, as on Linux and Windows, does not belong to the page.
+    // The content has the same margin on both sides, and the picture ends where the content ends. The page keeps room
+    // for a scrollbar, which has a width on Linux and Windows.
     const right = picture.x + picture.width;
-    const available = await page.evaluate(() => document.documentElement.clientWidth);
+    const available = (await box(page.locator('body'))).width;
+    expect(width - available).toBeLessThanOrEqual(17);
     expect(text.x).toBeCloseTo(available - right, 0);
     expect(features.x).toBeCloseTo(text.x, 0);
     expect(features.x + features.width).toBeCloseTo(right, 0);
