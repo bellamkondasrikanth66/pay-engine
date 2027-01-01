@@ -121,6 +121,7 @@ jobs:
         env:
           SUITE: ${{ matrix.suite }}
           PROCESSOR: ${{ matrix.processor }}
+          SHOW_MEASUREMENTS: "true"
         run: |
           ./scripts/ci/explain.sh "$SUITE on $PROCESSOR" ./scripts/test-deployment.sh "$SUITE"
           docker image inspect --format '{{.Os}}/{{.Architecture}}' "$(docker ps --quiet --filter label=com.docker.compose.service=payment-service | head -1 | xargs docker inspect --format '{{.Image}}')" |
