@@ -50,10 +50,11 @@ if [ "${2:-}" != --yes ]; then
     exit 0
 fi
 
+# "--volumes" means the empty volumes without a name that the images of Kafka and PostgreSQL create.
 # shellcheck disable=SC2086
 {
     [ -z "${containers// /}" ] || docker stop --time 60 $containers > /dev/null
-    [ -z "${containers// /}" ] || docker rm $containers > /dev/null
+    [ -z "${containers// /}" ] || docker rm --volumes $containers > /dev/null
     [ -z "${networks// /}" ] || docker network rm $networks > /dev/null
     [ -z "${volumes// /}" ] || docker volume rm $volumes > /dev/null
 }
