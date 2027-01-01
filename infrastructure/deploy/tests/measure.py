@@ -5,6 +5,7 @@
 
 It restarts the whole deployment, so it only accepts a project whose name ends with "-test". Memory is what
 "docker stats" shows: the memory of a container without the files that Linux merely keeps because there is room.
+It does not contain what was moved to the swap file, which is therefore in the result as well.
 """
 import json
 import re
@@ -80,6 +81,12 @@ def java():
     return found
 
 
+def swapped():
+    """Memory of each container that is not in the other values, because it is on the disk."""
+    return {name: int(run("docker", "exec", one["Id"], "cat", "/sys/fs/cgroup/memory.swap.current").stdout) // 1048576
+            for name, one in containers().items() if one["State"]["Running"]}
+
+
 def behave(visitor, until):
     """Looks at the overview every five seconds, and pays every fifteen."""
     accounts = sorted(visitor.balances().items(), key=lambda one: -one[1])
@@ -121,6 +128,8 @@ def main():
             result["visitors_%d" % count]["database_connections"] = number(
                 "postgres", "SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND datname LIKE '%_db'")
         result["java_after_10_visitors"] = java()
+        result["swapped_mib"] = swapped()
+        print("Swapped: %d MiB" % sum(result["swapped_mib"].values()), flush=True)
     finally:
         for one in visitors:
             one.exit()
