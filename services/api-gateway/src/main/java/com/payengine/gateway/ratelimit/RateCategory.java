@@ -10,6 +10,9 @@ public enum RateCategory {
     RECONCILIATION_ANALYTICS,
     NOTIFICATION_READ,
     NOTIFICATION_UPDATE,
+    SIMULATION_START,
+    /** A page asks about a running simulation once per second. */
+    SIMULATION_READ,
     /** Requests about the session itself. */
     DEMO_SESSION,
     /** New workspaces for one address. */

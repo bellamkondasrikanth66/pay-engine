@@ -181,7 +181,7 @@ class PaymentForwardingIT {
                 "Proxy-Authorization", "Basic x", "X-Operator", "admin", "X-Operator-Name",
                 "admin", "X-User-Id", "1", "X-Account-Id", "2", "X-Client-Id", "3", "X-Forwarded-For", "127.0.0.1",
                 "X-Forwarded-Host", "localhost", "X-Real-IP", "127.0.0.1", "Forwarded", "for=127.0.0.1",
-                "X-Invented", "anything");
+                "X-Controlled-Failure", "LEDGER_UNAVAILABLE", "X-Invented", "anything");
 
         assertThat(downstream.payment().findAll(anyRequestedFor(anyUrl()))).singleElement().satisfies(request -> {
             assertThat(request.getHeaders().keys()).map(String::toLowerCase).containsExactlyInAnyOrder("host",

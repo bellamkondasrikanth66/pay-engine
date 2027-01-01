@@ -105,6 +105,8 @@ payengine:
       reconciliation-analytics: {requests: 30, per: 1m, burst: 10}
       notification-read: {requests: 120, per: 1m, burst: 30}
       notification-update: {requests: 60, per: 1m, burst: 20}
+      simulation-start: {requests: 10, per: 1m, burst: 3}
+      simulation-read: {requests: 120, per: 1m, burst: 30}
       demo-session: {requests: 180, per: 1m, burst: 60}
       demo-launch: {requests: "${DEMO_LAUNCHES_PER_HOUR:5}", per: 1h, burst: "${DEMO_LAUNCHES_PER_HOUR:5}"}
       demo-reset: {requests: "${DEMO_RESETS_PER_HOUR:3}", per: 1h, burst: "${DEMO_RESETS_PER_HOUR:3}"}

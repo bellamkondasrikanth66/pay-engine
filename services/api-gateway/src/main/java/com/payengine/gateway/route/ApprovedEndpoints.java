@@ -18,6 +18,8 @@ import static com.payengine.gateway.ratelimit.RateCategory.NOTIFICATION_UPDATE;
 import static com.payengine.gateway.ratelimit.RateCategory.PAYMENT_CREATION;
 import static com.payengine.gateway.ratelimit.RateCategory.RECONCILIATION_ANALYTICS;
 import static com.payengine.gateway.ratelimit.RateCategory.REFUND_CREATION;
+import static com.payengine.gateway.ratelimit.RateCategory.SIMULATION_READ;
+import static com.payengine.gateway.ratelimit.RateCategory.SIMULATION_START;
 import static com.payengine.gateway.route.DownstreamService.ACCOUNT;
 import static com.payengine.gateway.route.DownstreamService.FRAUD;
 import static com.payengine.gateway.route.DownstreamService.LEDGER;
@@ -40,6 +42,13 @@ public final class ApprovedEndpoints {
             create("/api/v1/accounts", ACCOUNT, ACCOUNT_CREATION),
             read("/api/v1/accounts", ACCOUNT, GENERAL_READ),
             read("/api/v1/accounts/{id}", ACCOUNT, GENERAL_READ),
+
+            read("/api/v1/simulations", ACCOUNT, SIMULATION_READ),
+            read("/api/v1/simulations/{scenario}", ACCOUNT, SIMULATION_READ),
+            read("/api/v1/simulations/{scenario}/recording", ACCOUNT, SIMULATION_READ),
+            create("/api/v1/simulations/{scenario}/runs", ACCOUNT, SIMULATION_START),
+            read("/api/v1/simulation-runs", ACCOUNT, SIMULATION_READ),
+            read("/api/v1/simulation-runs/{id}", ACCOUNT, SIMULATION_READ),
 
             create("/api/v1/payments", PAYMENT, PAYMENT_CREATION),
             read("/api/v1/payments", PAYMENT, GENERAL_READ),

@@ -9,16 +9,19 @@ import org.springframework.http.HttpMethod;
 /**
  * One operation that clients may use.
  *
- * @param path in which {@code {id}} stands for a UUID and for nothing else
+ * @param path in which {@code {id}} stands for a UUID and {@code {scenario}} for words with hyphens, and for
+ *             nothing else
  */
 public record ApprovedEndpoint(HttpMethod method, String path, DownstreamService service, RateCategory category,
         Pattern pattern) {
 
     private static final String UUID = "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
 
+    private static final String SCENARIO = "[a-z]{1,20}(-[a-z]{1,20}){0,3}";
+
     static ApprovedEndpoint of(HttpMethod method, String path, DownstreamService service, RateCategory category) {
         return new ApprovedEndpoint(method, path, service, category,
-                Pattern.compile(path.replace(".", "\\.").replace("{id}", UUID)));
+                Pattern.compile(path.replace(".", "\\.").replace("{id}", UUID).replace("{scenario}", SCENARIO)));
     }
 
     /**
@@ -40,7 +43,10 @@ public record ApprovedEndpoint(HttpMethod method, String path, DownstreamService
 
     /** Whether the service recognises a repeated request by its idempotency key. */
     public boolean isIdempotent() {
-        return category == RateCategory.PAYMENT_CREATION || category == RateCategory.REFUND_CREATION;
+        return switch (category) {
+            case PAYMENT_CREATION, REFUND_CREATION, SIMULATION_START -> true;
+            default -> false;
+        };
     }
 
     @Override

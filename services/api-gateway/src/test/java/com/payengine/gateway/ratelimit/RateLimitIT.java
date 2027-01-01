@@ -59,7 +59,8 @@ class RateLimitIT {
     @ParameterizedTest
     @CsvSource({"GENERAL_READ, 120, 30", "ACCOUNT_CREATION, 20, 5", "PAYMENT_CREATION, 30, 10",
             "REFUND_CREATION, 10, 3", "FRAUD_ANALYTICS, 60, 15", "RECONCILIATION_ANALYTICS, 30, 10",
-            "NOTIFICATION_READ, 120, 30", "NOTIFICATION_UPDATE, 60, 20"})
+            "NOTIFICATION_READ, 120, 30", "NOTIFICATION_UPDATE, 60, 20",
+            "SIMULATION_START, 10, 3", "SIMULATION_READ, 120, 30"})
     void quotaIsPerMinuteAndNotPerSecond(RateCategory category, int perMinute, int burst) {
         Response first = request(category);
 
@@ -202,7 +203,7 @@ class RateLimitIT {
     private static Response request(RateCategory category) {
         ApprovedEndpoint endpoint = ApprovedEndpoints.ALL.stream()
                 .filter(candidate -> candidate.category() == category).findFirst().orElseThrow();
-        String path = endpoint.path().replace("{id}", ID);
+        String path = endpoint.path().replace("{id}", ID).replace("{scenario}", "lost-response");
         return endpoint.acceptsBody() ? gateway.post(path, "{}") : gateway.send(endpoint.method().name(), path, null);
     }
 }

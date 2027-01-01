@@ -51,7 +51,7 @@ class RoutingIT {
     @ParameterizedTest
     @FieldSource("APPROVED")
     void approvedEndpointReachesItsServiceUnchanged(ApprovedEndpoint endpoint) {
-        String path = endpoint.path().replace("{id}", ID);
+        String path = endpoint.path().replace("{id}", ID).replace("{scenario}", "lost-response");
         String body = endpoint.acceptsBody() ? "{\"a\": 1}" : null;
 
         Response response = body == null ? gateway.send(endpoint.method().name(), path, null)
@@ -88,6 +88,9 @@ class RoutingIT {
             GET,   /internal/v1/ledger/verification/transactions
             GET,   /internal/v1/ledger/verification/integrity
             GET,   /internal/v1/payments/verification
+            GET,   /internal/v1/payments/verification/ID/events
+            GET,   /internal/v1/demo-allowance
+            PUT,   /internal/v1/demo-allowance/simulations/ID
             POST,  /internal/v1/fraud/assessments
             POST,  /api/v1/ledger/deposits
             POST,  /api/v1/ledger/transfers

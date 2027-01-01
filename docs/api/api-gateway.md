@@ -24,6 +24,12 @@ that a service adds later.
 | `POST`  | `/api/v1/accounts`                       | Account        | `ACCOUNT_CREATION`         |
 | `GET`   | `/api/v1/accounts`                       | Account        | `GENERAL_READ`             |
 | `GET`   | `/api/v1/accounts/{id}`                  | Account        | `GENERAL_READ`             |
+| `GET`   | `/api/v1/simulations`                    | Account        | `SIMULATION_READ`          |
+| `GET`   | `/api/v1/simulations/{scenario}`         | Account        | `SIMULATION_READ`          |
+| `GET`   | `/api/v1/simulations/{scenario}/recording` | Account      | `SIMULATION_READ`          |
+| `POST`  | `/api/v1/simulations/{scenario}/runs`    | Account        | `SIMULATION_START`         |
+| `GET`   | `/api/v1/simulation-runs`                | Account        | `SIMULATION_READ`          |
+| `GET`   | `/api/v1/simulation-runs/{id}`           | Account        | `SIMULATION_READ`          |
 | `POST`  | `/api/v1/payments`                       | Payment        | `PAYMENT_CREATION`         |
 | `GET`   | `/api/v1/payments`                       | Payment        | `GENERAL_READ`             |
 | `GET`   | `/api/v1/payments/summary`               | Payment        | `GENERAL_READ`             |
@@ -47,7 +53,7 @@ that a service adds later.
 | `PATCH` | `/api/v1/notifications/{id}/read`        | Notification   | `NOTIFICATION_UPDATE`      |
 | `GET`   | `/api/v1/reconciliation/summary`         | Reconciliation | `RECONCILIATION_ANALYTICS` |
 
-`{id}` must be a UUID. Query parameters reach the service unchanged. The guides of the
+`{id}` must be a UUID, and `{scenario}` the name of a [simulation](simulations.md) such as `duplicate-payment`. Query parameters reach the service unchanged. The guides of the
 [account](account-service.md), [payment](payment-service.md), [ledger](ledger-service.md),
 [fraud](fraud-service.md), [notification](notification-service.md) and
 [reconciliation](reconciliation-service.md) services describe them.
@@ -128,6 +134,8 @@ Each visitor has a separate quota for each category. Without a session, and for 
 | `RECONCILIATION_ANALYTICS` | 30         | 10      | Reconciliation summary                 |
 | `NOTIFICATION_READ`        | 120        | 30      | Notifications                          |
 | `NOTIFICATION_UPDATE`      | 60         | 20      | Marking notifications as read          |
+| `SIMULATION_START`         | 10         | 3       | New simulation runs                    |
+| `SIMULATION_READ`          | 120        | 30      | Simulations and their runs             |
 | `DEMO_SESSION`             | 180        | 60      | Requests about the session itself      |
 | `DEMO_LAUNCH`              | 5 per hour | 5       | New demo workspaces                    |
 | `DEMO_RESET`               | 3 per hour | 3       | Resets of a demo                       |
