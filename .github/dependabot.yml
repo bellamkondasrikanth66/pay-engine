@@ -1,0 +1,74 @@
+# Suggests updates as pull requests, once a month and grouped. Nothing is ever merged by itself.
+# docs/cicd/security-scanning.md#updates says how they are examined.
+#
+# New main versions are not suggested, because they need a decision: Spring Boot and Spring Cloud belong together,
+# and a new PostgreSQL cannot read the files of an older one. Security updates are not affected by that.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: {interval: monthly}
+    # A version that was published by an attacker is usually discovered within days.
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 3
+    commit-message: {prefix: chore}
+    groups:
+      spring:
+        patterns: ["org.springframework*", "io.micrometer*"]
+      java:
+        patterns: ["*"]
+        exclude-patterns: ["org.springframework*", "io.micrometer*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 2
+    commit-message: {prefix: chore}
+    groups:
+      frontend:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Base images, with their checksums
+  - package-ecosystem: docker
+    directory: /infrastructure/docker
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 2
+    commit-message: {prefix: chore}
+    groups:
+      base-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # PostgreSQL, Kafka, Redis and the monitoring
+  - package-ecosystem: docker-compose
+    directories: [/, /infrastructure/observability]
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 2
+    commit-message: {prefix: chore}
+    groups:
+      infrastructure:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    open-pull-requests-limit: 1
+    commit-message: {prefix: ci}
+    groups:
+      actions:
+        patterns: ["*"]
