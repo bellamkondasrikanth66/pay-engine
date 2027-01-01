@@ -10,6 +10,6 @@ export async function start(page: Page, scenario: string) {
 }
 
 export const seesResult = (page: Page) =>
-  expect(page.getByRole('region', { name: 'Run' }).getByText('Passed', { exact: true })).toBeVisible({
+  expect(page.getByRole('region', { name: 'Result' }).getByText('Passed', { exact: true })).toBeVisible({
     timeout: 60_000,
   });

@@ -1,7 +1,7 @@
 import { open, PAGES } from './support/pages';
 import { expect, test } from './support/test';
 
-const WIDTHS = [1920, 1440, 1280, 768, 390, 360];
+const WIDTHS = [1920, 1440, 1366, 1280, 1024, 768, 430, 390, 375, 360, 320];
 
 for (const width of WIDTHS) {
   test(`everything fits into ${width} pixels`, async ({ page }) => {
@@ -17,7 +17,8 @@ for (const width of WIDTHS) {
         const amounts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         while (amounts.nextNode()) {
           const text = amounts.currentNode;
-          if (!/\$[\d,]+\.\d{2}/.test(text.textContent ?? '')) {
+          const spoken = text.parentElement?.closest('.sr-only');
+          if (spoken || !/\$[\d,]+\.\d{2}/.test(text.textContent ?? '')) {
             continue;
           }
           const range = document.createRange();
