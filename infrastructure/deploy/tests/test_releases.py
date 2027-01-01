@@ -382,6 +382,11 @@ class Releases(unittest.TestCase):
         tool("release", "prepare", OUTPUT / ("payengine-%s.tar.gz" % REPAIRED), home=home)
         files = home / "releases" / REPAIRED / "files"
         environment = {**os.environ, "DEPLOY_HOME": str(home)}
+        refused = run(files / "scripts/backup.sh", "restore", place, check=False, env=environment)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("is missing or empty", refused.stdout + refused.stderr)
+        self.assertFalse((home / "restore-in-progress").exists())
+        run(files / "scripts/deploy-local.sh", "init", env=environment)
         # The programs of this repository do not know the additional migrations of the test releases.
         self.assertIn("payment_db of the backup has version 15", tool("backup", "restore", place, home=home, expect=1)[0])
 
@@ -437,12 +442,16 @@ class Restored(unittest.TestCase):
         # The payments after the backup are the loss that a backup always has. None of them is lost in between.
         self.assertEqual(paid[:len(remembered)], remembered)
         states = dict(sql("payment_db", "SELECT id, status FROM payments"))
-        self.assertEqual({states[one[2]] for one in remembered}, {"COMPLETED"})
-        report("%d payments from before the backup are complete, %d from after it do not exist here" % (len(remembered), len(lost)))
+        # The fraud rules hold some of many payments in a short time.
+        self.assertLessEqual({states[one[2]] for one in remembered}, {"COMPLETED", "FRAUD_REVIEW"})
+        completed = [one[2] for one in remembered if states[one[2]] == "COMPLETED"]
+        self.assertTrue(completed)
+        report("%d payments from before the backup exist, of which %d are completed. %d from after it do not exist here" % (
+            len(remembered), len(completed), len(lost)))
 
         # The notification service was stopped, and Kafka is new. Its events come from the databases again.
         wait_until(lambda: number("notification_db", "SELECT count(DISTINCT payment_id) FROM notifications WHERE payment_id IN ('%s')"
-                                  % "','".join(one[2] for one in remembered)) == len(remembered), 120, "Every notification")
+                                  % "','".join(completed)) == len(completed), 120, "Every notification")
         self.assertEqual(number("notification_db", """SELECT count(*) FROM (SELECT 1 FROM notifications
             GROUP BY payment_id, refund_id, account_id, notification_type, channel HAVING count(*) > 1) x"""), 0)
         report("Each of them has its notification, and none has the same one twice")

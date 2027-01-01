@@ -390,6 +390,8 @@ def restore(arguments):
         compose("up", "--detach", "--wait", "postgres")
         compose("run", "--rm", "--no-deps", "postgres-init")
         postgres = container("postgres")
+        # If this program was killed, its last command may still be working.
+        psql(postgres, "postgres", "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE application_name = 'pg_restore'")
         for database in DATABASES:
             # Each one is complete or empty, so an interrupted restoration continues where it ended.
             if int(psql(postgres, database, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")[0][0]):
