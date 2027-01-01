@@ -202,17 +202,9 @@ The gateway never creates an `Idempotency-Key`. Without one, the payment service
 
 ## Health and metrics
 
-`/actuator/health` tells whether the gateway runs, and `/actuator/health/readiness` whether it can
-forward requests, which needs Redis. The state of the services does not count. These metrics are at
-`/actuator/metrics/{name}`, counted since the gateway started. Only a developer on the same computer can read them, with
-`LOCAL_DEVELOPMENT_ACCESS=true`:
+`/actuator/health/liveness` tells whether the gateway runs, and `/actuator/health/readiness` whether it can forward
+requests, which needs Redis. The state of the services does not count.
 
-| Name                                    | Tags                 | Counts                                      |
-| --------------------------------------- | -------------------- | ------------------------------------------- |
-| `payengine.gateway.requests`            | `category`, `status` | All requests, and how long they took        |
-| `payengine.gateway.rate.limited`        | `category`           | Requests that were refused with `429`       |
-| `payengine.gateway.redis.failures`      |                      | Requests refused because Redis did not answer |
-| `payengine.gateway.downstream.failures` | `target`, `reason`   | Requests without an answer: `TIMEOUT`, `UNAVAILABLE`, `CONNECTION_LOST` or `CIRCUIT_OPEN` |
-| `payengine.gateway.circuit.opened`      | `target`             | How often requests to a service were suspended |
-
-No tag contains an ID, an address or a path.
+Only a developer on the same computer, with `LOCAL_DEVELOPMENT_ACCESS=true`, and
+[Prometheus with its token](../adr/036-protected-metrics.md) can read the metrics. They are described in
+[Metrics](../observability/metrics.md#gateway-visitors-and-simulations). No label contains an ID, an address or a path.

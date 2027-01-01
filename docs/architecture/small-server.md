@@ -4,6 +4,9 @@ PayEngine should later fit on an inexpensive server that it shares with other pr
 the [conditions for one](security.md#before-a-public-deployment) come first. This page contains what was measured and
 what it says about the size of a server.
 
+**Newer measurements** with defined workloads, with monitoring and for more server sizes are in
+[Benchmark results](../performance/benchmark-results.md) and [Resource sizing](../observability/resource-sizing.md).
+
 ## Measurements
 
 Measured on December 31, 2026 with a new installation on a computer with macOS, an ARM processor and 8 GB. Every visitor
@@ -32,7 +35,8 @@ launched a demo and then sent 25 requests within some seconds, 5 of them payment
 - **The computer was short of memory** during the measurement, because Docker and other programs used it as well. The
   times are what this computer needed, and not what a server will need. A single launch took 2 to 6 seconds.
 - **3 of the 250 requests of the last step got `503 RATE_LIMITER_UNAVAILABLE`,** because Redis did not answer within
-  half a second. The gateway did not process them, as intended.
+  half a second. The gateway did not process them, as intended. This did not happen again in
+  [1,749 requests of the same kind](../performance/benchmark-results.md#answers-with-503-while-redis-was-slow).
 - **The frontend** is a set of static files of 2.3 MB. Any web server can deliver it. Node.js is only needed to build
   it.
 
@@ -69,8 +73,9 @@ events after seven days.
 | 8 GB   | **The smallest reasonable size.** About 4 GB remain for the system and other projects                       |
 | 12 GB  | Comfortable, also with several other projects                                                               |
 
-This follows from the measured memory. It has not been tried on any server, and processors were not examined: on a small
-one, launches and several visitors at once will be slower.
+This follows from the measured memory. It has not been tried on any server. On a small one, launches and several visitors
+at once will be slower. [Resource sizing](../observability/resource-sizing.md#which-server) has the budget in detail, also
+with monitoring and four other applications.
 
 **ARM servers are possible.** Everything above ran natively on ARM: Java, and the images of PostgreSQL, Kafka and Redis,
 which exist for both `arm64` and `amd64`. Linux on ARM was only tested inside these containers.

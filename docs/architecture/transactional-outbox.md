@@ -29,6 +29,7 @@ module knows nothing about payments or the ledger.
 | `event_type`, `schema_version`, `payload` | The content. See [the contracts](kafka-event-contracts.md) |
 | `topic`, `partition_key`                | Where it is published                                       |
 | `correlation_id`, `occurred_at`         | The request that caused it, and when it happened            |
+| `trace_parent`                          | The trace of that request, if it was recorded. See [Tracing](../observability/distributed-tracing.md) |
 | `status`                                | `PENDING`, `PUBLISHED` or `FAILED`                          |
 | `attempt_count`, `next_attempt_at`, `last_error` | Retries                                            |
 | `lease_owner`, `lease_expires_at`       | Which publisher is sending it, and until when               |
@@ -113,20 +114,10 @@ The ledger service has the same settings with the prefix `LEDGER_OUTBOX_`.
 
 ## Metrics
 
-Available from each service at `/actuator/metrics/{name}`:
-
-| Name                          | Meaning                                                  |
-| ----------------------------- | -------------------------------------------------------- |
-| `payengine.outbox.pending`    | Events waiting to be published                           |
-| `payengine.outbox.oldest.age` | Age of the oldest unpublished event                      |
-| `payengine.outbox.failed`     | Events that need an operator                             |
-| `payengine.outbox.published`  | Events acknowledged by Kafka since the service started   |
-| `payengine.outbox.failures`   | Attempts that were not acknowledged                      |
-| `payengine.outbox.retries`    | Attempts after the first one                             |
-
-```bash
-curl -s http://localhost:8082/actuator/metrics/payengine.outbox.pending
-```
+The number of waiting events, the age of the oldest one and the results of publication are
+[measured](../observability/metrics.md#events), and
+[alerts](../observability/troubleshooting.md#eventsnotpublished) watch them. The values come from the database every
+15 seconds, and never while somebody reads the metrics.
 
 A growing age is the best sign of a problem. The number of pending events also rises briefly
 during normal load.

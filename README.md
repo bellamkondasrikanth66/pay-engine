@@ -77,7 +77,10 @@ and proves its result with the ledger.
 | Simulation Lab with ten scenarios, timelines and verified results | Implemented |
 | Diagrams of each scenario from recorded evidence, with a visual replay | Implemented |
 | Controlled failures of single simulated payments, and recorded demonstrations | Implemented |
-| Dashboards, tracing, CI/CD and deployment                 | Planned     |
+| Metrics, traces and structured logs of all services, without secrets or IDs as labels | Implemented |
+| Optional monitoring stack with six Grafana dashboards and tested alerting rules | Implemented |
+| Load tests in an isolated environment, with proof that all money is right | Implemented |
+| CI/CD and deployment                                      | Planned     |
 
 Demo visitors are anonymous. A session separates them from each other, but there are no user accounts. Operator
 functions are off by default and work only on the same computer, with
@@ -100,10 +103,9 @@ development workspace to every program on your computer, so run it on your own m
   in a query shows too little instead of too much.
 - **Independent verification:** what services claim is compared with each other, and a
   problem is reported instead of hidden or repaired silently.
-- **Observability:** a payment can be traced across every service it touches.
+- **Observability:** a payment can be traced across every service it touches, and nothing depends on the monitoring.
 
-All except the last are implemented for the services that exist today. Complete tracing is a
-goal for a later phase.
+All of them are implemented.
 
 ## Architecture
 
@@ -164,6 +166,17 @@ Further reading:
 - [Transactional outbox](docs/architecture/transactional-outbox.md)
 - [Kafka event contracts](docs/architecture/kafka-event-contracts.md)
 - [Event delivery guarantees](docs/architecture/event-delivery-guarantees.md)
+- [Observability](docs/observability/overview.md)
+- [Metrics](docs/observability/metrics.md)
+- [Grafana dashboards](docs/observability/grafana-dashboards.md)
+- [Distributed tracing](docs/observability/distributed-tracing.md)
+- [Centralized logging](docs/observability/centralized-logging.md)
+- [Alerting](docs/observability/alerting.md)
+- [Troubleshooting alerts](docs/observability/troubleshooting.md)
+- [Resource sizing](docs/observability/resource-sizing.md)
+- [Performance tests](docs/performance/methodology.md)
+- [Benchmark results](docs/performance/benchmark-results.md)
+- [Financial verification](docs/performance/financial-verification.md)
 - [Frontend architecture](docs/frontend/frontend-architecture.md)
 - [Design system](docs/frontend/design-system.md)
 - [Frontend API integration](docs/frontend/api-integration.md)
@@ -221,6 +234,9 @@ Further reading:
 - [ADR 032: Limits for demo visitors](docs/adr/032-demo-limits.md)
 - [ADR 033: Simulation Lab](docs/adr/033-simulation-lab.md)
 - [ADR 034: Controlled failures](docs/adr/034-controlled-failures.md)
+- [ADR 035: Optional observability](docs/adr/035-optional-observability.md)
+- [ADR 036: Protected metrics](docs/adr/036-protected-metrics.md)
+- [ADR 037: Linked traces for asynchronous work](docs/adr/037-linked-traces.md)
 
 ## Services
 
@@ -248,15 +264,14 @@ The [frontend](frontend/README.md) uses port 5173.
 | Frontend       | React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts |
 | Infrastructure | PostgreSQL 18, Apache Kafka 4.4 in KRaft mode, Redis 8.2, Docker Compose |
 | Testing        | JUnit, Mockito, Testcontainers, WireMock, JSON Schema validation, Vitest, Testing Library, Playwright |
-| Metrics        | Spring Boot Actuator, Micrometer                                        |
+| Observability  | Spring Boot Actuator, Micrometer, OpenTelemetry, Prometheus, Alertmanager, Grafana, Tempo, Loki, Alloy |
+| Performance    | k6, Python                                                              |
 | Build          | Maven 3.10.3 through the Maven Wrapper                                  |
 
 **Planned:**
 
 | Area           | Technologies                                                          |
 | -------------- | --------------------------------------------------------------------- |
-| Testing        | REST Assured, k6                                                      |
-| Observability  | Prometheus, Grafana, OpenTelemetry, Zipkin                |
 | Delivery       | GitHub Actions, AWS                                                   |
 
 ## Getting started
@@ -424,6 +439,19 @@ docker compose stop kafka
 docker compose start kafka
 ```
 
+### Watch it work
+
+Optional, in containers of their own:
+
+```bash
+./scripts/observability.sh start        # Prometheus, Alertmanager and Grafana
+./scripts/observability.sh start full   # also traces and logs
+```
+
+Open Grafana at <http://localhost:3000>. The login is `GRAFANA_USER` and `GRAFANA_PASSWORD` in `.env`. For traces and
+logs, start the services with `SPRING_PROFILES_ACTIVE=observability`. See
+[Observability](docs/observability/overview.md).
+
 ### Use less memory
 
 `spring-boot:run` keeps a Maven process for every service. On a computer with little memory,
@@ -490,6 +518,9 @@ The frontend has [tests of its own](docs/frontend/testing.md):
 | `npm run e2e`, in `frontend/`                               | Browser tests without a backend      |
 | `./scripts/test-frontend-with-services.sh`                  | Browser tests with all services, in a temporary environment |
 
+The [performance tests](docs/performance/methodology.md) are not part of any build. They start a second, isolated
+PayEngine with its own databases.
+
 #### Tests never touch the development data
 
 This holds for Maven, for a single test in an IDE and for a shell in which `.env` is loaded:
@@ -514,6 +545,8 @@ configuration or variable is needed. See
 | `404 ENDPOINT_NOT_AVAILABLE`                  | The endpoint is not [approved](docs/api/api-gateway.md#approved-endpoints) for clients, or an ID is not a UUID. |
 | `429 RATE_LIMIT_EXCEEDED`                     | Wait for the seconds in `Retry-After`.                                      |
 | `Unable to load ...MacOSDnsServerAddressStreamProvider` in the gateway's log | Harmless. The gateway uses the name resolution of the operating system instead. |
+| Grafana shows no data at all                  | `METRICS_TOKEN` was added after the services were started. Load `.env` and start them again. |
+| No traces or logs in Grafana                  | The services run without `SPRING_PROFILES_ACTIVE=observability`, or only the profile `monitoring` was started. |
 | `401 SESSION_REQUIRED` with `curl`            | Add the header `X-Development-Access: true`, or [launch a demo](docs/api/demo-sessions.md#try-it). |
 | `503 SESSION_STORE_UNAVAILABLE`               | As for `RATE_LIMITER_UNAVAILABLE`. After an update, recreate Redis as in step 2. |
 | `503 DEMO_CAPACITY_REACHED`                   | All demo workspaces are in use. They end after 30 minutes without activity. |
@@ -550,11 +583,14 @@ pay-engine/
 │   ├── api/            API guides
 │   ├── architecture/   System and service documentation
 │   ├── database/       Database documentation
-│   └── frontend/       Design, architecture and tests of the frontend
+│   ├── frontend/       Design, architecture and tests of the frontend
+│   ├── observability/  Metrics, traces, logs, alerts and runbooks
+│   └── performance/    Load tests and their results
 ├── frontend/           Web application
-├── infrastructure/     Database, topic and Redis start scripts, settings for a server
-├── libs/               Shared technical code: workspaces, transactional outbox, operator access, test isolation
-├── scripts/            Local setup, demo data, dead-letter replay, test evidence and environment
+├── infrastructure/     Database, topic and Redis start scripts, monitoring, settings for a server
+├── libs/               Shared technical code: workspaces, transactional outbox, observability, operator access, test isolation
+├── performance/        Load tests in an isolated environment
+├── scripts/            Local setup, monitoring, demo data, dead-letter replay, test evidence and environment
 ├── services/           One Maven module per service
 ├── docker-compose.yml  Local PostgreSQL, Kafka and Redis
 ├── .env.example        Supported environment variables
@@ -578,5 +614,5 @@ pay-engine/
 | 9.1   | Refined dashboard and secure interactive demo       | Complete |
 | 10    | Interactive Simulation Lab                          | Complete |
 | 10.1  | Simulation diagrams and visual replay               | Complete |
-| 11    | Monitoring, tracing and performance testing         | Planned  |
+| 11    | Monitoring, tracing and performance testing         | Complete |
 | 12    | CI/CD, deployment and final documentation           | Planned  |

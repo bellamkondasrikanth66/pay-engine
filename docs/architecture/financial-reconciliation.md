@@ -362,23 +362,10 @@ An event that cannot be processed goes to a
 
 ## Metrics
 
-Available at `http://localhost:8086/actuator/metrics/{name}`, counted since the start of the
-service:
-
-| Name                                             | Tags               | Meaning                               |
-| ------------------------------------------------ | ------------------ | ------------------------------------- |
-| `payengine.reconciliation.runs`                  | `type`, `status`   | Finished runs and their duration      |
-| `payengine.reconciliation.records.examined`      | `source`           | Records that runs compared            |
-| `payengine.reconciliation.records.inconclusive`  |                    | Records without a clear answer        |
-| `payengine.reconciliation.discrepancies.confirmed` | `type`           | New and returned findings, also inconclusive ones |
-| `payengine.reconciliation.cases.open`            |                    | Cases that wait for someone           |
-| `payengine.reconciliation.events.consumed`       | `source`           | Events handled, without duplicates    |
-| `payengine.reconciliation.events.duplicates`     | `source`           | Repeated events that were recognised  |
-| `payengine.reconciliation.events.dead.lettered`  | `source`, `reason` | Events moved to a dead-letter topic   |
-| `payengine.operator.actions`                     | `type`, `outcome`  | What operators did and were refused   |
-| `payengine.operator.access.denied`               | `reason`           | Refused access to operator functions  |
-
-No metric has a label with an ID or an amount.
+The service measures its runs, the findings of each category, what waits for verification and the events that it
+handles. See [Metrics](../observability/metrics.md#fraud-and-reconciliation). Two
+[alerts](../observability/alerting.md) watch it: `FinancialDiscrepancy` for confirmed differences, and
+`ReconciliationOverdue`, because no findings mean nothing if no run has finished.
 
 ## How it is tested
 

@@ -285,6 +285,8 @@ On a computer with 8 GB, an ARM processor and all services. This was light use a
 - A run adds about 110 KB to the databases, until its workspace is removed.
 - With five visitors at once, a run takes longer: Concurrent Payments took up to 3.4 seconds and Delayed Notification
   up to 9.5 seconds. All 15 runs passed.
+- **The slower payments of the last column did not appear again** in two longer tests with 179 simulations. See
+  [Benchmark results](../performance/benchmark-results.md#slower-payments-during-simulations).
 - Kafka and Redis needed 634 MB and 16 MB. [Running on a small server](small-server.md) has the numbers without
   simulations.
 

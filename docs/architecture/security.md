@@ -75,7 +75,16 @@ something that they forbid. A web server with HTTPS should add `Strict-Transport
 
 Neither the gateway nor a service logs a cookie, a token, a secret, a password or a request body. Logs contain IDs of
 records and correlation IDs. Names and email addresses in the demo are invented, but a visitor could type real ones
-into the form for a customer. They are deleted with the workspace, an hour after the visit.
+into the form for a customer. They are deleted with the workspace, an hour after the visit. As a second protection, what
+looks like a secret or an email address is [masked](../observability/centralized-logging.md#what-is-not-in-the-logs)
+before a line is written.
+
+## Monitoring
+
+Metrics need a [token of their own](../adr/036-protected-metrics.md), which opens nothing else. Traces contain no
+[content of a request](../observability/distributed-tracing.md#what-is-never-recorded). Grafana, Prometheus and the
+other containers are optional, listen on this computer only and have
+[no special rights](../observability/overview.md#security). On a server, they must stay as private as the services.
 
 ## Development and deployment
 
@@ -121,7 +130,8 @@ missing:
 2. The private network, and container images with memory limits.
 3. A filled-in copy of `deployment.env.example`, stored where only the server can read it.
 4. Protection against attacks from many addresses. The quotas count for each address or workspace.
-5. Alerts. Nobody is told yet when a service, a worker or the disk fails.
+5. A receiver for the [alerts](../observability/alerting.md). The rules exist, but they only reach a local receiver that
+   prints them. Nothing watches the disk of the computer yet.
 6. A decision about backups. [Demo data](demo-workspaces.md#operation) does not need any, but the secrets and
    settings do.
 7. A review by somebody who did not write it. There has been none.

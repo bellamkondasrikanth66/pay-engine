@@ -244,19 +244,8 @@ the gateway, the alerts have to be restricted to analysts too.
 
 ## Metrics
 
-Available at `/actuator/metrics/{name}` and counted since the service started:
-
-| Service | Name                                     | Tag        | Meaning                                           |
-| ------- | ---------------------------------------- | ---------- | ------------------------------------------------- |
-| Fraud   | `payengine.fraud.assessments`            | `decision` | New assessments and their duration                |
-| Fraud   | `payengine.fraud.assessments.replayed`   |            | Requests answered with a stored assessment        |
-| Fraud   | `payengine.fraud.rules.triggered`        | `rule`     | How often each rule was triggered                 |
-| Fraud   | `payengine.fraud.events.consumed`        | `outcome`  | Payment events handled                            |
-| Fraud   | `payengine.fraud.events.duplicates`      |            | Repeated events that were recognised              |
-| Fraud   | `payengine.fraud.events.dead.lettered`   | `reason`   | Events moved to the dead-letter topic             |
-| Payment | `payengine.payments.fraud.calls`         | `outcome`  | Requests to the fraud service and their duration  |
-
-No metric has a label with an ID or an amount.
+The service measures its decisions, their duration, the rules that were triggered and the events that it handles. See
+[Metrics](../observability/metrics.md#fraud-and-reconciliation). No metric has a label with an ID or an amount.
 
 ## Limitations
 

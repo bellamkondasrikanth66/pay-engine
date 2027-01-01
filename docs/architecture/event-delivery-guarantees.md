@@ -172,17 +172,8 @@ After an outage, everything catches up without help.
 
 ## Notification metrics
 
-Available at `http://localhost:8085/actuator/metrics/{name}`, counted since the start of the
-service:
-
-| Name                                            | Tag      | Meaning                                |
-| ----------------------------------------------- | -------- | -------------------------------------- |
-| `payengine.notifications.events.consumed`       | `type`   | Events handled, without duplicates     |
-| `payengine.notifications.events.duplicates`     |          | Repeated events that were recognised   |
-| `payengine.notifications.events.dead.lettered`  | `reason` | Events moved to the dead-letter topic  |
-| `payengine.notifications.created`               | `type`   | Stored notifications                   |
-
-No metric has a label with an event, account or payment ID.
+Each consumer measures the events that it handled, repeated ones, those that were put aside, and the delay since the
+change. See [Metrics](../observability/metrics.md#events).
 
 ## Known limits
 
