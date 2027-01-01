@@ -5,4 +5,5 @@ export const MAIN_NAVIGATION = [
   { to: '/ledger', label: 'Ledger' },
   { to: '/fraud', label: 'Fraud Monitor' },
   { to: '/reconciliation', label: 'Reconciliation' },
+  { to: '/simulations', label: 'Simulation Lab' },
 ] as const;

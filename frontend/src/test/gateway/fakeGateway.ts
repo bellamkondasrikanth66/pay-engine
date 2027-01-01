@@ -17,6 +17,7 @@ import {
   uuid,
 } from './data';
 import { FakeSessions } from './fakeSessions';
+import { FakeSimulations } from './fakeSimulations';
 
 export type FakeRequest = {
   method: string;
@@ -56,6 +57,7 @@ export const problem = (
 export class FakeGateway {
   readonly requests: FakeRequest[] = [];
   readonly sessions = new FakeSessions();
+  readonly simulations = new FakeSimulations();
   readonly accounts;
   readonly customers;
   payments: Payment[] = createPayments();
@@ -104,7 +106,11 @@ export class FakeGateway {
     if (route) {
       return route.handler(request);
     }
-    return this.sessions.handle(request) ?? problem(404, 'NOT_FOUND', 'There is no such endpoint.');
+    return (
+      this.sessions.handle(request) ??
+      this.simulations.handle(request) ??
+      problem(404, 'NOT_FOUND', 'There is no such endpoint.')
+    );
   }
 
   private readonly routes: Route[] = [

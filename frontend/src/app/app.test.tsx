@@ -88,6 +88,8 @@ describe('accessibility', () => {
     `/ledger?account=${account}`,
     '/fraud',
     '/reconciliation',
+    '/simulations',
+    '/simulations/payment-refund',
     '/notifications',
   ])('finds no fault on %s', async (path) => {
     const { container, queryClient } = renderApp(path);

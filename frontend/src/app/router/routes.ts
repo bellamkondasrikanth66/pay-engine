@@ -64,6 +64,18 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'simulations',
+            lazy: async () => ({
+              Component: (await import('@/features/simulations/SimulationsPage')).SimulationsPage,
+            }),
+          },
+          {
+            path: 'simulations/:scenario',
+            lazy: async () => ({
+              Component: (await import('@/features/simulations/details/SimulationPage')).SimulationPage,
+            }),
+          },
+          {
             path: 'notifications',
             lazy: async () => ({
               Component: (await import('@/features/notifications/NotificationsPage')).NotificationsPage,
