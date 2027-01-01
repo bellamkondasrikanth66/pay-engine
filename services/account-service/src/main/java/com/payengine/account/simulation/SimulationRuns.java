@@ -96,8 +96,11 @@ class SimulationRuns {
         return started;
     }
 
-    /** Why a scenario cannot be started here, whoever asks. */
+    /** Why a scenario cannot be started here, whatever the visitor has done so far. */
     Optional<String> whyUnavailable(SimulationDefinition definition) {
+        if (WorkspaceContext.current().equals(WorkspaceContext.DEVELOPMENT)) {
+            return Optional.of("Simulations run in demo workspaces only.");
+        }
         if (!simulations.enabled()) {
             return Optional.of("Simulations are switched off at the moment.");
         }

@@ -139,6 +139,8 @@ class SimulationRunsIT {
     @Test
     void developmentCannotRunSimulations() {
         lab.start(WorkspaceContext.DEVELOPMENT, "duplicate-payment").assertProblem(409, "SIMULATION_NOT_ALLOWED");
+        assertThat(lab.read(WorkspaceContext.DEVELOPMENT, "/api/v1/simulations")
+                .<List<Boolean>>get("$.simulations[*].available")).hasSize(10).containsOnly(false);
         assertThatThrownBy(() -> lab.in(WorkspaceContext.DEVELOPMENT, () -> jdbc.update("""
                 INSERT INTO simulation_runs (id, scenario, execution_type, idempotency_key, status, created_at,
                     next_attempt_at)
