@@ -30,6 +30,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      # The results of all rules reach the database in one round trip instead of six.
+      hibernate.jdbc.batch_size: 10
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
