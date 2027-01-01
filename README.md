@@ -1,5 +1,9 @@
 # PayEngine
 
+[![CI](https://github.com/bellamkondasrikanth66/pay-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bellamkondasrikanth66/pay-engine/actions/workflows/ci.yml)
+[![Security](https://github.com/bellamkondasrikanth66/pay-engine/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/bellamkondasrikanth66/pay-engine/actions/workflows/security.yml)
+[![Containers](https://github.com/bellamkondasrikanth66/pay-engine/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/bellamkondasrikanth66/pay-engine/actions/workflows/containers.yml)
+
 PayEngine is an event-driven distributed payment processing platform that
 simulates financial transactions using virtual money.
 
