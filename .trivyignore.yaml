@@ -1,0 +1,4 @@
+# Findings of Trivy that were examined and accepted. Each entry needs the exact component, a reason and a day after
+# which it counts again. scripts/ci/scan_report.py refuses an entry without them. See docs/cicd/security-scanning.md.
+vulnerabilities: []
+misconfigurations: []

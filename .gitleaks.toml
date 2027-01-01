@@ -1,0 +1,32 @@
+# Rules for the search for committed secrets. See docs/cicd/security-scanning.md.
+title = "PayEngine"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "payengine-generated-secret"
+description = "A secret as init-env.sh and deploy-local.sh create them: 24 random bytes as hexadecimal digits"
+regex = '''(?:^|[^0-9a-fA-F])([0-9a-f]{48})(?:[^0-9a-fA-F]|$)'''
+secretGroup = 1
+entropy = 3.0
+
+# Invented values of tests. Each entry names the exact value and the place, so a real secret in the same file is
+# still found.
+[[allowlists]]
+description = "Values of tests that were never used anywhere"
+condition = "AND"
+regexTarget = "line"
+regexes = [
+    '''"0123456789abcdef0123456789abcdef"''',
+    '''METRICS_TOKEN=0123456789abcdef +\|''',
+    '''"collector-0123456789-0123456789-0123456789"''',
+]
+paths = ['''^(libs|services)/[a-z-]+/src/test/java/''']
+
+[[allowlists]]
+description = "The address of the metrics in a command, which is no value at all"
+condition = "AND"
+regexTarget = "line"
+regexes = ['''wget -S -q -O /dev/null http://api-gateway:8080/actuator/prometheus''']
+paths = ['''^infrastructure/deploy/tests/test_monitoring\.py$''']
