@@ -56,7 +56,7 @@ class PaymentStatusTest {
     void refusesInvalidChangeAndKeepsTheStatus() {
         Cause cause = Cause.of(Instant.now(), "Test");
         Payment payment = new Payment(UUID.randomUUID(), UUID.randomUUID(),
-                Money.ofPayment(new BigDecimal("1.00")), Currency.USD, null,
+                Money.ofPayment(new BigDecimal("1.00")), Currency.USD, null, null,
                 new Lease(UUID.randomUUID(), Instant.now()), cause);
 
         assertThatThrownBy(() -> payment.startRefund(cause)).isInstanceOf(IllegalStateException.class)

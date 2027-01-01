@@ -8,6 +8,7 @@ public enum ErrorCode {
     INVALID_AMOUNT(HttpStatus.BAD_REQUEST, "Invalid amount"),
     UNSUPPORTED_CURRENCY(HttpStatus.BAD_REQUEST, "Unsupported currency"),
     SAME_ACCOUNT_TRANSFER(HttpStatus.BAD_REQUEST, "Same account transfer"),
+    CONTROLLED_FAILURE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "Controlled failure not allowed"),
     PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Payment not found"),
     REFUND_NOT_FOUND(HttpStatus.NOT_FOUND, "Refund not found"),
     IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "Idempotency conflict"),

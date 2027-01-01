@@ -71,8 +71,14 @@ public class PaymentService {
     /**
      * Stores the payment and the client's key together, and only then contacts other
      * services. If this process stops at any later point, recovery finishes the payment.
+     *
+     * @param failure null for every payment outside of the Simulation Lab
      */
-    SubmittedPayment create(IdempotencyKey key, CreatePaymentRequest request) {
+    SubmittedPayment create(IdempotencyKey key, CreatePaymentRequest request, ControlledFailure failure) {
+        if (failure != null && !ControlledFailure.isAllowed()) {
+            throw new PaymentException(ErrorCode.CONTROLLED_FAILURE_NOT_ALLOWED,
+                    "Only the Simulation Lab can ask for a controlled failure.");
+        }
         Money amount = Money.ofPayment(request.amount());
         Currency currency = Currency.parse(request.currency());
         if (request.sourceAccountId().equals(request.destinationAccountId())) {
@@ -89,7 +95,7 @@ public class PaymentService {
         }
         Lease lease = leases.newLease();
         Payment payment = new Payment(request.sourceAccountId(), request.destinationAccountId(), amount, currency,
-                request.description(), lease,
+                request.description(), failure, lease,
                 Cause.of(clock.instant().truncatedTo(ChronoUnit.MICROS), "The payment was requested."));
         try {
             transaction.executeWithoutResult(status -> {
@@ -97,7 +103,7 @@ public class PaymentService {
                 idempotencyRecords.saveAndFlush(
                         IdempotencyRecord.forPayment(key, fingerprint, payment.getId(), payment.getCreatedAt()));
                 events.statusChanged(payment);
-                limits.count("PAYMENT", demo.maxPayments(), "new payments");
+                limits.count(DemoPaymentLimits.ACTIVITY, demo.maxPayments(), DemoPaymentLimits.DESCRIPTION);
             });
         }
         catch (DataIntegrityViolationException ex) {

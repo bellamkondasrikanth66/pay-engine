@@ -57,8 +57,11 @@ class PaymentController {
     ResponseEntity<PaymentResponse> create(
             @Parameter(schema = @Schema(type = "string", maxLength = 255))
             @RequestHeader(IdempotencyKey.HEADER) IdempotencyKey key,
+            // Only the account service may use it. The gateway never forwards it.
+            @Parameter(hidden = true)
+            @RequestHeader(name = ControlledFailure.HEADER, required = false) ControlledFailure failure,
             @Valid @RequestBody CreatePaymentRequest request) {
-        SubmittedPayment submitted = paymentService.create(key, request);
+        SubmittedPayment submitted = paymentService.create(key, request, failure);
         PaymentResponse payment = submitted.payment();
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/api/v1/payments/{id}").build(payment.id());

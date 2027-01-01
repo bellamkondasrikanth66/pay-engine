@@ -1,10 +1,12 @@
 package com.payengine.payment.event;
 
+import java.time.Duration;
 import java.util.UUID;
 
 import com.payengine.outbox.NewEvent;
 import com.payengine.outbox.Outbox;
 import com.payengine.payment.correlation.CorrelationId;
+import com.payengine.payment.payment.ControlledFailure;
 import com.payengine.payment.payment.Payment;
 import com.payengine.payment.refund.Refund;
 import com.payengine.payment.workflow.LedgerOperation;
@@ -50,6 +52,8 @@ public class PaymentEvents {
 
     private void append(PaymentEventType type, Payment payment, LedgerOperation changed, Refund refund) {
         UUID transaction = refund == null ? payment.getLedgerTransactionId() : refund.getLedgerReversalId();
+        boolean late = type == PaymentEventType.PAYMENT_COMPLETED
+                && payment.meets(ControlledFailure.NOTIFICATION_DELAYED);
         outbox.append(new NewEvent(TOPIC, "PAYMENT", payment.getId(), type.name(), SCHEMA_VERSION,
                 CorrelationId.current(), changed.getUpdatedAt(), new PaymentEventPayload(
                         payment.getId(),
@@ -62,6 +66,6 @@ public class PaymentEvents {
                         changed.getCurrency().name(),
                         changed.getFailureCode(),
                         changed.getLedgerReferenceId(),
-                        transaction)));
+                        transaction)), late ? ControlledFailure.DELAY : Duration.ZERO);
     }
 }

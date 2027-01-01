@@ -23,7 +23,9 @@ The API has no authentication yet and is intended for local use only.
 
 Two more groups are not for clients. [Operator review](operator-review.md) decides about held and
 unclear payments. `/internal/v1/payments/verification` returns payments page by page for the
-[reconciliation service](../architecture/financial-reconciliation.md) and cannot change anything.
+[reconciliation service](../architecture/financial-reconciliation.md) and cannot change anything. For the
+[Simulation Lab](../adr/033-simulation-lab.md), `/internal/v1/payments/verification/{id}/events` also tells when the
+events of a payment were published, and `/internal/v1/demo-allowance` counts its payments against the visitor's limit.
 
 ## Try it
 

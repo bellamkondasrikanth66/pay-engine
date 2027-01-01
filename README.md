@@ -206,6 +206,8 @@ Further reading:
 - [ADR 030: Preparing demo workspaces](docs/adr/030-demo-workspace-provisioning.md)
 - [ADR 031: Ending and removing demo workspaces](docs/adr/031-demo-workspace-retirement.md)
 - [ADR 032: Limits for demo visitors](docs/adr/032-demo-limits.md)
+- [ADR 033: Simulation Lab](docs/adr/033-simulation-lab.md)
+- [ADR 034: Controlled failures](docs/adr/034-controlled-failures.md)
 
 ## Services
 

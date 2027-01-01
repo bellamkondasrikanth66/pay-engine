@@ -14,8 +14,12 @@ public final class Callers {
 
     /** Whether the request comes from a client of the API gateway, and not from a service of its own accord. */
     public static boolean isClient() {
-        return find(SecurityContextHolder.getContext().getAuthentication())
-                .filter(CallingService.API_GATEWAY::equals).isPresent();
+        return is(CallingService.API_GATEWAY);
+    }
+
+    /** Whether the request comes from this service. A local request without credentials comes from none. */
+    public static boolean is(CallingService service) {
+        return find(SecurityContextHolder.getContext().getAuthentication()).filter(service::equals).isPresent();
     }
 
     static Optional<CallingService> find(Authentication authentication) {

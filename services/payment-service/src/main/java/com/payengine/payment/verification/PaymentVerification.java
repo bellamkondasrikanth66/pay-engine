@@ -89,6 +89,17 @@ class PaymentVerification {
                 .query(PaymentVerification::toRow).list());
     }
 
+    public List<VerificationEvent> findEvents(UUID paymentId) {
+        return jdbc.sql("""
+                SELECT id, event_type, created_at, published_at, attempt_count FROM outbox_events
+                WHERE aggregate_type = 'PAYMENT' AND aggregate_id = :id ORDER BY aggregate_sequence
+                """).param("id", paymentId)
+                .query((row, number) -> new VerificationEvent(row.getObject("id", UUID.class),
+                        row.getString("event_type"), instant(row, "created_at"),
+                        row.getObject("published_at") == null ? null : instant(row, "published_at"),
+                        row.getInt("attempt_count"))).list();
+    }
+
     private List<VerificationPayment> withRefunds(List<Row> rows) {
         if (rows.isEmpty()) {
             return List.of();

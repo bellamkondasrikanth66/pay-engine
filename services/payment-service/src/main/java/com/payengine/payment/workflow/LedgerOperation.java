@@ -250,7 +250,8 @@ public abstract class LedgerOperation {
         return failureReason;
     }
 
-    int getRetryCount() {
+    /** How often recovery has continued this work. */
+    protected int getRetryCount() {
         return retryCount;
     }
 

@@ -201,7 +201,8 @@ ledger request may have been sent.
 workspace, so two visitors can use the same one.
 
 The table `workspace_usage` counts how many payments a visitor has made. The count changes in the transaction that
-stores the payment, so simultaneous requests cannot exceed the [limit](../adr/032-demo-limits.md).
+stores the payment, so simultaneous requests cannot exceed the [limit](../adr/032-demo-limits.md). Simulations take their payments from the same counter.
+`simulation_reservations` remembers which runs have done so, so that a repeated request counts only once.
 
 [Workspaces in the databases](workspaces.md) describes what all six databases have in common.
 
@@ -235,6 +236,10 @@ stores the payment, so simultaneous requests cannot exceed the [limit](../adr/03
 
 The allowed status changes are defined in Java, in `PaymentStatus` and
 `RefundStatus`, and not repeated in SQL. `version` provides optimistic locking.
+
+`payments.controlled_failure` is set only for some payments of the
+[Simulation Lab](../adr/034-controlled-failures.md). `ck_payments_controlled_failure` keeps it out of the development
+workspace, and the service has no right to change it later.
 
 ## Logins
 

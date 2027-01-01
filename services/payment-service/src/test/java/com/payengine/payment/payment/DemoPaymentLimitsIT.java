@@ -22,6 +22,7 @@ import static com.payengine.payment.support.PaymentTestClient.newKey;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** What one visitor of the demo can pay. */
 @IntegrationTest
@@ -92,6 +93,50 @@ class DemoPaymentLimitsIT {
         workspaces.retire(workspace);
 
         pay("api-gateway", newKey(), "1.00").assertProblem(409, "WORKSPACE_ENDED");
+    }
+
+    @Test
+    void simulationTakesItsPaymentsFromTheAllowanceOnce() {
+        UUID run = UUID.randomUUID();
+        pay("api-gateway", newKey(), "1.00").assertStatus(201, "COMPLETED");
+
+        assertThat(reserve("account-service", run, 2).status()).isEqualTo(204);
+        assertThat(reserve("account-service", run, 2).status()).as("repeated").isEqualTo(204);
+
+        Response allowance = payments.perform(as("account-service", get("/internal/v1/demo-allowance")));
+        assertThat(allowance.<Integer>get("$.maxPayments")).isEqualTo(3);
+        assertThat(allowance.<Integer>get("$.usedPayments")).isEqualTo(3);
+        pay("api-gateway", newKey(), "1.00").assertProblem(409, "DEMO_LIMIT_REACHED");
+    }
+
+    @Test
+    void simulationThatNeedsTooMuchGetsNothing() {
+        pay("api-gateway", newKey(), "1.00").assertStatus(201, "COMPLETED");
+        UUID run = UUID.randomUUID();
+
+        reserve("account-service", run, 3).assertProblem(409, "DEMO_LIMIT_REACHED");
+
+        assertThat(reserve("account-service", run, 2).status()).as("nothing was remembered").isEqualTo(204);
+        assertThat(reserve("account-service", UUID.randomUUID(), 6).status()).isEqualTo(400);
+    }
+
+    @Test
+    void simultaneousSimulationsCannotExceedTheLimit() throws Exception {
+        List<Integer> statuses = Concurrently.run(6,
+                i -> reserve("account-service", UUID.randomUUID(), 2).status());
+
+        assertThat(statuses).filteredOn(status -> status == 204).hasSize(1);
+        assertThat(statuses).filteredOn(status -> status == 409).hasSize(5);
+    }
+
+    @Test
+    void clientsCannotReachTheAllowance() {
+        assertThat(reserve("api-gateway", UUID.randomUUID(), 1).status()).isEqualTo(403);
+    }
+
+    private Response reserve(String caller, UUID run, int count) {
+        return payments.send(as(caller, put("/internal/v1/demo-allowance/simulations/{run}", run)),
+                "{\"payments\": " + count + "}");
     }
 
     private Response pay(String caller, String key, String amount) {

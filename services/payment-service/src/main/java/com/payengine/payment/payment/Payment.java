@@ -52,6 +52,11 @@ public class Payment extends LedgerOperation {
     @Embedded
     private FraudApproval fraudApproval;
 
+    /** Null unless the Simulation Lab asked for a failure. */
+    @Enumerated(EnumType.STRING)
+    @Column(updatable = false)
+    private ControlledFailure controlledFailure;
+
     /** Only ever added to. It is saved with the payment, so the two cannot disagree. */
     @OneToMany(mappedBy = "payment", cascade = CascadeType.PERSIST)
     private List<PaymentStatusChange> history = new ArrayList<>();
@@ -60,14 +65,20 @@ public class Payment extends LedgerOperation {
     }
 
     Payment(UUID sourceAccountId, UUID destinationAccountId, Money amount, Currency currency, String description,
-            Lease lease, Cause cause) {
+            ControlledFailure controlledFailure, Lease lease, Cause cause) {
         super("payment-", amount, currency, lease, cause.at());
         this.paymentReference = References.generate("PAY");
         this.sourceAccountId = sourceAccountId;
         this.destinationAccountId = destinationAccountId;
         this.description = description;
+        this.controlledFailure = controlledFailure;
         this.status = PaymentStatus.INITIATED;
         history.add(new PaymentStatusChange(this, null, status, cause));
+    }
+
+    /** Whether this payment has to meet the given failure now. Recovery never meets one again. */
+    public boolean meets(ControlledFailure failure) {
+        return controlledFailure == failure && getRetryCount() == 0;
     }
 
     void startValidation(Cause cause) {

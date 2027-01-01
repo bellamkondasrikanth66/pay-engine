@@ -52,7 +52,9 @@ class PaymentServiceApplicationIT {
                 "/internal/v1/reviews/refunds/{refundId}/recheck-ledger",
                 "/internal/v1/payments/verification",
                 "/internal/v1/payments/verification/claims",
-                "/internal/v1/payments/verification/{paymentId}");
+                "/internal/v1/payments/verification/{paymentId}",
+                "/internal/v1/payments/verification/{paymentId}/events");
+        assertThat(description.body()).doesNotContain("X-Controlled-Failure", "demo-allowance");
         assertThat(description.<List<Object>>get("$.paths['/api/v1/payments'].post.parameters[?(@.name == "
                 + "'Idempotency-Key' && @.required == true && @.schema.type == 'string')]")).hasSize(1);
         assertThat(description.<List<String>>get("$.paths['/api/v1/payments'].get.parameters[*].name"))

@@ -172,9 +172,19 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
 
     @Override
     protected ServiceResult<LedgerTransaction> send(LedgerClient ledger, Payment payment) {
-        return ledger.transfer(payment.getLedgerIdempotencyKey(), new TransferCommand(
-                payment.getSourceAccountId(), payment.getDestinationAccountId(), payment.getAmount().amount(),
-                payment.getCurrency().name(), payment.getLedgerReferenceId(), payment.getDescription()));
+        if (payment.meets(ControlledFailure.LEDGER_UNAVAILABLE)) {
+            return ServiceResult.unsuccessful(CallOutcome.UNAVAILABLE, null,
+                    ErrorCode.LEDGER_SERVICE_UNAVAILABLE.name(), "Simulated outage: the ledger was not called.");
+        }
+        ServiceResult<LedgerTransaction> result = ledger.transfer(payment.getLedgerIdempotencyKey(),
+                new TransferCommand(payment.getSourceAccountId(), payment.getDestinationAccountId(),
+                        payment.getAmount().amount(), payment.getCurrency().name(), payment.getLedgerReferenceId(),
+                        payment.getDescription()));
+        // The transfer is committed by now. From here on, this service acts as if it did not know.
+        return payment.meets(ControlledFailure.LEDGER_RESPONSE_LOST) && result.succeeded()
+                ? ServiceResult.unsuccessful(CallOutcome.UNKNOWN, null, "LEDGER_RESPONSE_LOST",
+                        "Simulated loss: the ledger's answer was discarded.")
+                : result;
     }
 
     @Override

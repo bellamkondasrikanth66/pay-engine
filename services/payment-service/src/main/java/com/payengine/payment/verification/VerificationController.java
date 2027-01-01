@@ -58,4 +58,13 @@ class VerificationController {
         return verification.find(paymentId).orElseThrow(() -> new PaymentException(ErrorCode.PAYMENT_NOT_FOUND,
                 "Payment " + paymentId + " was not found."));
     }
+
+    @Operation(summary = "See when the events of a payment were stored and published", description = "Oldest first.")
+    @ApiResponse(responseCode = "200", description = "The events. An unknown payment has none")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "500", ref = "InternalError")
+    @GetMapping("/{paymentId}/events")
+    List<VerificationEvent> findEvents(@PathVariable UUID paymentId) {
+        return verification.findEvents(paymentId);
+    }
 }
