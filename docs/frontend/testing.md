@@ -67,7 +67,7 @@ repository:
 The script starts PostgreSQL, Kafka, Redis and all seven services on ports of their own, as a separate Compose
 project with random passwords. It creates the [demo data](demo-data.md) twice to prove that the second time
 adds nothing and that the expected notifications are unread, runs the tests in Chromium and removes the
-environment with its volumes. This takes three to four minutes and a few gigabytes of memory. After a failure,
+environment with its volumes. This takes about five minutes and a few gigabytes of memory. After a failure,
 it prints where the logs are.
 
 | Tests | Workspace | What they check |
