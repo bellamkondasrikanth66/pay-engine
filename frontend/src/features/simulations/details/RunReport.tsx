@@ -21,7 +21,7 @@ export function RunReport({ run, simulation, title, recorded = false }: RunRepor
           overview: (
             <div className="grid items-start gap-4.5 lg:grid-cols-2">
               <div className="lg:col-span-2">
-                <SimulationFlow run={run} />
+                <SimulationFlow run={run} recorded={recorded} />
               </div>
               {balances.length > 0 && <BalanceComparison run={run} />}
               <ExpectationList expectations={expectations} notes={notes} />

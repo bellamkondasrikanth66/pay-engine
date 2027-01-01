@@ -5,45 +5,53 @@ import { Card, CardHeader } from '@/components/shared/Card';
 
 import type { Run, Simulation } from '../api';
 import { summarize } from '../evidence/results';
-import { formatElapsed, isFinished } from '../status';
+import { formatDuration, formatElapsed, isFinished } from '../status';
 import { FlowDiagram } from './FlowDiagram';
 import { FundingComparison } from './FundingComparison';
 import { FundsComparison } from './FundsComparison';
 import { expectedFrame, type Flow, type Frame, readFrames } from './model';
+import { ReplayControls, ReplayProgress } from './ReplayControls';
 import { flowOf } from './scenarios';
+import { useReplay } from './useReplay';
+
+type SimulationFlowProps = { run: Run; recorded?: boolean };
 
 /** How the requests and the money have moved, according to the evidence of a run. */
-export function SimulationFlow({ run }: { run: Run }) {
+export function SimulationFlow({ run, recorded = false }: SimulationFlowProps) {
   const flow = flowOf(run.scenarioId);
-  return flow ? <RunFlow flow={flow} run={run} /> : null;
+  // Another run begins without the replay of the one before.
+  return flow ? <RunFlow key={run.id} flow={flow} run={run} recorded={recorded} /> : null;
 }
 
-function RunFlow({ flow, run }: { flow: Flow; run: Run }) {
+function RunFlow({ flow, run, recorded }: { flow: Flow; run: Run; recorded: boolean }) {
   const frames = useMemo(() => readFrames(flow, run), [flow, run]);
+  const replay = useReplay(frames.length);
   const finished = isFinished(run.status);
-  const frame = frames.at(-1);
+  const replaying = finished && replay.position !== null && !replay.atEnd;
+  const frame = (finished && replay.position !== null && frames[replay.position]) || frames.at(-1);
   return (
     <Card aria-labelledby="flow-title" className="overflow-hidden">
       <CardHeader
         title="Transaction flow"
         id="flow-title"
-        description={
-          finished ? 'Drawn from the recorded evidence of this run' : 'Live, as the services report it'
-        }
-      />
+        description={finished ? describeReplay(run) : 'Live, as the services report it'}
+      >
+        {finished && <ReplayControls replay={replay} frames={frames} recorded={recorded} />}
+      </CardHeader>
+      {finished && <ReplayProgress position={replay.position} length={frames.length} />}
       <div className="px-3 pb-3 sm:px-6">
         <FlowDiagram
           flow={flow}
           frame={frame}
           label={`Diagram of the transaction flow. ${summarize(run)}`}
-          emphasize={!finished}
+          emphasize={!finished || replaying}
         />
         <Sequence frames={frames} start={run.createdAt} />
       </div>
       {run.scenarioId === 'insufficient-balance' && <FundsComparison run={run} />}
       {run.scenarioId === 'financial-integrity' && <FundingComparison run={run} />}
-      <div className="min-h-16 border-t bg-muted/60 px-4 py-3 sm:px-6">
-        {finished && run.status === 'PASSED' ? (
+      <div className="min-h-24 border-t bg-muted/60 px-4 py-3 sm:min-h-16 sm:px-6">
+        {run.status === 'PASSED' && !replaying ? (
           <p className="max-w-5xl text-pretty">{flow.outcome}</p>
         ) : frame ? (
           <Caption frame={frame} start={run.createdAt} />
@@ -55,6 +63,11 @@ function RunFlow({ flow, run }: { flow: Flow; run: Run }) {
     </Card>
   );
 }
+
+const describeReplay = ({ durationMs }: Run) =>
+  `Drawn from recorded evidence. A replay sends no payment.${
+    durationMs === null ? '' : ` The run itself took ${formatDuration(durationMs)}.`
+  }`;
 
 /** What a scenario is meant to show. It contains no result, because nothing has happened yet. */
 export function ExpectedFlow({ simulation }: { simulation: Simulation }) {
@@ -80,7 +93,7 @@ export function ExpectedFlow({ simulation }: { simulation: Simulation }) {
 }
 
 /** What happened in this moment, with the time that the service has recorded. */
-export function Caption({ frame, start }: { frame: Frame; start: string }) {
+function Caption({ frame, start }: { frame: Frame; start: string }) {
   return (
     <div>
       <p>
