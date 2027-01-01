@@ -41,7 +41,8 @@ sequenceDiagram
     W->>S: the request that waited
 ```
 
-A paused container keeps its memory and connections, so nothing starts again and no session ends. If a payment is still
+A paused container keeps its memory and connections, so nothing starts again and no session ends. Docker calls it
+"unhealthy" until its next check, so `create` ends when everything is healthy again. If a payment is still
 unfinished after ten seconds, the backup contains it as unfinished. That is a state from which recovery knows
 the way, and `backup.json` says how many there are.
 

@@ -92,6 +92,21 @@ def resume(identifiers):
         run("docker", "unpause", one, check=False)
 
 
+def wait_for_health(identifiers):
+    """Docker calls a container unhealthy after a pause, until its next check. A start at that moment would be refused,
+    because others depend on it."""
+    def unhealthy():
+        states = run("docker", "inspect", "--format", "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}",
+                     *identifiers, check=False).stdout.splitlines()
+        return [one for one in states if one.startswith("running ") and one.strip() not in ("running", "running healthy")]
+    ends = time.time() + 60
+    while identifiers and unhealthy():
+        if time.time() > ends:
+            say("Warning: not every service is healthy after the pause. Look at: ./scripts/deploy-local.sh status")
+            return
+        time.sleep(1)
+
+
 def create(label, running=True):
     """Creates a backup, and tells the monitoring how it ended."""
     try:
@@ -175,8 +190,10 @@ def save(label, running):
         shutil.rmtree(str(partial), ignore_errors=True)
         raise
     total = sum(one["bytes"] for one in metadata["databases"].values())
+    seconds = time.time() - started
+    wait_for_health(list(services.values()))
     say("Created the backup %s: %.1f MB in %.1f seconds%s" % (
-        place / name, total / 1048576, time.time() - started,
+        place / name, total / 1048576, seconds,
         ", of which visitors waited %.1f" % paused if services else ""))
     if open_work:
         say("%d payments or events were still being processed. They continue after a restoration" % open_work)

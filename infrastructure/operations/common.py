@@ -150,7 +150,8 @@ def now():
 def write(file, text, mode=0o600):
     """Either the old file or the complete new one exists, whatever happens."""
     new = file.with_name(file.name + ".new")
-    with open(str(new), "w", encoding="utf-8") as content:
+    # Private from the first moment
+    with open(os.open(str(new), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as content:
         content.write(text)
         content.flush()
         os.fsync(content.fileno())
