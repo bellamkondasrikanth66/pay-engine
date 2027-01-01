@@ -275,7 +275,7 @@ describe('a run', () => {
     await openAndConfirm(gateway, 'lost-response');
     expect(await screen.findByText('Pending recovery', {}, SECONDS)).toBeVisible();
     expect(screen.getByText('Waiting for the payment service to finish the payment')).toBeVisible();
-    expect(screen.getByText(/The outcome is not known yet/)).toBeVisible();
+    expect(screen.getByText(/The result is not known yet/)).toBeVisible();
     expect(screen.queryByText('Passed')).toBeNull();
     expect(screen.getByRole('button', { name: /^Run/ })).toBeDisabled();
 

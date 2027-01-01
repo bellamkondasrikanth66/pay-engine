@@ -17,7 +17,7 @@ const STATUSES: Record<string, Description> = {
   PENDING_RECOVERY: {
     label: 'Pending recovery',
     tone: 'warning',
-    text: 'The outcome is not known yet. PayEngine is recovering on its own, and nothing is sent again from here.',
+    text: 'The result is not known yet. PayEngine continues on its own, and nothing is sent again from here.',
   },
   PASSED: {
     label: 'Passed',
