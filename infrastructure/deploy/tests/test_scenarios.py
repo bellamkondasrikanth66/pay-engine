@@ -49,6 +49,17 @@ def is_healthy(name):
     return containers()[name]["State"].get("Health", {}).get("Status") == "healthy"
 
 
+def own_processes(name):
+    """Those of the container itself, and not the commands that these tests run in it at the same time."""
+    one = containers()[name]
+    lines = run("docker", "top", one["Id"], "-eo", "pid,ppid,uid,args").stdout.splitlines()[1:]
+    family, size = {str(one["State"]["Pid"])}, 0
+    while len(family) > size:
+        size = len(family)
+        family |= {line.split()[0] for line in lines if line.split()[1] in family}
+    return [line for line in lines if line.split()[0] in family]
+
+
 def start_again(*names):
     started = time.time()
     compose("up", "--detach", "--no-recreate", "--wait", *names)
@@ -116,9 +127,9 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(compose("exec", "-T", "web", "id", "-u").strip(), "101")
         self.assertIn("Read-only file system", run("docker", "exec", containers()["postgres"]["Id"], "touch", "/x", check=False).stderr)
         for name in ("postgres", "kafka", "redis"):
-            processes = run("docker", "top", containers()[name]["Id"], "-eo", "pid,uid,args").stdout.splitlines()[1:]
+            processes = own_processes(name)
             self.assertTrue(processes)
-            self.assertEqual([one for one in processes if one.split()[1] in ("0", "root")], [], name)
+            self.assertEqual([one for one in processes if one.split()[2] in ("0", "root")], [], name)
         secrets = [file.read_text() for file in (HOME / "secrets").iterdir()]
         for name, one in containers().items():
             self.assertEqual([1 for value in secrets if value in json.dumps(one)], [], "Docker shows a secret of %s" % name)

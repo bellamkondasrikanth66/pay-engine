@@ -175,6 +175,9 @@ http.server.HTTPServer(("", 9095), Receiver).serve_forever()""")
         # The first reconciliation of a new workspace begins after two and a half minutes.
         wait_until(lambda: value("payengine_reconciliation_runs_seconds_count") is not None, 300, "A reconciliation")
         time.sleep(20)
+        # A rate needs requests before and after a measurement, and the ones above may all have been between two of them.
+        wait_until(lambda: self.visitor.read("/accounts") and value("payengine:requests_failed:ratio5m") is not None, 120,
+                   "The share of failed requests")
         address = "http://localhost:" + setting("PROMETHEUS_PORT")
         done = run(sys.executable, ROOT / "infrastructure/observability/tests/check_definitions.py", address)
         print("    " + done.stdout.strip().splitlines()[-1], flush=True)
