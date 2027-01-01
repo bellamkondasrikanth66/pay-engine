@@ -3,9 +3,10 @@
 # networks and volumes. See docs/deployment/testing.md.
 #
 #   configuration    the settings, the Compose files and what reaches an image; starts nothing (1 minute)
-#   scenarios        builds and starts everything, uses it, and breaks its parts (about 25 minutes)
-#   monitoring       the same deployment with Prometheus, Alertmanager and Grafana (about 10 minutes)
-#   browser          the browser tests for visitors and simulations against the deployment (about 5 minutes)
+#   scenarios        builds and starts everything, uses it, and breaks its parts (about 15 minutes)
+#   monitoring       the same deployment with Prometheus, Alertmanager and Grafana (about 7 minutes)
+#   full-monitoring  also with traces and logs, which needs 1 GB more (about 5 minutes)
+#   browser          the browser tests for visitors and simulations against the deployment (about 3 minutes)
 #   delete           deletes the test deployment
 #
 # About 3 GB of memory must be free for Docker, so stop another deployment first. TEST_HOME chooses the
@@ -15,7 +16,8 @@ cd "$(dirname "$0")/.."
 export DEPLOY_HOME=${TEST_HOME:-$PWD/.deploy-test}
 tests=infrastructure/deploy/tests
 
-# A quota for visitors of one address would end these tests after a few minutes.
+# The limits for visitors would end these tests after a few minutes, because all of them have the same
+# address and some never leave.
 prepare() {
     if [ ! -e "$DEPLOY_HOME/settings.env" ]; then
         mkdir -p "$DEPLOY_HOME"
@@ -26,6 +28,8 @@ prepare() {
             -e 's#^(PUBLIC_ORIGIN)=.*#\1=https://localhost:18443#' \
             -e 's#^(EDGE_SUBNET)=.*#\1=172.31.84.0/28#' \
             -e 's/^(DEMO_(LAUNCHES|RESETS)_PER_HOUR)=.*/\1=2000/' \
+            -e 's/^(DEMO_MAX_ACTIVE)=.*/\1=40/' \
+            -e 's/^(DEMO_MAX_STORED)=.*/\1=200/' \
             -e 's/^(GRAFANA_PORT)=.*/\1=13001/' \
             -e 's/^(PROMETHEUS_PORT)=.*/\1=19091/' \
             -e 's/^(ALERTMANAGER_PORT)=.*/\1=19094/' \
@@ -74,7 +78,11 @@ case "${1:-}" in
         ;;
     monitoring)
         start
-        python3 "$tests/test_monitoring.py"
+        python3 "$tests/test_monitoring.py" Monitoring
+        ;;
+    full-monitoring)
+        start
+        python3 "$tests/test_monitoring.py" FullMonitoring
         ;;
     browser)
         start
@@ -84,7 +92,7 @@ case "${1:-}" in
         ;;
     delete) ./scripts/deploy-delete.sh payengine-deploy-test --yes ;;
     *)
-        sed -n '5,13p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '5,10p' "$0" | sed 's/^# \{0,1\}//'
         exit 1
         ;;
 esac
