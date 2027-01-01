@@ -5,6 +5,12 @@ const dayAndYear = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numer
 const time = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', minute: '2-digit' });
 const hour = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric' });
 const dateAndTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+const precise = new Intl.DateTimeFormat(LOCALE, {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  fractionalSecondDigits: 3,
+});
 const exact = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'long' });
 
 type Time = Date | string;
@@ -23,6 +29,9 @@ export const formatDateTime = (value: Time) => dateAndTime.format(toDate(value))
 
 /** With seconds and time zone, for a place where the exact moment matters. */
 export const formatExactTime = (value: Time) => exact.format(toDate(value));
+
+/** "3:45:12.345 PM", for the order of events that follow each other quickly. */
+export const formatPreciseTime = (value: Time) => precise.format(toDate(value));
 
 export function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
