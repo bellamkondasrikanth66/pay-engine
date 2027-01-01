@@ -95,3 +95,9 @@ one with ARM, and `monitoring` and `browser` on x86.
 - **Deleting a deployment left empty volumes behind,** which the images of Kafka and PostgreSQL create without a name.
 - **One expectation was wrong.** The test for PostgreSQL assumed that a payment with 504 had not happened. It may still
   complete, which is exactly what `UNKNOWN` says. The test now repeats it with the same key and expects one transfer.
+- **A start directly after a backup could be refused.** Docker calls a container unhealthy while it is paused, and until its
+  next check afterwards. The backup now waits until every service is healthy again.
+- **The images contained known vulnerabilities** that Alpine had already corrected, four of them critical in the web server.
+  The builds now [install the corrected packages](../cicd/container-images.md).
+- **The commands for a restoration were incomplete.** A new deployment needs its secrets first. The restoration refused to
+  begin, and the description now contains the step.

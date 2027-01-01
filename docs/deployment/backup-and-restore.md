@@ -100,7 +100,10 @@ A restoration **never** overwrites anything. It needs a deployment without a dat
 
 ```bash
 export DEPLOY_HOME=/srv/payengine-new
-/srv/bundle/files/scripts/release.sh prepare payengine-1.2.0.tar.gz     # creates settings on the first call
+/srv/bundle/files/scripts/release.sh prepare payengine-1.2.0.tar.gz
+cd $DEPLOY_HOME/releases/1.2.0/files
+./scripts/deploy-local.sh init             # then change settings.env, see below
+./scripts/release.sh prepare ~/payengine-1.2.0.tar.gz
 ./scripts/backup.sh restore /backups/20270101T030000Z-nightly
 ./scripts/release.sh deploy 1.2.0
 ```
