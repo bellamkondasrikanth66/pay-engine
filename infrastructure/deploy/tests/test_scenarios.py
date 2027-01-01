@@ -112,6 +112,7 @@ class Scenarios(unittest.TestCase):
             written = compose("exec", "-T", name, "sh", "-c", "touch /app/x 2>/dev/null && echo yes || echo no").strip()
             self.assertEqual(written, "no", name)
         self.assertEqual(compose("exec", "-T", "web", "id", "-u").strip(), "101")
+        self.assertIn("Read-only file system", run("docker", "exec", containers()["postgres"]["Id"], "touch", "/x", check=False).stderr)
         for name in ("postgres", "kafka", "redis"):
             processes = run("docker", "top", containers()[name]["Id"], "-eo", "pid,uid,args").stdout.splitlines()[1:]
             self.assertTrue(processes)

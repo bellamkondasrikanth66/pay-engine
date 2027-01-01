@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -104,9 +105,10 @@ class ComposeFiles(unittest.TestCase):
                 self.assertEqual(one["cap_drop"], ["ALL"])
                 self.assertEqual(one["security_opt"], ["no-new-privileges:true"])
                 self.assertTrue(one.get("mem_limit"))
+                self.assertTrue(one.get("pids_limit"))
                 self.assertEqual(set(one.get("cap_add") or []),
                                  {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"} if name == "postgres" else set())
-                if name not in ("postgres", "kafka", "kafka-init"):
+                if name not in ("kafka", "kafka-init"):
                     self.assertTrue(one.get("read_only"))
         for name, one in self.everything.items():
             self.assertFalse(one.get("privileged"), name)
@@ -190,11 +192,13 @@ class Settings(unittest.TestCase):
         self.created = self.deployment.run("init")
         self.assertEqual(self.created.returncode, 0, self.created.stderr)
 
-    def refused(self, message):
-        done = self.deployment.run("check")
+    def refused(self, *messages, deployment=None):
+        deployment = deployment or self.deployment
+        done = deployment.run("check")
         self.assertNotEqual(done.returncode, 0, "These settings were accepted")
-        self.assertIn(message, done.stderr)
-        for file in (self.deployment.home / "secrets").iterdir():
+        for message in messages:
+            self.assertIn(message, done.stderr)
+        for file in (deployment.home / "secrets").iterdir():
             value = file.read_text()
             self.assertFalse(len(value) > 20 and value in done.stderr + done.stdout, "A secret was printed")
 
@@ -233,25 +237,36 @@ class Settings(unittest.TestCase):
         self.deployment.write_secret("METRICS_TOKEN", "change-me")
         self.deployment.write_secret("ACCOUNT_SERVICE_SECRET", "a" * 48)
         self.deployment.write_secret("LEDGER_DB_PASSWORD", (secrets / "FRAUD_DB_PASSWORD").read_text())
-        self.refused("The secret PAYMENT_SERVICE_SECRET is missing or empty")
-        for message in ("REDIS_PASSWORD is missing or empty", "METRICS_TOKEN is not a random value",
-                        "ACCOUNT_SERVICE_SECRET is not a random value",
-                        "LEDGER_DB_PASSWORD has the same value as another one"):
-            self.refused(message)
+        self.refused("The secret PAYMENT_SERVICE_SECRET is missing or empty", "REDIS_PASSWORD is missing or empty",
+                     "METRICS_TOKEN is not a random value", "ACCOUNT_SERVICE_SECRET is not a random value",
+                     "LEDGER_DB_PASSWORD has the same value as another one")
 
     def test_refuses_settings_that_open_something(self):
-        for name, value, message in (
-                ("WEB_ADDRESS", "0.0.0.0", "WEB_ADDRESS must be 127.0.0.1"),
-                ("PUBLIC_ORIGIN", "http://localhost:8443", "PUBLIC_ORIGIN must be one address with https://"),
-                ("EDGE_SUBNET", "0.0.0.0/0", "EDGE_SUBNET must be a small private network"),
-                ("LOCAL_DEVELOPMENT_ACCESS", "true", "LOCAL_DEVELOPMENT_ACCESS is not a setting of this deployment"),
-                ("DEPLOY_PROJECT", "payengine", "DEPLOY_PROJECT must not be the name of another environment"),
-                ("SERVICE_MEMORY", None, "SERVICE_MEMORY is missing or empty")):
-            with self.subTest(name):
-                before = (self.deployment.home / "settings.env").read_text()
-                self.deployment.change(name, value)
-                self.refused(message)
-                (self.deployment.home / "settings.env").write_text(before)
+        def try_out(case):
+            name, value, message = case
+            other = Deployment()
+            try:
+                shutil.copytree(str(self.deployment.home), str(other.home))
+                other.change(name, value)
+                self.refused(message, deployment=other)
+            except AssertionError as problem:
+                return "%s: %s" % (name, problem)
+            finally:
+                other.remove()
+        cases = (
+            ("WEB_ADDRESS", "0.0.0.0", "WEB_ADDRESS must be 127.0.0.1"),
+            ("PUBLIC_ORIGIN", "http://localhost:8443", "PUBLIC_ORIGIN must be one address with https://"),
+            ("EDGE_SUBNET", "0.0.0.0/0", "EDGE_SUBNET must be a small private network"),
+            ("LOCAL_DEVELOPMENT_ACCESS", "true", "LOCAL_DEVELOPMENT_ACCESS is not a setting of this deployment"),
+            ("DEPLOY_PROJECT", "payengine", "DEPLOY_PROJECT must not be the name of another environment"),
+            ("FRONT_PROXY", "everybody", "FRONT_PROXY must be none or host"),
+            ("PUBLIC_SUBNET", "0.0.0.0/0", "PUBLIC_SUBNET must be a private network"),
+            ("ALERT_DELIVERY", "webhook", "alert-webhook-url must contain one address with https://"),
+            ("DISK_WARNING_PERCENT", "much", "DISK_WARNING_PERCENT must be a whole number"),
+            ("SERVICE_MEMORY", None, "SERVICE_MEMORY is missing or empty"))
+        # Each case has settings of its own, so they do not have to wait for each other.
+        with ThreadPoolExecutor(3) as pool:
+            self.assertEqual([one for one in pool.map(try_out, cases) if one], [])
 
     def test_refuses_an_open_folder_and_a_wrong_certificate(self):
         self.deployment.home.chmod(0o755)

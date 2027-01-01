@@ -244,6 +244,29 @@ class Releases(unittest.TestCase):
             self.assertIn("Another program is working", tool("release", "deploy", COMPATIBLE, expect=1)[0])
         self.assertEqual({name: one["Id"] for name, one in containers().items()}, before)
 
+    def test_05_visitors_behind_another_proxy(self):
+        """Scenario U: only with FRONT_PROXY=host may a proxy of this computer say which address a visitor has"""
+        def remaining():
+            return [int(request("GET", "/api/v1/demo/sessions/current", headers={
+                "X-Forwarded-For": "203.0.113.%d" % one}).headers["X-RateLimit-Remaining"]) for one in range(1, 4)]
+        settings = HOME / "settings.env"
+        before = settings.read_text()
+        one_address = remaining()
+        self.assertEqual(one_address, sorted(one_address, reverse=True))
+        self.assertLess(one_address[2], one_address[0])
+        try:
+            settings.write_text(re.sub("^FRONT_PROXY=.*$", "FRONT_PROXY=host", before, flags=re.M))
+            run(ROOT / "scripts/deploy-local.sh", "start", env={**os.environ, "DEPLOY_HOME": str(HOME)})
+            several = remaining()
+            self.assertEqual(len(set(several)), 1, several)
+            self.assertGreater(several[0], one_address[2])
+        finally:
+            settings.write_text(before)
+            run(ROOT / "scripts/deploy-local.sh", "start", env={**os.environ, "DEPLOY_HOME": str(HOME)})
+        again = remaining()
+        self.assertLess(again[2], again[0])
+        report("The addresses of a proxy count only if the settings name it")
+
     def test_06_incompatible_migration(self):
         """Scenario K: after a migration that older programs do not understand, there is no way back"""
         before = {one for one in self.settled() if one[0] != "payments"}

@@ -62,6 +62,8 @@ x-database-environment: &database-environment
   SPRING_FLYWAY_CONNECT_RETRIES_INTERVAL: 5s
   KAFKA_BOOTSTRAP_SERVERS: kafka:19092
   SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${DB_POOL_SIZE:-10}
+  # More than the gateway ever lets through at the same time, plus calls of other services. Each thread needs memory.
+  SERVER_TOMCAT_THREADS_MAX: "100"
 
 services:
   # ---------------------------------------------------------------------------------------- entrance
@@ -244,6 +246,9 @@ services:
   postgres:
     <<: *container
     image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    # Only the volume with the databases can be changed.
+    read_only: true
+    tmpfs: ["/run/postgresql:size=1m", "/tmp:size=64m,mode=1777"]
     networks: [data]
     environment:
       POSTGRES_USER: postgres
@@ -271,6 +276,7 @@ services:
     # Long enough to write everything to the disk.
     stop_grace_period: 60s
     mem_limit: 512m
+    pids_limit: 256
 
   # Creates the databases and logins that are missing, at every start. It never removes anything.
   postgres-init:
@@ -320,6 +326,7 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     mem_limit: 64m
+    pids_limit: 64
 
   kafka:
     <<: *container
@@ -360,6 +367,7 @@ services:
       start_interval: 1s
     stop_grace_period: 60s
     mem_limit: 768m
+    pids_limit: 512
 
   # Creates the topics that are missing and sets their retention. It never deletes a topic or an event.
   kafka-init:
@@ -375,6 +383,7 @@ services:
     depends_on:
       kafka: {condition: service_healthy}
     mem_limit: 256m
+    pids_limit: 256
 
   # Sessions and quotas. Nothing is stored on a disk, see docs/adr/029-anonymous-visitor-sessions.md.
   redis:
@@ -400,6 +409,7 @@ services:
       start_period: 15s
       start_interval: 1s
     mem_limit: 64m
+    pids_limit: 64
 
 # "internal" networks have no way to the internet and cannot publish a port. Who is in which network, and
 # why, is in docs/deployment/networking.md.
