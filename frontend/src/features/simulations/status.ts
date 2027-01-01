@@ -61,11 +61,11 @@ export const EXECUTION_TYPES: Record<ExecutionType, { label: string; text: strin
 
 /** In the order of the filter. */
 export const CATEGORIES: { value: Category; label: string }[] = [
-  { value: 'PAYMENT_RELIABILITY', label: 'Payment Reliability' },
+  { value: 'PAYMENT_RELIABILITY', label: 'Payment reliability' },
   { value: 'CONCURRENCY', label: 'Concurrency' },
-  { value: 'FRAUD_DETECTION', label: 'Fraud Detection' },
-  { value: 'FAILURE_RECOVERY', label: 'Failure Recovery' },
-  { value: 'FINANCIAL_INTEGRITY', label: 'Financial Integrity' },
+  { value: 'FRAUD_DETECTION', label: 'Fraud detection' },
+  { value: 'FAILURE_RECOVERY', label: 'Failure recovery' },
+  { value: 'FINANCIAL_INTEGRITY', label: 'Financial integrity' },
 ];
 
 /** "0.8 s", "12 s" or "2 min 5 s" */

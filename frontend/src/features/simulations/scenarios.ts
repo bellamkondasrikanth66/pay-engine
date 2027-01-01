@@ -1,6 +1,5 @@
 import {
   CopyCheckIcon,
-  FlaskConicalIcon,
   HourglassIcon,
   LayersIcon,
   type LucideIcon,
@@ -11,6 +10,7 @@ import {
   ShieldAlertIcon,
   Undo2Icon,
   WalletIcon,
+  WifiOffIcon,
 } from 'lucide-react';
 
 /**
@@ -27,6 +27,10 @@ export type Explanation = {
   how: string;
   pattern: string;
   without: string;
+  /** The mechanisms of the services that make it work */
+  implementation: string[];
+  /** What an engineer can use elsewhere */
+  takeaway: string;
   /** Path in the repository, and the name of the document */
   documents: [path: string, title: string][];
 };
@@ -42,6 +46,14 @@ const EXPLANATIONS: Record<string, Explanation> = {
     pattern:
       'Durable idempotency: a repeated request is answered again, but its financial effect happens once.',
     without: 'Five clicks would take $500.00 instead of $100.00.',
+    implementation: [
+      'The same idempotency key for every repetition',
+      'A PostgreSQL unique constraint that lets one request win',
+      'Key and payment stored in one transaction',
+      'A separate idempotency key for the ledger posting',
+    ],
+    takeaway:
+      'Retries are safe when the key is stored in the same transaction as its effect, and a database constraint decides which request wins.',
     documents: [
       ['docs/adr/008-payment-idempotency.md', 'Payment idempotency'],
       ['docs/adr/006-durable-idempotency.md', 'Durable idempotency in the ledger'],
@@ -57,6 +69,14 @@ const EXPLANATIONS: Record<string, Explanation> = {
     pattern: 'Pessimistic row-level locking within one database transaction.',
     without:
       'With a simple "read, then update", all five payments could pass the check, and the account would pay out $500.00 although it holds $250.00.',
+    implementation: [
+      'Pessimistic row locks, always taken in the same order',
+      'The balance check while the locks are held',
+      'Balances and ledger entries written in one transaction',
+      'A CHECK constraint against negative balances',
+    ],
+    takeaway:
+      'Check a balance in the transaction that changes it, while its row is locked. A check that was made earlier proves nothing.',
     documents: [
       ['docs/adr/005-financial-concurrency-control.md', 'Financial concurrency control'],
       ['docs/architecture/double-entry-accounting.md', 'Double-entry accounting'],
@@ -71,6 +91,13 @@ const EXPLANATIONS: Record<string, Explanation> = {
     pattern:
       'Atomic validation: the check and the change belong to one transaction, and either both happen or neither.',
     without: 'An account could become negative, or one side of a transfer could be booked without the other.',
+    implementation: [
+      'The balance check inside the posting transaction',
+      'A rejection that is stored with its error code',
+      'A CHECK constraint against negative balances',
+    ],
+    takeaway:
+      'Only the service that owns the balance can decide whether it is sufficient, and only at the moment of the transfer.',
     documents: [
       ['docs/architecture/financial-transaction-flow.md', 'Financial transaction flow'],
       ['docs/adr/002-ledger-as-financial-source-of-truth.md', 'The ledger as the source of truth'],
@@ -85,6 +112,13 @@ const EXPLANATIONS: Record<string, Explanation> = {
     how: 'The payment service asks the fraud service before it contacts the ledger. From $5,000.00, the rules ask for a review. The payment is then held until an operator decides. A held payment can still be approved, while a rejected one is final. Visitors cannot approve payments.',
     pattern: 'Risk-based screening before the financial transaction.',
     without: 'A large fraudulent payment would be complete before anybody has seen it.',
+    implementation: [
+      'A risk assessment before the ledger is called',
+      'A held state that is stored with the payment',
+      'A review by an operator, outside of this sandbox',
+    ],
+    takeaway:
+      'Put the decision before the transfer. A held payment can still be approved, while a completed one has to be reversed.',
     documents: [
       ['docs/architecture/fraud-detection-engine.md', 'Fraud detection engine'],
       ['docs/architecture/manual-review.md', 'Manual review'],
@@ -98,13 +132,20 @@ const EXPLANATIONS: Record<string, Explanation> = {
     how: 'The account has enough money, so only the fraud rules can stop this payment. From $10,000.00, they decline it. The ledger never receives a request. The customer only learns that the payment was declined, because the exact rule would help an attacker.',
     pattern: 'Rule-based fraud prevention as a mandatory step of the payment workflow.',
     without: 'The ledger would carry out the payment, because the balance is sufficient.',
+    implementation: [
+      'A mandatory fraud check before each transfer',
+      'Configurable rules with a risk assessment',
+      'A general reason for the customer, without the rule',
+    ],
+    takeaway:
+      'Prevention has to be a step that no payment can skip, and not a report that somebody reads afterwards.',
     documents: [
       ['docs/architecture/risk-scoring.md', 'Risk scoring'],
       ['docs/adr/014-synchronous-risk-assessment.md', 'Synchronous risk assessment'],
     ],
   },
   'lost-response': {
-    icon: FlaskConicalIcon,
+    icon: WifiOffIcon,
     problem:
       'The money has moved, but the connection breaks before the payment service hears about it. Was the customer charged or not?',
     impact: '$100.00 moves once between two accounts of this simulation.',
@@ -113,6 +154,15 @@ const EXPLANATIONS: Record<string, Explanation> = {
     pattern: 'Recovery of ambiguous outcomes with a durable reference and an idempotent posting.',
     without:
       'A blind repetition could charge the customer twice, and a blind cancellation could lose a payment.',
+    implementation: [
+      'A ledger reference that is stored before the transfer',
+      'A state of its own for an unknown outcome',
+      'A lookup by reference instead of a blind repetition',
+      'Idempotent ledger postings',
+      'A scheduled recovery',
+    ],
+    takeaway:
+      'A timeout is not a failure. Store that the outcome is unknown, ask for proof, and decide only then.',
     documents: [
       ['docs/architecture/payment-recovery.md', 'Payment recovery'],
       ['docs/adr/009-ambiguous-outcome-recovery.md', 'Recovery of ambiguous outcomes'],
@@ -128,6 +178,14 @@ const EXPLANATIONS: Record<string, Explanation> = {
     pattern: 'Retry with backoff from durable state. The stored workflow survives even a restart.',
     without:
       'The payment would be lost, or it would depend on the customer to try again at the right moment.',
+    implementation: [
+      'Retries that are stored in the database',
+      'A growing delay between the attempts',
+      'The same ledger reference for each attempt',
+      'Leases, so that one worker at a time handles a payment',
+    ],
+    takeaway:
+      'A retry belongs in durable state and not in a request that waits. Then it survives a restart as well.',
     documents: [
       ['docs/architecture/payment-recovery.md', 'Payment recovery'],
       ['docs/architecture/payment-orchestration.md', 'Payment orchestration'],
@@ -142,6 +200,14 @@ const EXPLANATIONS: Record<string, Explanation> = {
     pattern: 'Transactional outbox, at-least-once delivery and deduplication by the consumer.',
     without:
       'A payment could fail only because a message could not be sent, or complete without anybody ever hearing about it.',
+    implementation: [
+      'An outbox table, written in the transaction of the payment',
+      'Publication with retries until Kafka has confirmed the event',
+      'At-least-once delivery',
+      'Deduplication by event in the Notification Service',
+    ],
+    takeaway:
+      'Store an event together with the change that it describes. A message can then be late without being forgotten, and it never holds up the payment.',
     documents: [
       ['docs/architecture/transactional-outbox.md', 'Transactional outbox'],
       ['docs/architecture/event-delivery-guarantees.md', 'Event delivery guarantees'],
@@ -155,6 +221,13 @@ const EXPLANATIONS: Record<string, Explanation> = {
     how: 'The refund posts a new transaction with the opposite entries, which points to the original one. The ledger allows only one reversal for each transfer, and the refund has an idempotency key. Ledger entries can never be changed or deleted, which the database enforces.',
     pattern: 'Compensating transactions in an immutable, append-only ledger.',
     without: 'History would be lost, and a repeated refund could pay the money back twice.',
+    implementation: [
+      'A reversal with the opposite entries and a reference to the original',
+      'A unique constraint that allows one reversal for each transfer',
+      'Database triggers that refuse changes to ledger entries',
+      'An idempotency key for the refund',
+    ],
+    takeaway: 'Correct financial history by adding to it, and never by changing it.',
     documents: [
       ['docs/architecture/double-entry-accounting.md', 'Double-entry accounting'],
       ['docs/architecture/payment-orchestration.md', 'Payment orchestration'],
@@ -168,6 +241,13 @@ const EXPLANATIONS: Record<string, Explanation> = {
     how: 'The ledger compares its balances with its entries. This check then reads the payments and the ledger independently and compares them one by one, for your workspace and for your simulations. It reports what it could not examine instead of leaving it out.',
     pattern: 'Double-entry accounting with independent reconciliation.',
     without: 'A silent difference would only be found when a customer complains, or never.',
+    implementation: [
+      'Equal debits and credits in every posting',
+      'Balances that are recalculated from their entries',
+      'Payments and postings compared one by one',
+      'Read-only access to both services',
+    ],
+    takeaway: 'Books can be trusted when something that did not write them can prove that they are right.',
     documents: [
       ['docs/architecture/financial-reconciliation.md', 'Financial reconciliation'],
       ['docs/adr/016-independent-financial-reconciliation.md', 'Independent reconciliation'],
@@ -179,3 +259,8 @@ export const explain = (scenario: string): Explanation | undefined => EXPLANATIO
 
 /** For a scenario that the service has and this version of the page does not know. */
 export const iconOf = (scenario: string): LucideIcon => EXPLANATIONS[scenario]?.icon ?? HourglassIcon;
+
+/** Shown first, because they explain the most important guarantees. */
+const FEATURED = ['duplicate-payment', 'concurrent-payments', 'lost-response'];
+
+export const isFeatured = (scenario: string): boolean => FEATURED.includes(scenario);

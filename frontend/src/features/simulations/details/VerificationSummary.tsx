@@ -5,6 +5,7 @@ import type { Run } from '../api';
 import { countChecks, describeChecks } from '../evidence/findings';
 import { describeCheck, describeValue } from '../evidence/wording';
 import { describeRunStatus, isFinished } from '../status';
+import { EngineeringTakeaway } from './EngineeringTakeaway';
 import { TabLink } from './SimulationTabs';
 
 /** The number of checks that have passed, and every one that has not. */
@@ -15,7 +16,7 @@ export function VerificationSummary({ run }: { run: Run }) {
   const failed = run.evidence.expectations.filter(({ outcome }) => outcome === 'CONTRADICTED');
   const checks = describeChecks(run);
   return (
-    <Card aria-labelledby="verification-title" className="flex flex-col">
+    <Card aria-labelledby="verification-title" className="flex flex-col overflow-hidden">
       <CardHeader title="Verification" id="verification-title">
         {checks && <StatusBadge tone={tone}>{label}</StatusBadge>}
       </CardHeader>
@@ -41,6 +42,7 @@ export function VerificationSummary({ run }: { run: Run }) {
           </p>
         )}
       </div>
+      <EngineeringTakeaway scenario={run.scenarioId} />
       <div className="border-t px-4 py-3 text-sm sm:px-6">
         <TabLink tab="details">View all checks and references</TabLink>
       </div>

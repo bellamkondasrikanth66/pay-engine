@@ -14,12 +14,11 @@ import { Button } from '@/components/ui/button';
 import type { Catalog, Simulation } from '../api';
 import { whyUnavailable } from '../availability';
 import { ExecutionLabel } from '../ExecutionLabel';
-import { ExpectedFlow } from '../flow/SimulationFlow';
 import { catalogQuery, runListQuery } from '../queries';
 import { RunButton } from '../RunButton';
 import { RecordingSection, RunSection } from './RunSection';
 import { ScenarioExplanation } from './ScenarioExplanation';
-import { ScenarioSetup } from './ScenarioSetup';
+import { PreviewOverview, PreviewSummary } from './ScenarioPreview';
 import { SimulationTabs } from './SimulationTabs';
 
 export function SimulationPage() {
@@ -98,24 +97,22 @@ function SimulationDetails({ simulation, catalog }: { simulation: Simulation; ca
       ) : run ? (
         <RunSection key={run} id={run} simulation={simulation} />
       ) : (
-        <SimulationTabs
-          panels={{
-            overview: (
-              <div className="grid gap-4.5">
-                <ExpectedFlow simulation={simulation} />
-                <ScenarioSetup simulation={simulation} showLatest />
-              </div>
-            ),
-            details: (
-              <Card>
-                <EmptyState title="Nothing was executed yet">
-                  The steps, checks and references of a run appear here as soon as you start one.
-                </EmptyState>
-              </Card>
-            ),
-            explanation: <ScenarioExplanation simulation={simulation} />,
-          }}
-        />
+        <>
+          <PreviewSummary simulation={simulation} catalog={catalog} />
+          <SimulationTabs
+            panels={{
+              overview: <PreviewOverview simulation={simulation} />,
+              details: (
+                <Card>
+                  <EmptyState title="Nothing was executed yet">
+                    The steps, checks and references of a run appear here as soon as you start one.
+                  </EmptyState>
+                </Card>
+              ),
+              explanation: <ScenarioExplanation simulation={simulation} />,
+            }}
+          />
+        </>
       )}
     </>
   );

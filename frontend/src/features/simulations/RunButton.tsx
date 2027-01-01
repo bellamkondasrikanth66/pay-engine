@@ -24,6 +24,7 @@ type RunButtonProps = {
   /** It cannot be started at the moment. The page says why. */
   disabled: boolean;
   size?: 'default' | 'sm';
+  variant?: 'default' | 'outline';
   label?: string;
 };
 
@@ -32,6 +33,7 @@ export function RunButton({
   simulation,
   disabled,
   size = 'default',
+  variant = 'default',
   label = 'Run Simulation',
 }: RunButtonProps) {
   const [open, setOpen] = useState(false);
@@ -45,7 +47,7 @@ export function RunButton({
 
   return (
     <>
-      <Button size={size} disabled={disabled} onClick={() => setOpen(true)}>
+      <Button size={size} variant={variant} disabled={disabled} onClick={() => setOpen(true)}>
         <PlayIcon aria-hidden="true" /> {label}
         <span className="sr-only">: {simulation.title}</span>
       </Button>

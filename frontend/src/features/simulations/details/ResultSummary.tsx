@@ -15,10 +15,11 @@ import { formatDateTime, formatExactTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
 import type { Run } from '../api';
-import { type Metric, readMetrics, summarize } from '../evidence/results';
+import { readMetrics, summarize } from '../evidence/results';
 import { ExecutionLabel } from '../ExecutionLabel';
 import { RunStatusBadge } from '../RunStatusBadge';
 import { describeRunStatus, formatDuration, isFinished } from '../status';
+import { KeyFigures } from './KeyFigures';
 
 const ICONS: Record<string, LucideIcon> = {
   PASSED: CircleCheckIcon,
@@ -88,55 +89,8 @@ export function ResultSummary({ run, title, recorded }: ResultSummaryProps) {
           )}
         </dl>
       </div>
-      <SimulationMetrics metrics={metrics} finished={finished} />
+      <KeyFigures figures={metrics} missing={finished ? 'Not available' : 'Not known yet'} />
     </Card>
-  );
-}
-
-const VALUES: Record<Tone, string> = {
-  success: 'text-success-text',
-  warning: 'text-warning-text',
-  error: 'text-destructive-text',
-  info: 'text-info-text',
-  neutral: '',
-};
-
-function SimulationMetrics({ metrics, finished }: { metrics: Metric[]; finished: boolean }) {
-  return (
-    <dl
-      aria-label="Key figures"
-      className={cn(
-        // The gaps show the colour behind them, which makes the lines between the cells.
-        'grid grid-cols-2 gap-px border-t bg-border',
-        metrics.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-5',
-      )}
-    >
-      {metrics.map(({ label, value, tone = 'neutral', note }) => (
-        <div
-          key={label}
-          className="flex flex-col justify-between bg-card px-4 py-3 last:odd:col-span-2 sm:px-3.5 sm:last:odd:col-span-1 lg:px-6"
-        >
-          <dt className="text-sm text-muted-foreground">
-            {label}
-            {note && <span className="block text-xs">{note}</span>}
-          </dt>
-          {value === null ? (
-            <dd className="mt-0.5 leading-7 text-muted-foreground">
-              {finished ? 'Not available' : 'Not known yet'}
-            </dd>
-          ) : (
-            <dd
-              className={cn(
-                'mt-0.5 text-lg leading-7 font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums lg:text-xl',
-                VALUES[tone],
-              )}
-            >
-              {value}
-            </dd>
-          )}
-        </div>
-      ))}
-    </dl>
   );
 }
 

@@ -13,6 +13,7 @@ import { whyNothingCanStart } from './availability';
 import { catalogQuery, runListQuery } from './queries';
 import { RecentRuns } from './RecentRuns';
 import { SimulationCard } from './SimulationCard';
+import { isFeatured } from './scenarios';
 import { CATEGORIES } from './status';
 import { runPath } from './useStartSimulation';
 
@@ -28,13 +29,10 @@ export function SimulationsPage() {
     <>
       <PageHeader
         title="Simulation Lab"
-        description="Run controlled payment scenarios and explore how PayEngine handles concurrency, failures, fraud and financial recovery."
+        description="Explore how payment systems handle concurrency, fraud, failures and financial recovery."
       />
       <Notice className="mb-5">
-        <p>
-          Only virtual money is used. Simulations run in a separate part of your sandbox, so they change none
-          of your accounts, balances or statistics. Some of them create payments and ledger entries there.
-        </p>
+        <p>Simulations use isolated virtual accounts and do not affect your demo balances.</p>
       </Notice>
       {data ? (
         <Lab catalog={data} />
@@ -57,7 +55,10 @@ export function SimulationsPage() {
 function Lab({ catalog }: { catalog: Catalog }) {
   const [params, setParams] = useSearchParams();
   const chosen = CATEGORIES.find(({ value }) => toParam(value) === params.get('category'))?.value ?? null;
-  const visible = catalog.simulations.filter(({ category }) => chosen === null || category === chosen);
+  const visible = catalog.simulations
+    .filter(({ category }) => chosen === null || category === chosen)
+    // The order of the service, with the most important ones at the top.
+    .sort((one, other) => Number(isFeatured(other.id)) - Number(isFeatured(one.id)));
   const reason = whyNothingCanStart(catalog);
 
   const choose = (category: Category | null) =>
@@ -73,7 +74,7 @@ function Lab({ catalog }: { catalog: Catalog }) {
       )}
       <div role="group" aria-label="Category" className="mb-4.5 flex flex-wrap gap-2">
         <FilterButton active={chosen === null} onClick={() => choose(null)}>
-          All
+          All scenarios
         </FilterButton>
         {CATEGORIES.map(({ value, label }) => (
           <FilterButton key={value} active={chosen === value} onClick={() => choose(value)}>

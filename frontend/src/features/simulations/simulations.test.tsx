@@ -11,6 +11,22 @@ import { describeRunStatus, formatDuration, isFinished } from './status';
 
 const START = '/api/v1/simulations/:id/runs';
 
+/** The documents of the repository, without reading them */
+const DOCUMENTS = Object.keys(import.meta.glob('../../../../docs/**/*.md'));
+
+const SCENARIOS = [
+  'duplicate-payment',
+  'concurrent-payments',
+  'insufficient-balance',
+  'high-value-payment',
+  'fraudulent-payment',
+  'lost-response',
+  'service-outage',
+  'delayed-notification',
+  'payment-refund',
+  'financial-integrity',
+];
+
 const SECONDS = { timeout: 5_000 };
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name: new RegExp(`^${name}`) });
@@ -61,9 +77,21 @@ describe('the catalog', () => {
     expect(within(list).getAllByRole('heading', { level: 3 })).toHaveLength(10);
     expect(within(list).getAllByText('Live transaction')).toHaveLength(7);
     expect(within(list).getAllByText('Controlled failure')).toHaveLength(3);
-    expect(screen.getByText(/Only virtual money is used/)).toBeVisible();
+    expect(
+      screen.getByText('Simulations use isolated virtual accounts and do not affect your demo balances.'),
+    ).toBeVisible();
     expect(await screen.findByText('No runs yet')).toBeVisible();
     expect(gateway.received('POST', START)).toHaveLength(0);
+  });
+
+  it('begins with the scenarios that explain the most', async () => {
+    renderApp('/simulations');
+    const list = await screen.findByRole('list', { name: 'Scenarios' });
+    const titles = within(list)
+      .getAllByRole('heading', { level: 3 })
+      .map(({ textContent }) => textContent);
+    expect(titles.slice(0, 3)).toEqual(['Duplicate Payment', 'Concurrent Payments', 'Lost Payment Response']);
+    expect(within(list).getAllByText('Featured')).toHaveLength(3);
   });
 
   it('has an explanation for every scenario', async () => {
@@ -77,12 +105,12 @@ describe('the catalog', () => {
 
   it('can be filtered by category, which a link remembers', async () => {
     const { user, router } = renderApp('/simulations');
-    await user.click(await screen.findByRole('button', { name: 'Fraud Detection' }));
+    await user.click(await screen.findByRole('button', { name: 'Fraud detection' }));
     const titles = () => screen.getAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent);
     expect(titles()).toEqual(['High-Value Payment Review', 'Fraudulent Payment Detection']);
-    expect(screen.getByRole('button', { name: 'Fraud Detection' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Fraud detection' })).toHaveAttribute('aria-pressed', 'true');
     expect(router.state.location.search).toBe('?category=fraud-detection');
-    await user.click(screen.getByRole('button', { name: 'All' }));
+    await user.click(screen.getByRole('button', { name: 'All scenarios' }));
     expect(titles()).toHaveLength(10);
   });
 
@@ -126,6 +154,68 @@ describe('the catalog', () => {
     renderApp('/simulations', gateway);
     expect(await screen.findByRole('link', { name: 'View Lost Payment Response' })).toBeVisible();
     expect(screen.getByRole('button', { name: /^Run Simulation: Duplicate/ })).toBeDisabled();
+  });
+});
+
+describe('the page before the first run', () => {
+  it('shows what would happen, and no result', async () => {
+    renderApp('/simulations/duplicate-payment');
+    await heading('Duplicate Payment');
+    const preview = screen.getByRole('region', { name: 'Scenario preview' });
+    expect(preview).toHaveTextContent('Not executed yet');
+    expect(preview).toHaveTextContent(
+      'Initial balance$500.00Payment amount$100.00Requests5Estimated durationAbout 0.7 sSimulations left20 of 20',
+    );
+    expect(screen.getByRole('region', { name: 'Expected flow' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Expected outcome' })).toHaveTextContent(
+      'One payment is stored',
+    );
+    const facts = screen.getByRole('region', { name: 'Before you run it' });
+    for (const fact of [
+      'Durable idempotency',
+      '$100.00 moves once',
+      'One simulation and 1 of the 100 payments',
+      'Ledger Service',
+    ]) {
+      expect(facts).toHaveTextContent(fact);
+    }
+    expect(screen.queryByText(/Passed|checks passed|Total balance preserved/)).toBeNull();
+    expect(screen.queryByRole('group', { name: /replay/ })).toBeNull();
+  });
+
+  it('does not call a check that only reads a payment', async () => {
+    renderApp('/simulations/financial-integrity');
+    await heading('Financial Integrity Check');
+    expect(screen.getByRole('region', { name: 'Scenario preview' })).toHaveTextContent('AccessRead-only');
+    expect(screen.getByRole('region', { name: 'Before you run it' })).toHaveTextContent(
+      'Quota consumptionOne simulation',
+    );
+  });
+});
+
+describe('the explanation', () => {
+  it.each(SCENARIOS)('of %s is complete', async (scenario) => {
+    renderApp(`/simulations/${scenario}?tab=explanation`);
+    const card = await screen.findByRole('region', { name: 'How it works' });
+    for (const part of [
+      'Business problem',
+      'Why it occurs',
+      'Engineering concept',
+      'How PayEngine handles it',
+      'Without this protection',
+      'Engineering takeaway',
+    ]) {
+      const text = within(card).getByRole('heading', { name: part }).nextElementSibling?.textContent;
+      expect(text, part).toMatch(/^[A-Z$].{20,}[.?]$/);
+    }
+    const implementation = screen.getByRole('region', { name: 'Technical implementation' });
+    expect(within(implementation).getAllByRole('listitem').length).toBeGreaterThan(5);
+    for (const link of within(implementation).getAllByRole('link')) {
+      const path = link.getAttribute('href')!.split('/blob/main/')[1];
+      expect(DOCUMENTS).toContain(`../../../../${path}`);
+    }
+    expect(screen.getByRole('region', { name: 'Initial configuration' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Expected outcome' })).toBeVisible();
   });
 });
 
