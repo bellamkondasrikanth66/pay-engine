@@ -1,0 +1,42 @@
+# Nothing reaches an image unless it is listed here, so a new secret, backup or log is left out by itself.
+*
+
+# Backend
+!pom.xml
+!mvnw
+!.mvn
+!libs
+!services
+
+# Frontend and its web server
+!frontend
+!infrastructure
+infrastructure/*
+!infrastructure/nginx
+
+# Generated files and private settings within these folders
+**/target
+**/node_modules
+**/dist
+**/dist-e2e
+**/playwright-report
+**/test-results
+**/coverage
+**/logs
+**/*.log
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.dump
+**/secrets
+**/.vscode
+**/.idea
+**/.settings
+**/.classpath
+**/.project
+**/.factorypath
+**/.DS_Store
