@@ -61,6 +61,12 @@ def fingerprint():
             for database, tables in RECORDS.items() for table in tables}
 
 
+def rows():
+    """One value for each record, to see whether one is missing or has changed."""
+    return {(table, row[0]) for database, tables in RECORDS.items() for table in tables
+            for row in sql(database, "SELECT md5(t::text) FROM %s t" % table)}
+
+
 def unpublished():
     return sum(number(database, "SELECT count(*) FROM outbox_events WHERE status <> 'PUBLISHED'")
                for database in ("payment_db", "ledger_db"))
@@ -409,19 +415,20 @@ class Scenarios(unittest.TestCase):
         self.finished(visitor, visitor.pay(source, destination, "4.01"))
         wait_until(lambda: unpublished() == 0, 60, "An empty outbox")
         time.sleep(3)
-        before = fingerprint()
+        before = rows()
         restarts = {name: one["RestartCount"] for name, one in containers().items()}
         compose("stop", "postgres")
-        answer = visitor.pay(source, destination, "4.02")
+        key = str(uuid.uuid4())
+        answer = visitor.pay(source, destination, "4.02", key)
         self.assertIn(answer.status, (500, 502, 503, 504), answer.body)
         self.assertNotRegex(answer.body, "(?i)jdbc|hikari|exception|select ")
         start_again("postgres")
-        self.assertEqual(fingerprint(), before)
-
-        def pays():
-            done = visitor.pay(source, destination, "4.03")
-            return done.status in ANSWERED and self.finished(visitor, done)
-        report("During the outage: %s %s. A payment worked %s s after it" % (answer.status, answer.code, wait_until(pays, 90, "A payment")))
+        # The payment may have waited for the database and happen now, which changes two balances.
+        self.assertEqual({one for one in before - rows() if one[0] != "account_balances"}, set())
+        seconds = wait_until(lambda: visitor.pay(source, destination, "4.02", key).status in ANSWERED, 90, "The payment")
+        self.assert_one_transfer(self.finished(visitor, visitor.pay(source, destination, "4.02", key)), "4.02")
+        report("During the outage: %s %s. The same request worked %s s after it, and the money moved once" % (
+            answer.status, answer.code, seconds))
         self.assertEqual({name: one["RestartCount"] for name, one in containers().items()}, restarts)
         check_finances("--without-verification")
 
