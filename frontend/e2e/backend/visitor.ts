@@ -1,4 +1,10 @@
-import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  expect,
+  type Page,
+} from '@playwright/test';
 
 import { chooseAccount } from '../support/pages';
 
@@ -16,8 +22,8 @@ export class Visitor {
     this.page = page;
   }
 
-  static async launch(browser: Browser): Promise<Visitor> {
-    const context = await browser.newContext();
+  static async launch(browser: Browser, options?: BrowserContextOptions): Promise<Visitor> {
+    const context = await browser.newContext(options);
     const page = await context.newPage();
     await page.goto('/');
     await page.getByRole('button', { name: 'Launch Interactive Demo' }).click();

@@ -13,6 +13,9 @@ if (!gateway || new URL(gateway).port === '8080') {
 
 export default defineConfig({
   testDir: './e2e/backend',
+  // The pictures in the documentation are only renewed when somebody asks for it.
+  testMatch: process.env.SCREENSHOTS ? 'screenshots.spec.ts' : undefined,
+  testIgnore: process.env.SCREENSHOTS ? undefined : 'screenshots.spec.ts',
   tsconfig: './tsconfig.node.json',
   workers: 1,
   reporter: 'list',

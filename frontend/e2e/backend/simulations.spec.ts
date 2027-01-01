@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
+import { seesResult, start } from './runs';
 import { Visitor } from './visitor';
 
 type Run = {
@@ -7,19 +8,6 @@ type Run = {
   status: string;
   evidence: { payments: { id: string }[]; ledgerTransactions: { id: string; type: string }[] };
 };
-
-async function start(page: Page, scenario: string) {
-  await page.goto(`/simulations/${scenario}`);
-  await page.getByRole('button', { name: /^Run Simulation/ }).click();
-  await page.getByRole('button', { name: 'Run now' }).click();
-  await expect(page).toHaveURL(/\?run=/);
-  return new URL(page.url()).searchParams.get('run')!;
-}
-
-const seesResult = (page: Page) =>
-  expect(page.getByRole('region', { name: 'Run' }).getByText('Passed', { exact: true })).toBeVisible({
-    timeout: 60_000,
-  });
 
 test('two visitors simulate at the same time, and a reset leaves nothing behind', async ({ browser }) => {
   test.setTimeout(240_000);
