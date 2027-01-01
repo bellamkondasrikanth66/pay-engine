@@ -82,6 +82,9 @@ together() {
 # What is needed to understand a failure on a computer that disappears afterwards
 diagnose() {
     local one
+    echo "The last problems that the gateway has seen:"
+    docker logs --tail 3000 payengine-deploy-test-api-gateway-1 2> /dev/null |
+        grep -E '"level":"(WARN|ERROR)"' | tail -n 8 | cut -c 1-500 || true
     echo "The containers after the failure:"
     docker ps --all --filter "label=com.docker.compose.project=payengine-deploy-test" --format '{{.Names}}: {{.Status}}'
     for one in $(docker ps --all --quiet --filter "label=com.docker.compose.project=payengine-deploy-test"); do
@@ -110,7 +113,7 @@ case "${1:-}" in
         together test_scenarios.py \
             "${s}_01_restrictions ${s}_02_unsafe_starts ${s}_03_entrance ${s}_04_demo" \
             "${s}_05_payment ${s}_06_idempotency" \
-            "${s}_07_fraud ${s}_08_refund ${s}_09_simulations ${s}_10_isolation"
+            "${s}_07_fraud ${s}_08_refund ${s}_09_simulations ${s}_10_isolation" || { diagnose; exit 1; }
         # Each of these disturbs everything else.
         python3 "$tests/test_scenarios.py" ${s}_11_payment_service_is_killed \
             ${s}_12_docker_restarts_a_crashed_service ${s}_13_kafka_outage ${s}_14_redis_outage \

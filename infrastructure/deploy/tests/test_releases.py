@@ -16,6 +16,7 @@ import threading
 import time
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from pathlib import Path
 
@@ -23,7 +24,7 @@ HOME = Path(os.environ["DEPLOY_HOME"]).resolve()
 if not HOME.name.startswith(".deploy-test"):
     raise SystemExit("These tests only accept a folder whose name begins with .deploy-test")
 
-from deployment import DATABASES, ROOT, Visitor, containers, number, request, run, setting, sql, wait_until  # noqa: E402
+from deployment import DATABASES, DemoIsFull, ROOT, Visitor, containers, number, request, run, setting, sql, wait_until  # noqa: E402
 from test_scenarios import check_finances, fingerprint, report, rows, unpublished  # noqa: E402
 
 import release  # noqa: E402
@@ -255,17 +256,49 @@ class Releases(unittest.TestCase):
         self.assertEqual(one_address, sorted(one_address, reverse=True))
         self.assertLess(one_address[2], one_address[0])
         try:
-            settings.write_text(re.sub("^FRONT_PROXY=.*$", "FRONT_PROXY=host", before, flags=re.M))
+            changed = re.sub("^FRONT_PROXY=.*$", "FRONT_PROXY=host", before, flags=re.M)
+            settings.write_text(re.sub("^DEMO_MAX_ACTIVE=.*$", "DEMO_MAX_ACTIVE=1", changed, flags=re.M))
             run(ROOT / "scripts/deploy-local.sh", "start", env={**os.environ, "DEPLOY_HOME": str(HOME)})
             several = remaining()
             self.assertEqual(len(set(several)), 1, several)
             self.assertGreater(several[0], one_address[2])
+            # Scenario T: the earlier visitors of these tests already use the only place.
+            with self.assertRaises(DemoIsFull) as full:
+                Visitor().launch()
+            self.assertEqual(str(full.exception), "DEMO_CAPACITY_REACHED")
         finally:
             settings.write_text(before)
             run(ROOT / "scripts/deploy-local.sh", "start", env={**os.environ, "DEPLOY_HOME": str(HOME)})
         again = remaining()
         self.assertLess(again[2], again[0])
-        report("The addresses of a proxy count only if the settings name it")
+        report("The addresses of a proxy count only if the settings name it, and a full demo refuses visitors")
+
+    def test_05_server_defaults_and_a_flood(self):
+        """Scenario T: a server allows less, and one visitor cannot keep the others from paying"""
+        with tempfile.TemporaryDirectory() as place:
+            home = Path(place) / ".deploy-test-defaults"
+            text, _ = tool("release", "prepare", OUTPUT / ("payengine-%s.tar.gz" % FIRST), home=home)
+            self.assertIn("has no settings yet", text)
+            script = home / "releases" / FIRST / "files/scripts/deploy-local.sh"
+            run(script, "init", env={**os.environ, "DEPLOY_HOME": str(home)})
+            created = (home / "settings.env").read_text()
+            for line in ("DEMO_MAX_ACTIVE=5", "SIMULATION_MAX_RUNNING=2", "MAX_CONCURRENT_REQUESTS=64", "ALERT_DELIVERY=local",
+                         "WEB_ADDRESS=127.0.0.1", "FRONT_PROXY=none"):
+                self.assertIn("\n%s\n" % line, created)
+        loud, other = Visitor().launch(), Visitor().launch()
+        with ThreadPoolExecutor(41) as pool:
+            flood = [pool.submit(loud.get, "/accounts") for _ in range(400)]
+            source, destination = other.checking[:2]
+            key = str(uuid.uuid4())
+            # Both visitors have the same address here, so Nginx may refuse the payment for a moment as well.
+            paid = pool.submit(wait_until, lambda: other.pay(source, destination, "1.23", key).status in (200, 201, 202), 30, "The payment")
+            statuses = [one.result().status for one in flood]
+            seconds = paid.result()
+        self.assertLessEqual(set(statuses), {200, 429, 503})
+        self.assertGreater(statuses.count(429) + statuses.count(503), 0)
+        self.assertEqual(number("payment_db", "SELECT count(*) FROM payment_idempotency WHERE idempotency_key = '%s'" % key), 1)
+        report("Of 400 requests at once, %d were answered and the others refused. Another visitor paid after %s s" % (
+            statuses.count(200), seconds))
 
     def test_06_incompatible_migration(self):
         """Scenario K: after a migration that older programs do not understand, there is no way back"""
@@ -305,7 +338,8 @@ class Releases(unittest.TestCase):
                 key = str(uuid.uuid4())
                 answer = visitor.pay(source, destination, "1.11", key)
                 paid.append((key, answer.status, answer.json().get("id") if answer.status in (200, 201, 202) else None))
-                time.sleep(0.2)
+                # Slowly enough for the quota of a visitor, which would refuse some of them otherwise.
+                time.sleep(1)
         # A notification that exists only as an event in Kafka when the backup is taken.
         run("docker", "stop", containers()["notification-service"]["Id"])
         thread = threading.Thread(target=keep_paying)

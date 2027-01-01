@@ -350,6 +350,8 @@ class Scenarios(unittest.TestCase):
         finally:
             compose("unpause", "ledger-service")
         self.assertFalse("COMPLETED" in during.values(), during)
+        # Docker calls it unhealthy after a pause, and then refuses to start what depends on it.
+        wait_until(lambda: is_healthy("ledger-service"), 60, "The health of the ledger after the pause")
         self.assertEqual({one.status for one in answers} & set(ANSWERED), set(), [one.body for one in answers])
         report("In progress: %s. The visitors got: %s" % (sorted(during.values()), sorted((one.status, one.code) for one in answers)))
         report("The service was ready again after %s s" % start_again("payment-service"))
@@ -434,7 +436,7 @@ class Scenarios(unittest.TestCase):
         check_finances("--without-verification")
 
     def test_16_restart_of_everything(self):
-        """Scenario M: stop ends everything cleanly, and after a start each record is as before"""
+        """Scenario M: stop ends everything cleanly, and after a start with new secrets each record is as before"""
         check_finances()
         before = fingerprint()
         migrations = {name: sql(name, "SELECT version, installed_on FROM flyway_schema_history ORDER BY 1") for name in DATABASES}
@@ -444,6 +446,14 @@ class Scenarios(unittest.TestCase):
         codes = {name: one["State"]["ExitCode"] for name, one in containers().items()}
         # 143 is the answer of Java to a normal request to end, 137 would be a forced end.
         self.assertEqual(set(codes.values()) - {0, 143}, set(), codes)
+        # The same moment is used to replace secrets, as docs/deployment/maintenance.md describes it.
+        replaced = [HOME / "secrets" / name for name in ("LEDGER_SERVICE_SECRET", "API_GATEWAY_SERVICE_SECRET", "REDIS_PASSWORD",
+                                                         "PAYMENT_DB_PASSWORD", "LEDGER_DB_OWNER_PASSWORD", "METRICS_TOKEN")]
+        old = {file: file.read_text() for file in replaced}
+        for file in replaced:
+            file.unlink()
+        deploy("init")
+        self.assertEqual([file.name for file in replaced if file.read_text() == old[file]], [])
         started = time.time()
         deploy("start")
         report("Everything stopped within %d s and was ready again after %d s" % (stopped, time.time() - started))
@@ -454,6 +464,7 @@ class Scenarios(unittest.TestCase):
         self.assertEqual({name: sql(name, "SELECT version, installed_on FROM flyway_schema_history ORDER BY 1") for name in DATABASES}, migrations)
         deploy("smoke")
         check_finances()
+        report("%d secrets were replaced, and everything works with the new ones" % len(replaced))
 
 
 if __name__ == "__main__":

@@ -54,7 +54,10 @@ public final class TestGateway implements AutoCloseable {
     public static TestGateway start(TestRedis redis, Downstream downstream, String... settings) {
         // Spring would combine two values of the same setting, while the last one counts here.
         Map<String, String> arguments = new LinkedHashMap<>();
-        Stream.of(List.of("--server.port=0", "--GATEWAY_ALLOWED_ORIGINS=" + ORIGIN), redis.asArguments(),
+        // Many tests send far more requests at once than one visitor may. ConcurrencyLimitIT examines that limit.
+        Stream.of(List.of("--server.port=0", "--GATEWAY_ALLOWED_ORIGINS=" + ORIGIN,
+                                "--payengine.gateway.concurrency.total=1000",
+                                "--payengine.gateway.concurrency.per-workspace=1000"), redis.asArguments(),
                         downstream.asArguments(), List.of(settings))
                 .flatMap(List::stream)
                 .forEach(argument -> arguments.put(argument.substring(0, argument.indexOf('=')), argument));

@@ -141,7 +141,8 @@ class Visitor:
         while session["status"] == "PREPARING" and time.time() - started < 120:
             time.sleep(0.5)
             session = self.remember(self.get("/demo/sessions/current"))
-        assert session["status"] == "READY", session["status"]
+        assert session["status"] == "READY", "The demo is not ready: %s" % {
+            name: value for name, value in session.items() if name != "csrfToken"}
         self.accounts = self.read("/accounts?size=50")["content"]
         self.checking = [one["id"] for one in self.accounts if one["accountType"] == "CHECKING"]
 
