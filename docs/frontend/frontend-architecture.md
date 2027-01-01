@@ -59,7 +59,7 @@ only after it. With a workspace:
 | `/reconciliation` | The latest result of the comparison with the ledger                | Nothing                         |
 | `/notifications`  | What customers would be told                                       | Mark as read                    |
 | `/simulations`    | The scenarios of the [Simulation Lab](../architecture/simulation-lab.md) and recent runs | Start a run |
-| `/simulations/:scenario` | One scenario. `?run=` shows a run and `?view=recording` its recording | Start a run              |
+| `/simulations/:scenario` | One scenario. `?run=` shows a run, `?view=recording` its recording and `?tab=` one of the other tabs | Start a run |
 
 Each page is loaded when it is first opened. A defect of one page shows an error there and leaves the
 navigation usable.
@@ -70,7 +70,8 @@ navigation usable.
 | ----------------------------------- | -------------------- | ----------------------------------------------------------- |
 | Data of the services                | TanStack Query       | In memory only, and gone after a reload                     |
 | Filters, page and date range        | The address          | A list can be reloaded, bookmarked and returned to          |
-| Which simulation run is shown       | The address          | A reload shows the same run and cannot start another one    |
+| Which simulation run and tab is shown | The address        | A reload shows the same run and cannot start another one    |
+| The step and speed of a replay      | The diagram          | It is only a way to look at a run, and gone after a reload  |
 | A form                              | The form             | Nobody else needs it                                        |
 | A payment or refund without an answer | `sessionStorage`   | It has to [survive a reload](api-integration.md#payments-and-refunds) |
 | The chosen theme                    | `localStorage`       | It applies to the next visit                                |
@@ -136,14 +137,35 @@ midnight, so a day with a clock change has 23 or 25 hours. The date range includ
 
 ## Simulations
 
-- The page shows what the account service reports, and calculates no result of its own. Only the net change of the two
-  balances is a subtraction of two amounts from the ledger.
+- The page shows what the account service reports, and calculates no result of its own. Sums and differences of balances
+  are calculated from amounts of the ledger. If one of them is missing, the result is "Unavailable".
 - `scenarios.ts` explains a scenario: problem, solution, pattern and links to the documents. Names, amounts and
   expectations come from the service.
 - Each click gets one idempotency key, which is kept until there is an answer. So double clicks and repeated requests
   lead to one run.
 - Live transactions, controlled failures and recordings have labels with different words, icons and colours. The schema
   of a recording refuses a run that does not call itself recorded.
+
+### Diagrams
+
+```mermaid
+flowchart LR
+    RUN["Run<br/>recorded steps, requests, balances"] --> READ["readFrames"]
+    FLOW["Flow of the scenario<br/>nodes, links, what each step means"] --> READ
+    READ --> FRAMES["One frame for each step"]
+    FRAMES -->|"live: the last one"| DRAW["FlowDiagram"]
+    FRAMES -->|"replay: one after the other"| DRAW
+```
+
+- A `Flow` in `flow/scenarios` names the nodes and links of a scenario and says what a recorded step changes in them. It
+  contains no result. A node without evidence stays grey.
+- `readFrames` turns a run into frames. The live view, the replay and a recording use the same function, so they cannot
+  tell different stories.
+- `useReplay` only counts through the frames. It knows neither the API nor the run, and its timer exists only while it
+  plays.
+- `geometry.ts` calculates positions in pixels for the width that is there. Below 620 pixels, the diagram runs from top
+  to bottom. Text is never scaled. There is no library for diagrams.
+- For screen readers, a diagram is a picture with the result as its description, followed by a list of its steps.
 
 ## Known limitations
 

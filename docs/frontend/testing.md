@@ -45,13 +45,14 @@ same pages work with the original.
 | Welcome page      | Texts, launch, double clicks, lost answers, all workspaces in use, progress, failed preparation |
 | Sessions          | Reset, exit, warning, end, longest duration, extension by activity only, several tabs, late answers of an old workspace, no credentials in the storage |
 | Simulation Lab    | Filter, confirmation, double clicks, lost answers, reload and back button, progress, pending recovery, failed and inconclusive runs, limits, recordings that are always marked, the end of a session, keyboard |
+| Diagrams and replay | Every scenario with its real recorded steps, other results than the usual one, unknown and unavailable values, no success before the evidence, play, pause, speeds, single steps, no request and no timer during or after a replay |
 | Overview          | Figures, comparison, other figures without one, hours for a short history, chart as a table, empty periods, failure of one part |
 | Lists             | Search, filters, pages, the way back, phones                                                |
 | Accounts          | No wallet, a wallet that is being opened, frozen, ledger unavailable, a customer whose account could not be created        |
 | Reconciliation    | Undecided and acknowledged amounts stay apart, no all-clear without the service's own       |
 | Security          | The [headers](../architecture/security.md#response-headers) of a real web server in every browser test, no added script, no request to other addresses |
 | Themes            | System, choice, reload, other tabs, no flash                                                |
-| Layout            | All pages at 1920, 1440, 1280, 768, 390 and 360 pixels: nothing overflows, no amount is cut off |
+| Layout            | All pages at 1920, 1440, 1366, 1280, 1024, 768, 430, 390, 375, 360 and 320 pixels: nothing overflows, no amount is cut off |
 | Accessibility     | axe-core on all pages and in dialogs in both themes, a payment with the keyboard alone, focus in the header and after dialogs |
 
 ## Tests with real services
@@ -73,7 +74,7 @@ it prints where the logs are.
 | ----- | --------- | --------------- |
 | [workflows.spec.ts](../../frontend/e2e/backend/workflows.spec.ts) | Development workspace with the demo data | Pages, payments, refunds, lost answers, holds and new accounts |
 | [visitors.spec.ts](../../frontend/e2e/backend/visitors.spec.ts) | Two visitors in browser contexts of their own | $25,000 each, nothing shared, the same idempotency key in both, reset in all tabs, exit, no data without a session |
-| [simulations.spec.ts](../../frontend/e2e/backend/simulations.spec.ts) | Two visitors in browser contexts of their own | Both simulate at once, nothing shared, no own account changed, reload, recording, a failure and its recovery, reset during a run |
+| [simulations.spec.ts](../../frontend/e2e/backend/simulations.spec.ts) | Two visitors in browser contexts of their own | Both simulate at once, nothing shared, no own account changed, reload, recording, a failure and its recovery, reset during a run. A replay makes no payment, starts no run and changes no record. The diagrams of all ten scenarios agree with what the services have recorded |
 
 `npm run e2e:backend` alone runs the same tests against `E2E_GATEWAY_URL` and refuses port 8080. The fraud
 rules are real too: they hold large daily totals, so every run needs new demo data.
@@ -96,8 +97,9 @@ changes, change `width` and `height` in `DashboardPreview.tsx` too.
 | Fraud Monitor | [fraud](images/fraud.png) |
 | Reconciliation | [reconciliation](images/reconciliation.png) |
 | Notifications | [notifications](images/notifications.png) |
-| Simulation Lab | [light](images/simulation-light.png), [dark](images/simulation-dark.png), [phone](images/simulation-mobile.png) |
-| A simulation | [duplicate payment](images/simulation-duplicate.png), [concurrent payments](images/simulation-concurrent.png), [balances](images/simulation-balances.png), [timeline](images/simulation-timeline.png), [recovery](images/simulation-recovery.png), [technical details](images/simulation-details.png), [recording](images/simulation-recording.png) |
+| Simulation Lab | [light](images/simulation-light.png), [dark](images/simulation-dark.png), [preview of a scenario](images/simulation-preview.png) |
+| A simulation | [in progress](images/simulation-live.png), [replay](images/simulation-replay.png), [execution details](images/simulation-details.png), [how it works](images/simulation-explanation.png), [recording](images/simulation-recording.png), [dark](images/simulation-result-dark.png), [phone](images/simulation-mobile.png) |
+| All ten scenarios | [duplicate payment](images/simulation-duplicate-payment.png), [concurrent payments](images/simulation-concurrent-payments.png), [insufficient balance](images/simulation-insufficient-balance.png), [high-value payment](images/simulation-high-value-payment.png), [fraudulent payment](images/simulation-fraudulent-payment.png), [lost response](images/simulation-lost-response.png), [service outage](images/simulation-service-outage.png), [delayed notification](images/simulation-delayed-notification.png), [refund](images/simulation-payment-refund.png), [financial integrity](images/simulation-financial-integrity.png) |
 
 ## If something fails
 

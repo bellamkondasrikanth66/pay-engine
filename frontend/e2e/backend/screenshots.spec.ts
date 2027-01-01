@@ -13,26 +13,37 @@ const LARGE = {
   reducedMotion: 'reduce',
 } as const;
 
+const MARGIN = 16;
+
 const path = (name: string) => `../docs/frontend/images/simulation-${name}.png`;
 
-/** From the top of one element to the end of another one. The header stays at the top of the page. */
-async function save(page: Page, name: string, first: Locator, last = first) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const [start, end] = [(await first.boundingBox())!, (await last.boundingBox())!];
+/**
+ * From the top of one element to the end of the lowest of the others. The window gets as tall as the page,
+ * because Chromium resizes it for a moment when it takes a picture of more than the window shows.
+ */
+async function save(page: Page, name: string, first: Locator, others = first) {
+  const size = page.viewportSize()!;
+  await page.mouse.move(0, 0);
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: size.width, height });
+  const start = (await first.boundingBox())!;
+  const ends = await others.evaluateAll((list) =>
+    list.map((element) => element.getBoundingClientRect()).map(({ right, bottom }) => ({ right, bottom })),
+  );
   const clip = {
-    x: start.x - 20,
-    y: start.y - 20,
-    width: Math.max(start.width, end.x + end.width - start.x) + 40,
-    height: end.y + end.height - start.y + 40,
+    x: start.x - MARGIN,
+    y: start.y - MARGIN,
+    width: Math.max(start.x + start.width, ...ends.map(({ right }) => right)) - start.x + 2 * MARGIN,
+    height: Math.max(...ends.map(({ bottom }) => bottom)) - start.y + 2 * MARGIN,
   };
-  await page.screenshot({ path: path(name), fullPage: true, clip });
+  await page.screenshot({ path: path(name), clip });
+  await page.setViewportSize(size);
 }
 
 /** From the heading of the page to the end of its last card */
 async function savePage(page: Page, name: string) {
   const main = page.getByRole('main');
-  await page.mouse.move(0, 0);
-  await save(page, name, main.getByRole('link', { name: 'Simulation Lab' }), main.locator('section').last());
+  await save(page, name, main.getByRole('link', { name: 'Simulation Lab' }), main.locator('section'));
 }
 
 const SCENARIOS = [
@@ -79,7 +90,6 @@ test('simulation lab', async ({ browser }) => {
   for (let step = 0; step < 4; step++) {
     await replay.getByRole('button', { name: 'Next step' }).click();
   }
-  await page.mouse.move(0, 0);
   await save(page, 'replay', card('Transaction flow'));
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();

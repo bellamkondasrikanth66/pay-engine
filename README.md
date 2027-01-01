@@ -24,7 +24,8 @@ installation yet, so this works on your own computer.
 
 In the [Simulation Lab](docs/architecture/simulation-lab.md), a visitor runs ten scenarios with the real services, such
 as five clicks on Pay, five payments at the same moment, or an answer that gets lost after the money has moved. Each
-run shows what every service did and proves the result with the records of the ledger.
+run draws the way of the money from the records of the services, can be replayed step by step without a new payment,
+and proves its result with the ledger.
 
 | Welcome page | Dashboard of a visitor |
 | ------------ | ---------------------- |
@@ -32,7 +33,7 @@ run shows what every service did and proves the result with the records of the l
 
 | Simulation Lab | Result of a simulation |
 | -------------- | ---------------------- |
-| ![The Simulation Lab](docs/frontend/images/simulation-light.png) | ![Five concurrent payments](docs/frontend/images/simulation-concurrent.png) |
+| ![The Simulation Lab](docs/frontend/images/simulation-light.png) | ![Five concurrent payments](docs/frontend/images/simulation-concurrent-payments.png) |
 
 | Area                                                      | Status      |
 | --------------------------------------------------------- | ----------- |
@@ -74,6 +75,7 @@ run shows what every service did and proves the result with the records of the l
 | Limits for visitors, workspaces and storage               | Implemented |
 | Authenticated calls between services                      | Implemented |
 | Simulation Lab with ten scenarios, timelines and verified results | Implemented |
+| Diagrams of each scenario from recorded evidence, with a visual replay | Implemented |
 | Controlled failures of single simulated payments, and recorded demonstrations | Implemented |
 | Dashboards, tracing, CI/CD and deployment                 | Planned     |
 
@@ -575,5 +577,6 @@ pay-engine/
 | 9     | React financial dashboard                           | Complete |
 | 9.1   | Refined dashboard and secure interactive demo       | Complete |
 | 10    | Interactive Simulation Lab                          | Complete |
+| 10.1  | Simulation diagrams and visual replay               | Complete |
 | 11    | Monitoring, tracing and performance testing         | Planned  |
 | 12    | CI/CD, deployment and final documentation           | Planned  |

@@ -57,6 +57,25 @@ A payment has the same colour in lists, details, the timeline and the status cha
   apart. Still, a word is always beside the colour, and the chart has a legend with the numbers.
 - Burnt orange is not among them, because it means "selected" and "main action".
 
+### Diagrams
+
+The [diagrams of simulations](../architecture/simulation-lab.md#the-diagrams) use the same colours, each with a symbol
+and a word:
+
+| State         | Colour       | Symbol     |
+| ------------- | ------------ | ---------- |
+| Done          | Green        | Check mark |
+| Duplicate     | Grey         | Two sheets |
+| In progress   | Burnt orange | Dots       |
+| Waiting       | Amber        | Hourglass  |
+| Refused, lost | Red          | Cross      |
+| Returned      | Blue         | Arrow back |
+| Not reached   | Grey         | None       |
+
+- A dashed border means a concept without an event of its own.
+- A dashed line was not used, or broke off.
+- A halo marks what the current step has changed.
+
 ### Charts
 
 - The line of the current period is burnt orange. The area under it fades out towards the axis.
@@ -109,6 +128,8 @@ Corners have 12 pixels on cards and dialogs, 8 on buttons and inputs, and 6 or 4
 | `EmptyState`, `ErrorState`     | No data, and no answer. They must never look alike                        |
 | `ResponsiveDrawer`             | Details and longer forms. It comes from the side, or from below on phones |
 | `DateRangeSelector`            | Every period                                                              |
+| `Tabs`                         | Parts of one page that nobody needs at the same time                      |
+| `Tooltip`                      | The name of a button that has only a symbol. Never the only place of an information |
 
 ## Accessibility
 
@@ -120,6 +141,7 @@ The goal is level AA of WCAG 2.2.
 - Every form field has a label. Errors are connected to their field, and the first one gets the focus.
 - Charts have a table with the same numbers for screen readers.
 - Results of a payment are announced.
+- A diagram has a description and a list of its steps. A replay announces a step only when somebody moves by hand.
 - Without animations, if the system asks for reduced motion.
 
 [Automatic checks](testing.md) cover the contrast and structure of all pages in both themes. Nobody has tested

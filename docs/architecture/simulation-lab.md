@@ -4,8 +4,8 @@ Ten short scenarios show how PayEngine handles the situations that make payments
 simultaneous payments, fraud, lost answers, outages and refunds. A visitor starts one with a click and then sees what
 each service has done, with the balances before and after.
 
-The results are not animations. The same services that process every other payment produce them, and a run only
-passes if their records prove it. [ADR 033](../adr/033-simulation-lab.md) and
+The same services that process every other payment produce the results, and a run only passes if their records prove it.
+A diagram shows what happened, and every state in it comes from these records. [ADR 033](../adr/033-simulation-lab.md) and
 [ADR 034](../adr/034-controlled-failures.md) contain the decisions, and the [API guide](../api/simulations.md) the
 endpoints.
 
@@ -17,7 +17,10 @@ endpoints.
 2. Choose **Launch Interactive Demo** and wait until the sandbox is ready.
 3. Open **Simulation Lab** in the navigation.
 4. Choose **Run Simulation** on a card, read what will happen, and confirm with **Run now**.
-5. Follow the timeline. A reload or the back button never starts a run again.
+5. Follow the diagram. A reload or the back button never starts a run again.
+6. Look at the run again with the [visual replay](#the-visual-replay), or open the other two tabs.
+
+**View scenario** on a card shows a scenario without running it.
 
 Scenarios have fixed accounts and amounts. A visitor chooses only which one to run.
 
@@ -55,6 +58,72 @@ compares each recording with what its scenario does today. So a changed scenario
 With `SIMULATION_CONTROLLED_FAILURES=false`, the three scenarios cannot be started and only show their recording.
 
 ![A recorded demonstration](../frontend/images/simulation-recording.png)
+
+## The result page
+
+| Part                  | Shows                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| Result                | What happened in one sentence, and five key figures of the scenario                            |
+| **Overview**          | The transaction flow, the balances before and after, the checks in short, and what to learn from it |
+| **Execution Details** | The timeline with the time and origin of every event, each check with its expected and actual value, and the references of payments and ledger transactions |
+| **How It Works**      | The business problem, how PayEngine handles it, what would go wrong without that, and links to the documents |
+
+A value that nobody could read is called "Unavailable" and never shown as zero. The address remembers the run and the
+tab.
+
+Before the first run, the same page says "Not executed yet". It shows the accounts, the amounts and the expected
+outcome, and the diagram is a concept without states.
+
+![The preview of a scenario](../frontend/images/simulation-preview.png)
+
+### What a picture of a run means
+
+The page shows four different things, and says which one it is:
+
+| Kind                       | Where it appears                          | Where the states come from                                    |
+| -------------------------- | ----------------------------------------- | ------------------------------------------------------------- |
+| **Live execution**         | While a run is in progress                | The steps that the services have recorded so far              |
+| **Visual replay**          | After a run, under "Visual replay"        | The same steps once more, slowed down in the browser          |
+| **Concept**                | "Expected flow" before a run, and tiles with a dashed border | The explanation of the scenario, not an event |
+| **Recorded demonstration** | Behind **View recording**                 | The steps of a run in the past                                |
+
+![A run in progress](../frontend/images/simulation-live.png)
+
+Two things happen without an event of their own: the lock on the ledger account in Concurrent Payments, and the lookup
+of the stored reference in Lost Payment Response. Their tiles have a dashed border, and a note says what is known. So
+the page does not claim which of five payments got the lock first.
+
+### The diagrams
+
+| Scenario                     | The diagram shows                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| [Duplicate Payment](../frontend/images/simulation-duplicate-payment.png) | Five requests meet at one key. One creates the payment, four get it as their answer |
+| [Concurrent Payments](../frontend/images/simulation-concurrent-payments.png) | Five payments wait for one account, and then separate into completed and rejected |
+| [Insufficient Balance](../frontend/images/simulation-insufficient-balance.png) | The path ends at the ledger. Bars compare the balance with the amount |
+| [High-Value Payment Review](../frontend/images/simulation-high-value-payment.png) | The path stops at a person, in front of the ledger |
+| [Fraudulent Payment Detection](../frontend/images/simulation-fraudulent-payment.png) | The path leads to a refusal. The way to the ledger stays unused |
+| [Lost Payment Response](../frontend/images/simulation-lost-response.png) | The answer breaks off, and recovery finds the transfer on a second path |
+| [Service Outage Recovery](../frontend/images/simulation-service-outage.png) | A failed first attempt, and the detour through the stored retry |
+| [Delayed Notification](../frontend/images/simulation-delayed-notification.png) | The payment and the message about it on two separate paths |
+| [Payment Reversal and Refund](../frontend/images/simulation-payment-refund.png) | The transfer there, and the compensating entry back |
+| [Financial Integrity Check](../frontend/images/simulation-financial-integrity.png) | Four kinds of records meet in one comparison, for the workspace and for the simulations |
+
+![Five concurrent payments](../frontend/images/simulation-concurrent-payments.png)
+
+On a narrow screen, the diagrams run [from top to bottom](../frontend/images/simulation-mobile.png).
+
+### The visual replay
+
+Most runs are over in about a second. The replay shows their recorded steps one after the other, with 1.5 seconds for
+each, or with half or twice that speed. It can be paused and moved step by step.
+
+- It changes only what the browser draws. It **sends no request**, so it cannot make a payment, start a run or use up a
+  limit. A [browser test](../frontend/testing.md#tests-with-real-services) proves that with real payments.
+- It always has the order of the recorded steps, and the real duration stands beside it.
+- Key figures, balances and checks stay as they are, because they belong to the result and not to the replay.
+- With reduced motion in the system settings, the states change without movement.
+
+![The replay after four of seven steps](../frontend/images/simulation-replay.png)
 
 ## How a run works
 
@@ -110,7 +179,7 @@ anything about money. A payment that is refused can therefore be a success, if i
 **The timeline** contains only steps that a service has recorded, with the time of that service. Services on different
 computers could have slightly different clocks.
 
-![The timeline of a lost answer](../frontend/images/simulation-timeline.png)
+![The timeline, the checks and the references of a lost answer](../frontend/images/simulation-details.png)
 
 ## Isolation
 
@@ -176,7 +245,7 @@ a new run.
 The lab never repeats a payment to get over a problem. Recovery is the work of the
 [payment service](payment-recovery.md), which does not know that it is a demonstration.
 
-![A payment that waits for proof](../frontend/images/simulation-recovery.png)
+![A payment after its recovery](../frontend/images/simulation-lost-response.png)
 
 ## Verification
 
@@ -226,7 +295,10 @@ On a computer with 8 GB, an ARM processor and all services. This was light use a
 - A visitor cannot approve the held payment, because operator functions do not exist in the demo.
 - After a crash of the account service, a run waits for its lease, so it can take almost a minute longer.
 - If Redis restarts, all sessions end. Running simulations finish, but nobody can open them any more.
-- Progress is read about once a second. There is no live connection.
+- Progress is read about once a second. There is no live connection, so the diagram of a short run often goes straight to
+  its end. The replay shows what was in between.
+- A diagram can only be as detailed as the records. Two steps of different services within a few milliseconds may be
+  drawn in the wrong order, because every service has its own clock.
 - Only one language and only USD exist.
 
 ## Add a scenario
@@ -234,4 +306,6 @@ On a computer with 8 GB, an ARM processor and all services. This was light use a
 Implement [`Simulation`](../../services/account-service/src/main/java/com/payengine/account/simulation/Simulation.java):
 a definition and a method that uses `Execution` to act and to compare. Every action needs a name of its own, because a
 worker that continues a run recognizes finished actions by it. The explanation for the page belongs to
-[`scenarios.ts`](../../frontend/src/features/simulations/scenarios.ts).
+[`scenarios.ts`](../../frontend/src/features/simulations/scenarios.ts), and its diagram to
+[`flow/scenarios`](../../frontend/src/features/simulations/flow/scenarios). The
+[frontend architecture](../frontend/frontend-architecture.md#simulations) says how a diagram is described.
