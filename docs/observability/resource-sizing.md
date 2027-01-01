@@ -4,6 +4,9 @@ How much memory, processor and disk PayEngine needs with and without monitoring,
 figures were [measured on a laptop](../performance/benchmark-results.md). **Nothing has been tried on AWS or on any other
 server yet,** so every statement about a server below is an estimate.
 
+These are Java processes outside of containers. [Resources of the containers](../deployment/resources.md) has the
+figures for the whole application in Docker.
+
 ## Four numbers that are easily mixed up
 
 | Number                 | Example                 | Meaning                                                             |
@@ -85,7 +88,7 @@ For 8 GB and 2 processors:
 | Setting                          | Recommendation                                                                       |
 | -------------------------------- | ------------------------------------------------------------------------------------ |
 | Heap of each service             | 180 MB, with `-XX:+UseSerialGC -XX:TieredStopAtLevel=1`. No service ever filled half of it |
-| Limit for each service           | 384 MB, and 448 MB for `payment-service`                                             |
+| Limit for each service           | 448 MB, which [the containers](../deployment/resources.md#limits) use                |
 | Connections to PostgreSQL        | At most 10 for each service and 5 for reconciliation, so 55 together. Up to 54 were open, and none had to wait during payments |
 | Kafka                            | 256 MB of heap, 768 MB in total                                                      |
 | PostgreSQL, Redis                | 512 MB, and 64 MB of which 32 MB are data                                            |

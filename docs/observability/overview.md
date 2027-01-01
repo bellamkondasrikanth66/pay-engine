@@ -45,6 +45,8 @@ Metrics work at once, because every service offers them. **Traces and log files 
 SPRING_PROFILES_ACTIVE=observability ./mvnw -pl services/payment-service spring-boot:run
 ```
 
+For the application in containers, use `./scripts/deploy-local.sh start monitoring` [instead](../deployment/monitoring.md).
+
 Other commands:
 
 ```bash

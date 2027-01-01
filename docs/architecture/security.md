@@ -128,9 +128,11 @@ them therefore has to be private:
 The [demo workspaces](demo-workspaces.md) make it possible to let anonymous visitors in. At least this is still
 missing:
 
-1. A reverse proxy with HTTPS that serves the page with its headers and the gateway under one address.
-2. The private network, and container images with memory limits.
-3. Settings and secrets of the server, stored where only the server can read them.
+1. A name, and a certificate that browsers know. The [reverse proxy](../deployment/reverse-proxy.md) with HTTPS exists,
+   but its certificate is only for this computer.
+2. A server with a firewall. The [private networks](../deployment/networking.md) and the images with memory limits exist
+   and were only used on a laptop.
+3. A safe place for the secrets of the server. They are [files without encryption](../deployment/configuration.md#limits).
 4. Protection against attacks from many addresses. The quotas count for each address or workspace.
 5. A receiver for the [alerts](../observability/alerting.md). The rules exist, but they only reach a local receiver that
    prints them. Nothing watches the disk of the computer yet.

@@ -8,7 +8,7 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 10 are implemented.** The account service manages customers and
+**Phases 1 to 11 are implemented, and everything runs in containers.** The account service manages customers and
 accounts, the ledger service holds their balances in a double-entry ledger, and the
 payment service pays and refunds by coordinating the two. The fraud service assesses every
 payment with configurable demonstration rules before any money moves. The payment and ledger
@@ -20,7 +20,8 @@ shows all of this and makes payments through the gateway.
 
 Anybody can try it without an account: **Launch Interactive Demo** gives each visitor a temporary, separate
 [workspace](docs/architecture/demo-workspaces.md) with customers, virtual money and some payments. There is no public
-installation yet, so this works on your own computer.
+installation yet, so this works on your own computer. With Docker, [three commands](docs/deployment/quick-start.md)
+start everything in containers.
 
 In the [Simulation Lab](docs/architecture/simulation-lab.md), a visitor runs ten scenarios with the real services, such
 as five clicks on Pay, five payments at the same moment, or an answer that gets lost after the money has moved. Each
@@ -80,13 +81,16 @@ and proves its result with the ledger.
 | Metrics, traces and structured logs of all services, without secrets or IDs as labels | Implemented |
 | Optional monitoring stack with six Grafana dashboards and tested alerting rules | Implemented |
 | Load tests in an isolated environment, with proof that all money is right | Implemented |
-| CI/CD and deployment                                      | Planned     |
+| The whole application in containers with one HTTPS entrance, private networks and secrets as files | Implemented |
+| Tested recovery of the containers from killed services and outages of Kafka, Redis and PostgreSQL | Implemented |
+| CI/CD and deployment on a server                          | Planned     |
 
 Demo visitors are anonymous. A session separates them from each other, but there are no user accounts. Operator
 functions are off by default and work only on the same computer, with
 [credentials of their own](docs/architecture/manual-review.md#operator-protection). The local setup opens the
 development workspace to every program on your computer, so run it on your own machine only.
-[Security architecture](docs/architecture/security.md) says what is still missing for a public server.
+The containers contain no such access. [Security architecture](docs/architecture/security.md) says what is still missing
+for a public server.
 
 ## Engineering objectives
 
@@ -166,6 +170,17 @@ Further reading:
 - [Transactional outbox](docs/architecture/transactional-outbox.md)
 - [Kafka event contracts](docs/architecture/kafka-event-contracts.md)
 - [Event delivery guarantees](docs/architecture/event-delivery-guarantees.md)
+- [PayEngine in containers](docs/deployment/overview.md)
+- [Quick start with containers](docs/deployment/quick-start.md)
+- [Operation of the containers](docs/deployment/operation.md)
+- [Configuration and secrets of the containers](docs/deployment/configuration.md)
+- [Networks of the containers](docs/deployment/networking.md)
+- [Reverse proxy](docs/deployment/reverse-proxy.md)
+- [Container images](docs/deployment/images.md)
+- [Monitoring of the containers](docs/deployment/monitoring.md)
+- [Resources of the containers](docs/deployment/resources.md)
+- [Tests of the containers](docs/deployment/testing.md)
+- [Troubleshooting the containers](docs/deployment/troubleshooting.md)
 - [Observability](docs/observability/overview.md)
 - [Metrics](docs/observability/metrics.md)
 - [Grafana dashboards](docs/observability/grafana-dashboards.md)
@@ -237,6 +252,9 @@ Further reading:
 - [ADR 035: Optional observability](docs/adr/035-optional-observability.md)
 - [ADR 036: Protected metrics](docs/adr/036-protected-metrics.md)
 - [ADR 037: Linked traces for asynchronous work](docs/adr/037-linked-traces.md)
+- [ADR 038: One build for all service images](docs/adr/038-container-images.md)
+- [ADR 039: One entrance and private networks](docs/adr/039-single-entrance-and-private-networks.md)
+- [ADR 040: Secrets as files, and restrictions that nobody can switch off](docs/adr/040-secrets-as-files.md)
 
 ## Services
 
@@ -262,7 +280,7 @@ The [frontend](frontend/README.md) uses port 5173.
 | Security       | Spring Security 7, PostgreSQL row-level security                        |
 | Gateway        | Spring Cloud Gateway (Spring Cloud 2026.0.1), Spring Data Redis, Resilience4j |
 | Frontend       | React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts |
-| Infrastructure | PostgreSQL 18, Apache Kafka 4.4 in KRaft mode, Redis 8.2, Docker Compose |
+| Infrastructure | PostgreSQL 18, Apache Kafka 4.4 in KRaft mode, Redis 8.2, Nginx, Docker, Docker Compose |
 | Testing        | JUnit, Mockito, Testcontainers, WireMock, JSON Schema validation, Vitest, Testing Library, Playwright |
 | Observability  | Spring Boot Actuator, Micrometer, OpenTelemetry, Prometheus, Alertmanager, Grafana, Tempo, Loki, Alloy |
 | Performance    | k6, Python                                                              |
@@ -275,6 +293,18 @@ The [frontend](frontend/README.md) uses port 5173.
 | Delivery       | GitHub Actions, AWS                                                   |
 
 ## Getting started
+
+**Only want to use it?** Then you need Docker, but no Java and no Node.js:
+
+```bash
+./scripts/deploy-local.sh init
+./scripts/deploy-local.sh build
+./scripts/deploy-local.sh start     # then open https://localhost:8443
+```
+
+[Quick start with containers](docs/deployment/quick-start.md) explains this, and why the browser warns about the
+certificate. **The rest of this chapter is for changing the code.** Both can exist next to each other, because they share
+[nothing](docs/deployment/overview.md#containers-or-development).
 
 ### Prerequisites
 
@@ -518,6 +548,14 @@ The frontend has [tests of its own](docs/frontend/testing.md):
 | `npm run e2e`, in `frontend/`                               | Browser tests without a backend      |
 | `./scripts/test-frontend-with-services.sh`                  | Browser tests with all services, in a temporary environment |
 
+The [tests of the containers](docs/deployment/testing.md) start a deployment of their own and break its parts:
+
+| Command                                                     | Runs                                 |
+| ----------------------------------------------------------- | ------------------------------------ |
+| `./scripts/test-deployment.sh configuration`                | Settings, networks, secrets and private files, without starting anything |
+| `./scripts/test-deployment.sh scenarios`                    | The application in containers, with failures |
+| `./scripts/test-deployment.sh monitoring`                   | Metrics, dashboards and an alert     |
+
 The [performance tests](docs/performance/methodology.md) are not part of any build. They start a second, isolated
 PayEngine with its own databases.
 
@@ -583,17 +621,20 @@ pay-engine/
 │   ├── api/            API guides
 │   ├── architecture/   System and service documentation
 │   ├── database/       Database documentation
+│   ├── deployment/     The application in containers
 │   ├── frontend/       Design, architecture and tests of the frontend
 │   ├── observability/  Metrics, traces, logs, alerts and runbooks
 │   └── performance/    Load tests and their results
 ├── frontend/           Web application
-├── infrastructure/     Database, topic and Redis start scripts, monitoring, settings for a server
+├── infrastructure/     Images, reverse proxy, start scripts of database, topics and Redis, monitoring
 ├── libs/               Shared technical code: workspaces, transactional outbox, observability, operator access, test isolation
 ├── performance/        Load tests in an isolated environment
-├── scripts/            Local setup, monitoring, demo data, dead-letter replay, test evidence and environment
+├── scripts/            Local setup, containers, monitoring, demo data, dead-letter replay, test evidence and environment
 ├── services/           One Maven module per service
-├── docker-compose.yml  Local PostgreSQL, Kafka and Redis
-├── .env.example        Supported environment variables
+├── docker-compose.yml         PostgreSQL, Kafka and Redis for development
+├── docker-compose.deploy.yml  The whole application in containers
+├── .env.example               Supported environment variables
+├── .env.deploy.example        Settings of the containers
 ├── mvnw, mvnw.cmd      Maven Wrapper
 └── pom.xml             Parent project and dependency versions
 ```
@@ -615,4 +656,5 @@ pay-engine/
 | 10    | Interactive Simulation Lab                          | Complete |
 | 10.1  | Simulation diagrams and visual replay               | Complete |
 | 11    | Monitoring, tracing and performance testing         | Complete |
-| 12    | CI/CD, deployment and final documentation           | Planned  |
+| 12A   | The whole application in containers                 | Complete |
+| 12B, 12C | CI/CD, deployment on a server and final documentation | Planned  |

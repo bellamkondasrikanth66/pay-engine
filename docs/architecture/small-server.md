@@ -1,11 +1,13 @@
 # Running on a small server
 
-PayEngine should later fit on an inexpensive server that it shares with other projects. There is no deployment yet, and
-the [conditions for one](security.md#before-a-public-deployment) come first. This page contains what was measured and
+PayEngine should later fit on an inexpensive server that it shares with other projects. It is not on a server yet, and
+the [conditions for that](security.md#before-a-public-deployment) come first. This page contains what was measured and
 what it says about the size of a server.
 
-**Newer measurements** with defined workloads, with monitoring and for more server sizes are in
-[Benchmark results](../performance/benchmark-results.md) and [Resource sizing](../observability/resource-sizing.md).
+**Newer measurements** of the whole application in containers are in
+[Resources of the containers](../deployment/resources.md). Those with defined workloads, with monitoring and for more
+server sizes are in [Benchmark results](../performance/benchmark-results.md) and
+[Resource sizing](../observability/resource-sizing.md).
 
 ## Measurements
 

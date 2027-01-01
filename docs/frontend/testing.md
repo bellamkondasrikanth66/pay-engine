@@ -76,6 +76,9 @@ it prints where the logs are.
 | [visitors.spec.ts](../../frontend/e2e/backend/visitors.spec.ts) | Two visitors in browser contexts of their own | $25,000 each, nothing shared, the same idempotency key in both, reset in all tabs, exit, no data without a session |
 | [simulations.spec.ts](../../frontend/e2e/backend/simulations.spec.ts) | Two visitors in browser contexts of their own | Both simulate at once, nothing shared, no own account changed, reload, recording, a failure and its recovery, reset during a run. A replay makes no payment, starts no run and changes no record. The diagrams of all ten scenarios agree with what the services have recorded |
 
+`./scripts/test-deployment.sh browser` runs the tests for visitors and simulations against the
+[containers](../deployment/testing.md) instead. They have no development workspace, so `workflows.spec.ts` is left out.
+
 `npm run e2e:backend` alone runs the same tests against `E2E_GATEWAY_URL` and refuses port 8080. The fraud
 rules are real too: they hold large daily totals, so every run needs new demo data.
 
