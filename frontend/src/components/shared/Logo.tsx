@@ -1,6 +1,6 @@
 export function Logo() {
   return (
-    <span className="flex items-center gap-3">
+    <span className="flex items-center gap-3 max-[22.5rem]:gap-1.5">
       <svg viewBox="0 0 81 92" className="h-9 w-8 shrink-0" aria-hidden="true">
         <path
           className="fill-primary"

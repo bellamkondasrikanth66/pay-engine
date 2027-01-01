@@ -139,7 +139,7 @@ export const financialIntegrity: Flow = {
     },
     {
       id: 'wallets',
-      label: 'Wallet balances',
+      label: 'Balances',
       icon: ICONS.account,
       expected: '',
       small: true,
@@ -148,7 +148,7 @@ export const financialIntegrity: Flow = {
     },
     {
       id: 'funding',
-      label: 'Funding account',
+      label: 'Funding',
       icon: ICONS.funding,
       expected: '',
       small: true,

@@ -41,7 +41,7 @@ export function SimulationNode({ node, state, box, narrow, current, remark }: Si
         data-tone={tone}
         className={cn(
           'absolute flex items-center rounded-lg border text-sm transition-colors duration-300',
-          tight ? 'justify-center gap-1' : 'gap-2 px-2.5',
+          tight ? 'justify-center gap-1' : box.halfWidth < 70 ? 'gap-1 px-1.5 text-xs' : 'gap-2 px-2.5',
           tile,
           current && CURRENT,
         )}
@@ -56,7 +56,7 @@ export function SimulationNode({ node, state, box, narrow, current, remark }: Si
         <span className={cn('whitespace-nowrap tabular-nums', note ? 'font-semibold' : 'flex-1 font-medium')}>
           {node.label}
         </span>
-        <span className={tight ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{note}</span>
+        {note && <span className={tight ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{note}</span>}
         {symbol}
       </div>
     );

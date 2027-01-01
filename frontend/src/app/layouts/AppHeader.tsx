@@ -21,7 +21,7 @@ export function AppHeader() {
           <Logo />
         </Link>
         <MainNavigation />
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex items-center gap-2 max-[22.5rem]:gap-1 sm:gap-3">
           <NotificationDropdown />
           <SessionMenu className="hidden sm:block" />
           <ThemeSwitcher />
