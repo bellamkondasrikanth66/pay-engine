@@ -48,7 +48,8 @@ class MeterRulesTest {
     @Test
     void theProcessIsMeasured() {
         assertThat(registry.scrape()).contains("jvm_memory_used_bytes", "jvm_gc_", "jvm_threads_live_threads",
-                "process_cpu_usage", "process_uptime_seconds", "jvm_classes_loaded_classes")
+                "process_cpu_usage", "process_uptime_seconds", "jvm_classes_loaded_classes",
+                "disk_free_bytes", "disk_total_bytes")
                 .doesNotContain("jvm_threads_states_threads", "jvm_buffer");
     }
 }

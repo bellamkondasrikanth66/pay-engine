@@ -7,6 +7,8 @@ It only accepts a project whose name ends with "-test", and stops the monitoring
 """
 import base64
 import json
+import os
+import re
 import sys
 import time
 import unittest
@@ -18,6 +20,9 @@ from deployment import HOME, PORTS, ROOT, Visitor, compose, deploy, run, setting
 
 if not setting("DEPLOY_PROJECT").endswith("-test"):
     raise SystemExit("This test stops a service. It only accepts a project whose name ends with -test")
+
+
+RECEIVER = "payengine-test-webhook"
 
 
 def get(port, path, headers=None):
@@ -45,16 +50,48 @@ def alerts():
             for one in get("ALERTMANAGER_PORT", "/api/v2/alerts?active=true")}
 
 
+def messages():
+    """What the temporary receiver was sent"""
+    lines = run("docker", "logs", RECEIVER).stdout.splitlines()
+    return [json.loads(line.split(" ", 1)[1]) for line in lines if line.startswith("/hook-4f1c ")]
+
+
+def delivered(name):
+    return {one["status"] for message in messages() for one in message["alerts"] if one["labels"]["alertname"] == name}
+
+
 class Monitoring(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        """Alerts also go to a temporary receiver, which stands for a service on the internet."""
+        cls.settings = (HOME / "settings.env").read_text()
+        change = re.sub(r"^ALERT_DELIVERY=.*$", "ALERT_DELIVERY=webhook", cls.settings, flags=re.M)
+        # Every disk has less than all of its space free, so nothing has to be filled.
+        change = re.sub(r"^DISK_CRITICAL_PERCENT=.*$", "DISK_CRITICAL_PERCENT=100", change, flags=re.M)
+        (HOME / "settings.env").write_text(change)
+        address = HOME / "alert-webhook-url"
+        if address.exists():
+            address.chmod(0o600)
+        address.write_text("http://%s:9095/hook-4f1c" % RECEIVER)
         deploy("start", "monitoring")
+        image = re.search(r"image: (python:\S+)", (ROOT / "infrastructure/observability/compose.yml").read_text()).group(1)
+        run("docker", "rm", "--force", RECEIVER, check=False)
+        run("docker", "run", "--detach", "--name", RECEIVER, "--network", setting("DEPLOY_PROJECT") + "-monitoring_observability",
+            "--memory", "48m", image, "python", "-u", "-c", """
+import http.server
+class Receiver(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        print(self.path, self.rfile.read(int(self.headers["Content-Length"])).decode(), flush=True)
+        self.send_response(200); self.end_headers()
+http.server.HTTPServer(("", 9095), Receiver).serve_forever()""")
         cls.visitor = Visitor().launch()
 
     @classmethod
     def tearDownClass(cls):
         cls.visitor.exit()
+        run("docker", "rm", "--force", RECEIVER)
         deploy("monitoring", "stop")
+        (HOME / "settings.env").write_text(cls.settings)
 
     def test_1_all_services_are_observed(self):
         """Prometheus reaches all seven services with the token, and nobody else does"""
@@ -106,6 +143,32 @@ class Monitoring(unittest.TestCase):
             compose("up", "--detach", "--no-deps", "--no-recreate", "--wait", "notification-service")
         seconds = wait_until(lambda: not any(one[0] == "ServiceDown" for one in alerts()), 420, "The end of the alert")
         print("    It was resolved %s s after the service was healthy" % seconds, flush=True)
+        # The same through the webhook: the alert, its end, and nothing private.
+        wait_until(lambda: {"firing", "resolved"} <= delivered("ServiceDown"), 120, "Both messages")
+        sent = [alert for message in messages() for alert in message["alerts"]]
+        self.assertLessEqual({label for alert in sent for label in alert["labels"]},
+                             {"alertname", "severity", "service", "job", "instance", "topic", "type", "target", "reason", "storage", "scenario"})
+        text = json.dumps(messages())
+        secrets = [file.read_text() for file in (HOME / "secrets").iterdir()] + [self.visitor.accounts[0]["id"], "hook-4f1c"]
+        self.assertEqual([1 for value in secrets if value in text], [])
+        print("    The webhook received %d alerts, and nothing private" % len(sent), flush=True)
+
+    def test_5_storage_and_backups(self):
+        """Scenario R: a limit for the disk is exceeded and kept again, and the newest backup is known"""
+        for expression in ("disk:free:ratio", "sum(payengine_database_size_bytes)", "max(payengine_events_storage_bytes)"):
+            print("    %s = %s" % (expression, wait_until_value(expression)), flush=True)
+        wait_until(lambda: "firing" in delivered("DiskSpaceLow"), 240, "The alert about the disk")
+        self.assertIsNone(value("max(payengine_backup_last_success_timestamp_seconds)"))
+
+        settings = (HOME / "settings.env").read_text()
+        (HOME / "settings.env").write_text(re.sub(r"^DISK_CRITICAL_PERCENT=.*$", "DISK_CRITICAL_PERCENT=1", settings, flags=re.M))
+        # This also writes the limits anew.
+        run(ROOT / "scripts/backup.sh", "create", "monitoring", env={**os.environ, "DEPLOY_HOME": str(HOME)})
+        seconds = wait_until(lambda: "resolved" in delivered("DiskSpaceLow"), 240, "The end of the alert about the disk")
+        print("    The alert about the disk was sent, and its end %s s after the limit was kept" % seconds, flush=True)
+        wait_until(lambda: (value("time() - max(payengine_backup_last_success_timestamp_seconds)") or 9999) < 600, 90,
+                   "The backup in Prometheus")
+        self.assertEqual(value("max(payengine_backup_last_attempt_failed)"), 0)
 
     def test_4_definitions_fit(self):
         """Every query of the dashboards and rules is valid for the metrics of the containers"""

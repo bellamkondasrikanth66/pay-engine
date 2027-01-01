@@ -95,6 +95,7 @@ class PaymentMetricsIT {
     void theDatabaseTellsWhoWaitsForALock() throws Exception {
         double committed = measurements.gauge("payengine.database.committed");
         assertThat(committed).isPositive();
+        assertThat(measurements.gauge("payengine.database.size")).isGreaterThan(1_000_000);
         assertThat(measurements.gauge("payengine.database.lock.waits")).isZero();
 
         try (Connection holder = connections.getConnection(); Connection waiting = connections.getConnection()) {

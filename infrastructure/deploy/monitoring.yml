@@ -12,6 +12,13 @@ services:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-password
     secrets: [grafana-password]
 
+  alertmanager:
+    secrets: [alert-webhook-url]
+
+  # ./scripts/backup.sh writes the status there.
+  alert-receiver:
+    volumes: ["${DEPLOY_HOME:?}/status:/status:ro"]
+
   # The services send their traces through the private network, so no port is needed.
   tempo:
     networks: [observability, services]
@@ -27,6 +34,9 @@ secrets:
     file: ${DEPLOY_HOME:?}/secrets/METRICS_TOKEN
   grafana-password:
     file: ${DEPLOY_HOME:?}/secrets/GRAFANA_PASSWORD
+  # Empty, unless alerts are sent somewhere.
+  alert-webhook-url:
+    file: ${DEPLOY_HOME:?}/alert-webhook-url
 
 volumes:
   # Written by the services, read by Alloy.

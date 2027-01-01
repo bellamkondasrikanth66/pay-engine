@@ -18,7 +18,7 @@ x-defaults: &defaults
 services:
   prometheus:
     <<: *defaults
-    image: prom/prometheus:v3.17.0
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     profiles: [monitoring, full]
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -47,7 +47,7 @@ services:
 
   alertmanager:
     <<: *defaults
-    image: prom/alertmanager:v0.35.1
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     profiles: [monitoring, full]
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -57,7 +57,8 @@ services:
       - --cluster.listen-address=
     ports: ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
     volumes:
-      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      # The other file also sends alerts to an address of somebody's choice, see docs/observability/alerting.md.
+      - ./alertmanager/${ALERTMANAGER_CONFIG:-alertmanager.yml}:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
     healthcheck:
       test: ["CMD", "amtool", "--alertmanager.url=http://localhost:9093", "config", "show"]
@@ -68,10 +69,10 @@ services:
     mem_limit: 64m
     cpus: 0.1
 
-  # Writes every notification to its log and sends nothing anywhere.
+  # Writes every notification to its log and sends nothing anywhere. It also shows the status of backups.
   alert-receiver:
     <<: *defaults
-    image: python:3.14.11-alpine3.25
+    image: python:3.14.11-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
     profiles: [monitoring, full]
     command: [python, -u, /receiver.py]
     user: "65534:65534"
@@ -89,7 +90,7 @@ services:
 
   grafana:
     <<: *defaults
-    image: grafana/grafana:13.4.1
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     profiles: [monitoring, full]
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
@@ -127,7 +128,7 @@ services:
 
   tempo:
     <<: *defaults
-    image: grafana/tempo:3.1.2
+    image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
     profiles: [full]
     command: [-config.file=/etc/tempo/tempo.yml]
     environment:
@@ -142,7 +143,7 @@ services:
 
   loki:
     <<: *defaults
-    image: grafana/loki:3.7.11
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     profiles: [full]
     command: [-config.file=/etc/loki/loki.yml]
     environment:
@@ -155,7 +156,7 @@ services:
 
   alloy:
     <<: *defaults
-    image: grafana/alloy:v1.23.0
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     profiles: [full]
     # The user that the image creates, and not root.
     user: "473:473"

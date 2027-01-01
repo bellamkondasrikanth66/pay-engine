@@ -30,6 +30,9 @@ groups:
     rules:
       - record: service:connection_pool_usage:ratio
         expr: max by (service) (hikaricp_connections_active / hikaricp_connections_max)
+      # Each container sees the disk of the whole computer, or of Docker's virtual machine on a Mac.
+      - record: disk:free:ratio
+        expr: min(disk_free_bytes{job="payengine"} / disk_total_bytes{job="payengine"})
       - record: service:consumer_lag:events
         # A consumer that has not read anything yet has no lag, and its value is NaN.
         expr: sum by (service, topic) (kafka_consumer_fetch_manager_records_lag >= 0)

@@ -134,8 +134,25 @@ needed.
 | `payengine_database_deadlocks`                                    | Transactions that PostgreSQL ended                          |
 | `payengine_database_sessions`                                     | Connections of all clients                                  |
 | `payengine_database_lock_waits`                                   | Statements of this service that wait for a lock             |
+| `payengine_database_size_bytes`                                   | Size of the database on the disk                            |
 
 A database that the application rejects on purpose also rolls back: a request without enough money is one example.
+
+### Storage and backups
+
+| Metric                                            | Meaning                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `payengine_events_storage_bytes`                  | Size of all topics on Kafka's disk. The reconciliation service asks Kafka       |
+| `payengine_backup_last_success_timestamp_seconds` | When the newest backup was taken, or 0 if a release runs without any            |
+| `payengine_backup_last_test_timestamp_seconds`    | When a backup was last restored into a temporary database, or 0                 |
+| `payengine_backup_last_attempt_failed`            | 1 from a failed backup until the next successful one                            |
+| `payengine_backup_stored_bytes`                   | Size of all backups                                                             |
+| `payengine_disk_free_limit_ratio`                 | The limits of this deployment for the alert `DiskSpaceLow`, by `severity`       |
+
+A backup is a program that ends after a few seconds, so nobody could ask it. `./scripts/backup.sh` leaves the last five in
+a file, which the container `alert-receiver` shows to Prometheus. They exist only for a deployment.
+
+The free space itself (`disk_free_bytes`) comes from Micrometer. Each container sees the disk of the whole computer.
 
 ## Metrics of the libraries
 

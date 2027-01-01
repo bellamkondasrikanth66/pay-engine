@@ -4,6 +4,8 @@ import java.util.function.Function;
 
 import javax.sql.DataSource;
 
+import io.micrometer.core.instrument.Tags;
+
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -26,11 +28,13 @@ public class DatabaseMetrics {
         JdbcTemplate jdbc = new JdbcTemplate(database);
         return () -> describe(gauges.from(() -> jdbc.queryForObject("""
                 SELECT xact_commit, xact_rollback, deadlocks, numbackends,
+                    pg_database_size(current_database()) AS size,
                     (SELECT count(*) FROM pg_stat_activity
                      WHERE datname = current_database() AND wait_event_type = 'Lock') AS waiting
                 FROM pg_stat_database WHERE datname = current_database()
                 """, (row, number) -> new Activity(row.getLong("xact_commit"), row.getLong("xact_rollback"),
-                        row.getLong("deadlocks"), row.getLong("numbackends"), row.getLong("waiting")))));
+                        row.getLong("deadlocks"), row.getLong("numbackends"), row.getLong("waiting"),
+                        row.getLong("size")))));
     }
 
     /** The first three only grow, until the statistics of the database are reset. */
@@ -40,6 +44,7 @@ public class DatabaseMetrics {
         add(source, "deadlocks", "Transactions that were ended because of a deadlock", Activity::deadlocks);
         add(source, "sessions", "Connections to the database, from all clients", Activity::sessions);
         add(source, "lock.waits", "Statements of this service that wait for a lock", Activity::waiting);
+        source.gauge("payengine.database.size", "Size of the database on the disk", "bytes", Tags.empty(), Activity::size);
     }
 
     private static void add(SampledGauges.Source<Activity> source, String name, String description,
@@ -47,6 +52,7 @@ public class DatabaseMetrics {
         source.gauge("payengine.database." + name, description, value);
     }
 
-    private record Activity(long committed, long rolledBack, long deadlocks, long sessions, long waiting) {
+    private record Activity(long committed, long rolledBack, long deadlocks, long sessions, long waiting,
+            long size) {
     }
 }

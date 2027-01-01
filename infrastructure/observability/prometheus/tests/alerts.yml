@@ -190,3 +190,116 @@ tests:
               summary: The gateway cannot use Redis, and refuses requests until it can
               runbook: docs/observability/troubleshooting.md#redisunavailable
       - {eval_time: 9m, alertname: RedisUnavailable, exp_alerts: []}
+
+  - name: a full disk is reported in two steps, and a deployment can move the limits
+    interval: 1m
+    input_series:
+      - series: 'disk_free_bytes{job="payengine", service="ledger-service", path="/app/."}'
+        values: '500x10 120x20 30x20 500x20'
+      - series: 'disk_total_bytes{job="payengine", service="ledger-service", path="/app/."}'
+        values: '1000x80'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: DiskSpaceLow, exp_alerts: []}
+      - {eval_time: 15m, alertname: DiskSpaceLow, exp_alerts: []}
+      - eval_time: 25m
+        alertname: DiskSpaceLow
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Only 12% of the disk is free
+              runbook: docs/observability/troubleshooting.md#diskspacelow
+      - eval_time: 40m
+        alertname: DiskSpaceLow
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Only 3% of the disk is free
+              runbook: docs/observability/troubleshooting.md#diskspacelow
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Only 3% of the disk is free. Without space, PostgreSQL and Kafka stop
+              runbook: docs/observability/troubleshooting.md#diskspacelow
+      - {eval_time: 60m, alertname: DiskSpaceLow, exp_alerts: []}
+
+  - name: the limits of a deployment replace the usual ones
+    interval: 1m
+    input_series:
+      - series: 'disk_free_bytes{job="payengine", service="ledger-service", path="/app/."}'
+        values: '120x30'
+      - series: 'disk_total_bytes{job="payengine", service="ledger-service", path="/app/."}'
+        values: '1000x30'
+      - series: 'payengine_disk_free_limit_ratio{job="operations", severity="warning"}'
+        values: '0.1x30'
+      - series: 'payengine_disk_free_limit_ratio{job="operations", severity="critical"}'
+        values: '0.02x30'
+    alert_rule_test:
+      - {eval_time: 25m, alertname: DiskSpaceLow, exp_alerts: []}
+
+  - name: a disk that will be full in two days is reported before it is low
+    interval: 5m
+    input_series:
+      - series: 'disk_free_bytes{job="payengine", service="ledger-service", path="/app/."}'
+        values: '390000-500x120'
+      - series: 'disk_total_bytes{job="payengine", service="ledger-service", path="/app/."}'
+        values: '1000000x120'
+      - series: 'payengine_database_size_bytes{job="payengine", service="ledger-service"}'
+        values: '100000x60 300000x60'
+      - series: 'payengine_events_storage_bytes{job="payengine", service="reconciliation-service"}'
+        values: '1000x120'
+    alert_rule_test:
+      - eval_time: 9h
+        alertname: DiskFillsUp
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: If the disk continues to fill as in the last hours, it is full within three days
+              runbook: docs/observability/troubleshooting.md#diskfillsup
+      - {eval_time: 9h, alertname: DiskSpaceLow, exp_alerts: []}
+      - {eval_time: 4h, alertname: DataGrows, exp_alerts: []}
+      - eval_time: 9h
+        alertname: DataGrows
+        exp_alerts:
+          - exp_labels: {severity: warning, storage: PostgreSQL}
+            exp_annotations:
+              summary: The data of PostgreSQL uses 293kiB, which is more than a quarter of the disk
+              runbook: docs/observability/troubleshooting.md#datagrows
+
+  - name: a missing and a failed backup are reported, but only where there are backups
+    interval: 5m
+    input_series:
+      - series: 'payengine_backup_last_success_timestamp_seconds{job="operations"}'
+        values: '0x390'
+      - series: 'payengine_backup_last_attempt_failed{job="operations"}'
+        values: '0x30 1x360'
+    alert_rule_test:
+      - {eval_time: 25h, alertname: BackupMissing, exp_alerts: []}
+      - {eval_time: 1h, alertname: BackupFailed, exp_alerts: []}
+      - eval_time: 27h
+        alertname: BackupMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: There is no backup of the databases from the last 26 hours
+              runbook: docs/observability/troubleshooting.md#backupmissing
+      - eval_time: 4h
+        alertname: BackupFailed
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The last backup was not finished
+              runbook: docs/observability/troubleshooting.md#backupfailed
+
+  - name: an overloaded gateway is reported, and a few refused requests are not
+    interval: 1m
+    input_series:
+      - series: 'payengine_gateway_errors_total{service="api-gateway", code="OVERLOADED"}'
+        values: '0+2x20 40+20x20'
+    alert_rule_test:
+      - {eval_time: 15m, alertname: GatewayOverloaded, exp_alerts: []}
+      - eval_time: 35m
+        alertname: GatewayOverloaded
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The gateway has refused 100 requests in 5 minutes, because too many others were in progress
+              runbook: docs/observability/troubleshooting.md#gatewayoverloaded

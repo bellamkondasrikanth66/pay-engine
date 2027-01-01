@@ -22,11 +22,13 @@ FORBIDDEN = re.compile(r"\b(customer|account|payment|workspace|session|transacti
                        r"|\b(reference|idempotency_key|email|client_ip|exception_message)\b", re.I)
 WORDS = set("""sum rate increase max min avg count by without on ignoring group_left group_right or and unless offset
     bool histogram_quantile time vector absent clamp_min clamp_max le topk label_replace round
-    max_over_time avg_over_time sum_over_time""".split())
+    max_over_time avg_over_time sum_over_time predict_linear scalar""".split())
 # They appear with the first event of their kind. Until then, a panel says "No data".
 ON_DEMAND = {"payengine_operator_actions_total", "payengine_simulations_refused_total",
              "payengine_demo_workspaces_ended_total", "payengine_gateway_rate_limited_total", "ALERTS", "payengine_demo_workspaces_refused_total",
-             "process_resident_memory_bytes"}
+             "process_resident_memory_bytes", "payengine_backup_last_success_timestamp_seconds",
+             "payengine_backup_last_test_timestamp_seconds", "payengine_backup_last_attempt_failed",
+             "payengine_backup_stored_bytes"}
 
 problems = []
 
@@ -86,6 +88,11 @@ def read_rules():
     for match in re.finditer(r"^( *)expr: (\|\n(?:\1 +.*\n?)+|.*)", text, re.M):
         # Comments are not part of the query.
         expressions.append(("a rule", re.sub(r"^\|\n", "", match.group(2))))
+    # Both files for Alertmanager must group and repeat alerts in the same way.
+    local, webhook = ((FILES / "alertmanager" / name).read_text().split("\nroute:", 1)[1]
+                      for name in ("alertmanager.yml", "alertmanager-webhook.yml"))
+    if not webhook.startswith(local.rstrip("\n")) or "url_file:" not in webhook[len(local.rstrip("\n")):]:
+        problems.append("alertmanager-webhook.yml must be alertmanager.yml with one more receiver")
     return expressions, set(re.findall(r"- record: (\S+)", text))
 
 

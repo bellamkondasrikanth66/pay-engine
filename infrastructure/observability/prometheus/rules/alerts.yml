@@ -94,6 +94,69 @@ groups:
           summary: "{{ $labels.service }} cannot ask its database or Redis for the values of its metrics"
           runbook: docs/observability/troubleshooting.md#measurementsmissing
 
+      - alert: GatewayOverloaded
+        # These requests were refused and had no effect, so money is never affected.
+        expr: sum(increase(payengine_gateway_errors_total{code="OVERLOADED"}[5m])) > 20
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "The gateway has refused {{ $value | humanize }} requests in 5 minutes, because too many others were in progress"
+          runbook: docs/observability/troubleshooting.md#gatewayoverloaded
+
+  - name: storage
+    rules:
+      # A deployment can choose other limits with DISK_WARNING_PERCENT and DISK_CRITICAL_PERCENT.
+      - alert: DiskSpaceLow
+        expr: disk:free:ratio < (max(payengine_disk_free_limit_ratio{severity="warning"}) or vector(0.15))
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of the disk is free"
+          runbook: docs/observability/troubleshooting.md#diskspacelow
+
+      - alert: DiskSpaceLow
+        expr: disk:free:ratio < (max(payengine_disk_free_limit_ratio{severity="critical"}) or vector(0.05))
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of the disk is free. Without space, PostgreSQL and Kafka stop"
+          runbook: docs/observability/troubleshooting.md#diskspacelow
+
+      - alert: DiskFillsUp
+        # Not for a disk that is mostly empty, where the forecast is only noise.
+        expr: min(predict_linear(disk_free_bytes{job="payengine"}[6h], 3 * 86400)) < 0 and disk:free:ratio < 0.4
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "If the disk continues to fill as in the last hours, it is full within three days"
+          runbook: docs/observability/troubleshooting.md#diskfillsup
+
+      - alert: DataGrows
+        expr: |
+          label_replace(sum(max by (service) (payengine_database_size_bytes)), "storage", "PostgreSQL", "", "") > 0.25 * scalar(max(disk_total_bytes{job="payengine"}))
+          or label_replace(max(payengine_events_storage_bytes), "storage", "Kafka", "", "") > 0.25 * scalar(max(disk_total_bytes{job="payengine"}))
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "The data of {{ $labels.storage }} uses {{ $value | humanize1024 }}B, which is more than a quarter of the disk"
+          runbook: docs/observability/troubleshooting.md#datagrows
+
+      # Only where ./scripts/backup.sh is used, or a release is deployed. A computer for development has no such metric.
+      - alert: BackupMissing
+        expr: time() - max(payengine_backup_last_success_timestamp_seconds) > 26 * 3600
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "There is no backup of the databases from the last 26 hours"
+          runbook: docs/observability/troubleshooting.md#backupmissing
+
+      - alert: BackupFailed
+        expr: max(payengine_backup_last_attempt_failed) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The last backup was not finished"
+          runbook: docs/observability/troubleshooting.md#backupfailed
+
   - name: events
     rules:
       - alert: EventsNotPublished

@@ -27,6 +27,13 @@ A deployment would add its own receiver in `alertmanager.yml`.
 | `RedisUnavailable`           | critical | Redis does not answer the gateway                                         | 1 min  |
 | `MemoryPressure`             | warning  | The heap is 90 % full after a collection, or collections take 20 % of the time | 5 min |
 | `MeasurementsMissing`        | warning  | A service cannot ask for the values of its metrics                        | 5 min  |
+| `GatewayOverloaded`          | warning  | The gateway refused more than 20 requests in 5 min because of too many others | 2 min |
+| `DiskSpaceLow`               | warning  | Less than 15 % of the disk is free                                        | 10 min |
+| `DiskSpaceLow`               | critical | Less than 5 % of the disk is free                                         | 1 min  |
+| `DiskFillsUp`                | warning  | At the speed of the last 6 h, the disk is full within 3 days              | 1 h    |
+| `DataGrows`                  | warning  | PostgreSQL or Kafka uses more than a quarter of the disk                  | 30 min |
+| `BackupMissing`              | warning  | No backup from the last 26 h, where backups are expected                  | 30 min |
+| `BackupFailed`               | warning  | The last backup was not finished                                          |        |
 | `EventsNotPublished`         | warning  | The oldest event has waited for more than 1 min                           | 2 min  |
 | `EventsNotPublished`         | critical | It has waited for more than 15 min, or events were given up               | 1 min  |
 | `PublishingFails`            | warning  | Kafka refused more than 3 attempts in 5 min                               | 2 min  |
@@ -65,6 +72,35 @@ simulations without a single alert.
 - An alert that stays is repeated every 4 hours, or every hour if it is critical.
 - The end of an alert is reported too.
 
+## Sending alerts somewhere
+
+By default, **nothing leaves the computer**: a small container writes each notification to its log. A containerized
+deployment can also send them to a webhook, for example of a chat or a service that wakes somebody up.
+
+1. Write the address, and nothing else, into the file `alert-webhook-url` next to `settings.env`. It must begin with
+   `https://`. Whoever knows such an address can use it, so it is never a setting, never in Git and never in a log:
+
+   ```bash
+   read -rs address
+   rm -f .deploy/alert-webhook-url
+   (umask 077 && printf '%s' "$address" > .deploy/alert-webhook-url)
+   ```
+
+2. Set `ALERT_DELIVERY=webhook` in `settings.env`.
+3. Start the monitoring again: `./scripts/deploy-local.sh start monitoring`.
+
+Alertmanager then sends its [usual JSON](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config): name,
+severity, service, summary and runbook of each alert, and later that it is over. Alerts are made from metrics, and those
+never contain anything about a visitor, an account or a payment. Grouping and repetition are the same as for the log, and
+at most 20 alerts are in one message.
+
+Services with a format of their own, such as Slack, Discord or e-mail, need another entry in
+[alertmanager-webhook.yml](../../infrastructure/observability/alertmanager/alertmanager-webhook.yml). Alertmanager
+supports them directly, and reads their passwords from files as well.
+
+The [monitoring test](../../infrastructure/deploy/tests/test_monitoring.py) sends an alert and its end to a temporary
+receiver on the same computer. No message has been sent to a real service so far.
+
 ## Where the limits come from
 
 They are first assumptions for one computer with few visitors, based on the
@@ -76,6 +112,8 @@ They are first assumptions for one computer with few visitors, based on the
 | 100 events of lag     | The tests never had that many. A queue that grows for 5 minutes does not shrink by itself      |
 | 1 min for an event    | An event is usually published within a second. Kafka can restart within a minute               |
 | 20 min for recovery   | Recovery gives up after about 10 minutes, so nothing should be older                           |
+| 15 % and 5 % of the disk | PostgreSQL needs room for its own maintenance. `DISK_WARNING_PERCENT` and `DISK_CRITICAL_PERCENT` change them |
+| 26 h for a backup     | One each day, and two hours for a late one                                                     |
 | 1 h for reconciliation | A run is due every 15 minutes, so three of them have failed                                   |
 
 On a server with more visitors, they have to be measured again.

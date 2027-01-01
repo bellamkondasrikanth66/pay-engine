@@ -33,6 +33,15 @@ scrape_configs:
         regex: kafka_.+;payengine_.+
         action: drop
 
+  # What programs leave behind that only run for a few seconds: backups, and the limits for the disk.
+  - job_name: operations
+    scrape_interval: 30s
+    honor_labels: true
+    sample_limit: 100
+    static_configs:
+      - targets: [alert-receiver:9095]
+        labels: {service: operations}
+
   - job_name: monitoring
     scrape_interval: 30s
     static_configs:

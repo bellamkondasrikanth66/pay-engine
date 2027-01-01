@@ -28,7 +28,7 @@ class MeterRules implements MeterFilter {
     /** Measured elsewhere in a more useful way, or not used at all. */
     private static final Set<String> UNUSED = Set.of("spring.data.repository.invocations",
             "tomcat.sessions", "jvm.threads.states", "executor",
-            "application", "disk", "jdbc.connections", "http.client.requests.active", "jvm.info", "jvm.compilation",
+            "application", "jdbc.connections", "http.client.requests.active", "jvm.info", "jvm.compilation",
             "jvm.buffer");
 
     /** Addresses, which say nothing about the work and would be different after every move. */

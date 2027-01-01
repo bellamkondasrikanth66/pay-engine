@@ -65,7 +65,10 @@ compose() {
 }
 
 monitoring() {
+    local config=alertmanager.yml
+    [ "$(setting ALERT_DELIVERY)" != webhook ] || config=alertmanager-webhook.yml
     clean env OBSERVABILITY_PROJECT="$(setting DEPLOY_PROJECT)-monitoring" LOG_DIRECTORY=deployment-logs \
+        ALERTMANAGER_CONFIG="$config" \
         GRAFANA_PASSWORD=unused METRICS_TOKEN=unused \
         PROMETHEUS_TARGETS="$PWD/infrastructure/deploy/prometheus-targets.yml" \
         docker compose --env-file "$settings" -f "${monitoring_files[0]}" -f "${monitoring_files[1]}" "$@"
@@ -158,6 +161,20 @@ check() {
     [[ $(setting PUBLIC_SUBNET) =~ ^(10|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\.[0-9.]+/28$ ]] && [ "$(setting PUBLIC_SUBNET)" != "$(setting EDGE_SUBNET)" ] ||
         problems+=("PUBLIC_SUBNET must be a private network such as 172.31.83.16/28, and another one than EDGE_SUBNET")
 
+    for name in DISK_WARNING_PERCENT DISK_CRITICAL_PERCENT BACKUP_KEEP BACKUP_RESERVE_MB MAX_CONCURRENT_REQUESTS \
+        MAX_CONCURRENT_RESERVED MAX_CONCURRENT_PER_VISITOR; do
+        [[ $(setting "$name") =~ ^[0-9]{1,6}$ ]] || problems+=("$name must be a whole number")
+    done
+    case "$(setting ALERT_DELIVERY)" in
+        local) ;;
+        webhook)
+            # Without encryption only to another container, whose name has no point.
+            grep -qsxE 'https://[^[:space:]]+|http://[a-z0-9-]+(:[0-9]+)?(/[^[:space:]]*)?' "$home/alert-webhook-url" ||
+                problems+=("$home/alert-webhook-url must contain one address with https://, because ALERT_DELIVERY is webhook")
+            ;;
+        *) problems+=("ALERT_DELIVERY must be local or webhook") ;;
+    esac
+
     for name in $(secret_names); do
         if [ ! -s "$home/secrets/$name" ]; then
             problems+=("The secret $name is missing or empty")
@@ -187,6 +204,10 @@ check() {
         fail "Nothing was started"
     fi
     write_front_proxy
+    mkdir -p "$home/status"
+    chmod 755 "$home/status"
+    [ -e "$home/alert-webhook-url" ] || : > "$home/alert-webhook-url"
+    chmod 444 "$home/alert-webhook-url"
     compose config --quiet
     monitoring --profile full config --quiet
     echo "The settings are valid"
@@ -210,6 +231,16 @@ write_front_proxy() {
     if cmp -s "$file.new" "$file"; then rm "$file.new"; else mv "$file.new" "$file"; fi
 }
 
+# Nginx reads these files only when it starts, and Compose does not notice that a renewed one has the same name.
+renew_web() {
+    if compose exec -T web cat /run/secrets/tls-certificate | cmp -s - "$home/tls/certificate.pem" &&
+        { [ -z "$images" ] || compose exec -T web cat /etc/nginx/front-proxy.conf | cmp -s - "$home/front-proxy.conf"; }; then
+        return 0
+    fi
+    echo "Starting web again with the new certificate or proxy"
+    compose up --detach --no-deps --force-recreate --wait --wait-timeout 60 web
+}
+
 start() {
     [ ! -e "$home/restore-in-progress" ] ||
         fail "A backup was not restored completely. Repeat ./scripts/backup.sh restore, or delete this deployment"
@@ -222,7 +253,9 @@ start() {
         compose ps --all --format 'table {{.Service}}\t{{.Status}}' >&2
         fail "Not everything has started. Look at ./scripts/deploy-local.sh logs <service>"
     fi
+    renew_web
     if [ "${1:-core}" != core ]; then
+        DEPLOY_HOME=$home python3 infrastructure/operations/backup.py publish
         monitoring --profile "$1" up --detach --wait --wait-timeout 180
     fi
     addresses

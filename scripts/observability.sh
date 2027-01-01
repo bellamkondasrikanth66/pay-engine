@@ -50,17 +50,34 @@ case "${1:-}" in
             docker compose --progress quiet --env-file .env.example --project-name payengine-observability-check \
                 -f infrastructure/observability/compose.yml --profile full run --rm --no-deps -T "$@"
         }
+        work=$(mktemp -d)
         trap 'docker compose --env-file .env.example --project-name payengine-observability-check \
-            -f infrastructure/observability/compose.yml --profile full down --volumes > /dev/null 2>&1' EXIT
+            -f infrastructure/observability/compose.yml --profile full down --volumes > /dev/null 2>&1; rm -r "$work"' EXIT
+        # The first one also creates the network for all of them. The others do not depend on each other.
         run --entrypoint promtool prometheus check config "$rules/prometheus.yml"
-        run --entrypoint promtool -v "$PWD/infrastructure/observability/prometheus/tests:$rules/tests:ro" \
+        printf 'https://alerts.example/test' > "$work/alert-webhook-url"
+        processes=
+        together() {
+            name=$1
+            shift
+            { "$@" > "$work/$name" 2>&1 || echo "$name" >> "$work/failed"; } &
+            processes="$processes $!"
+        }
+        together rules run --entrypoint promtool -v "$PWD/infrastructure/observability/prometheus/tests:$rules/tests:ro" \
             prometheus test rules "$rules/tests/alerts.yml"
-        run --entrypoint amtool alertmanager check-config /etc/alertmanager/alertmanager.yml
-        run loki -config.file=/etc/loki/loki.yml -verify-config -log.level=error
-        run tempo -config.file=/etc/tempo/tempo.yml -config.verify=true
-        run alloy validate /etc/alloy/config.alloy
-        run -v "$PWD/infrastructure:/repo/infrastructure:ro" -v "$PWD/docs:/repo/docs:ro" --entrypoint python \
-            alert-receiver /repo/infrastructure/observability/tests/check_definitions.py
+        together alerts run --entrypoint amtool alertmanager check-config /etc/alertmanager/alertmanager.yml
+        together webhook run -v "$PWD/infrastructure/observability/alertmanager:/files:ro" \
+            -v "$work/alert-webhook-url:/run/secrets/alert-webhook-url:ro" \
+            --entrypoint amtool alertmanager check-config /files/alertmanager-webhook.yml
+        together loki run loki -config.file=/etc/loki/loki.yml -verify-config -log.level=error
+        together tempo run tempo -config.file=/etc/tempo/tempo.yml -config.verify=true
+        together alloy run alloy validate /etc/alloy/config.alloy
+        together definitions run -v "$PWD/infrastructure:/repo/infrastructure:ro" -v "$PWD/docs:/repo/docs:ro" \
+            --entrypoint python alert-receiver /repo/infrastructure/observability/tests/check_definitions.py
+        # shellcheck disable=SC2086
+        wait $processes
+        for name in rules alerts webhook loki tempo alloy definitions; do sed "s/^/$name: /" "$work/$name"; done
+        [ ! -e "$work/failed" ] || { echo "Not valid: $(tr '\n' ' ' < "$work/failed")" >&2; exit 1; }
         echo "All files are valid"
         ;;
     *) usage ;;

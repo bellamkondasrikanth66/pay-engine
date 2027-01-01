@@ -398,7 +398,7 @@ def replace(action, version, dry_run):
         say("This was only a check. Nothing was changed")
         return 0
 
-    from backup import create
+    from backup import create, publish
     monitoring = monitoring_profile()
     backup = None
     say("Stopping the application. Visitors cannot use it until the new version has started")
@@ -417,6 +417,7 @@ def replace(action, version, dry_run):
         explain(version)
         record(action, version, "failed", started, previous=current, backup=backup, migrations=migrations or None)
         return recover(version, current, before, monitoring, started)
+    publish()
     seconds = round(time.time() - interrupted)
     record(action, version, "succeeded", started, previous=current, backup=backup, interruption=seconds, smoke=smoke,
            migrations=migrations or None)

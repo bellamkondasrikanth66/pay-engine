@@ -1,4 +1,4 @@
-# Nothing leaves this computer. A deployment would add its own receiver here.
+# Nothing leaves this computer. With alertmanager-webhook.yml, alerts are also sent to an address of your choice.
 route:
   receiver: local
   group_by: [alertname, service]

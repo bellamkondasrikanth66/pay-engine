@@ -11,6 +11,7 @@ DEPLOY_HOME chooses the deployment, as for ./scripts/deploy-local.sh.
   restore <backup>         into a new deployment that has no database yet. Never into an existing one
   prune [--yes]            shows which backups are older than the newest BACKUP_KEEP, and deletes them only with --yes
 """
+import calendar
 import json
 import os
 import re
@@ -92,6 +93,17 @@ def resume(identifiers):
 
 
 def create(label, running=True):
+    """Creates a backup, and tells the monitoring how it ended."""
+    try:
+        place = save(label, running)
+    except BaseException:
+        publish(failed=True)
+        raise
+    publish(failed=False)
+    return place
+
+
+def save(label, running):
     """A point in time at which no service could write. Without that, a payment could be in one database and its
     transfer be missing in another one."""
     started = time.time()
@@ -169,6 +181,37 @@ def create(label, running=True):
     if open_work:
         say("%d payments or events were still being processed. They continue after a restoration" % open_work)
     return place / name
+
+
+def publish(arguments=(), failed=None):
+    """Writes the status of the backups for Prometheus, which asks a container of the monitoring for it. Without a name
+    in the list above, because other tools call it."""
+    place = HOME / "status"
+    place.mkdir(mode=0o755, exist_ok=True)
+    place.chmod(0o755)
+    file = place / "operations.prom"
+    if failed is None:
+        before = file.read_text(encoding="utf-8") if file.exists() else ""
+        failed = "payengine_backup_last_attempt_failed 1" in before
+    found = backups()
+    lines = ['payengine_disk_free_limit_ratio{severity="%s"} %s' % (name.lower(), int(setting("DISK_%s_PERCENT" % name, usual)) / 100)
+             for name, usual in (("WARNING", "15"), ("CRITICAL", "5"))]
+    # Where nobody makes backups, as in a short test on a laptop, a missing one is no reason for an alert.
+    if found or failed or (HOME / "releases/current").exists():
+        def seconds(text):
+            return calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ"))
+        described = [json.loads((one / "backup.json").read_text(encoding="utf-8")) for one in found]
+        tested = [seconds(json.loads((one / "tested.json").read_text())["time"]) for one in found if (one / "tested.json").exists()]
+        lines += ["payengine_backup_last_success_timestamp_seconds %d" % max([seconds(one["taken"]) for one in described] or [0]),
+                  "payengine_backup_last_test_timestamp_seconds %d" % max(tested or [0]),
+                  "payengine_backup_last_attempt_failed %d" % failed,
+                  "payengine_backup_stored_bytes %d" % sum(part["bytes"] for one in described for part in one["databases"].values())]
+    names = []
+    for line in lines:
+        name = re.match(r"\w+", line).group(0)
+        names += [] if name in names else [name]
+    write(file, "".join("# TYPE %s gauge\n%s\n" % (name, "\n".join(one for one in lines if re.match(name + r"\W", one)))
+                        for name in names), 0o644)
 
 
 # ---------------------------------------------------------------------------------------------- examining
@@ -288,6 +331,7 @@ def test(arguments):
         run("docker", "rm", "--force", "--volumes", postgres)
     seconds = round(time.time() - started, 1)
     write(place / "tested.json", json.dumps({"time": now(), "seconds": seconds, "rows": rows}) + "\n")
+    publish()
     say("%s can be restored: %d rows in six databases are as in the backup, and the money is right (%.1f seconds)" % (place.name, rows, seconds))
     for name, count in wrong.items():
         say("  %d %s, because that work was not finished when the backup was taken" % (count, name))
@@ -372,6 +416,7 @@ def prune(arguments):
             if arguments:
                 shutil.rmtree(str(one))
             say("%s %s" % ("Deleted" if arguments else "Would delete", one))
+        publish()
         say("%d backups, %d of them older than the newest %d%s" % (
             len(mine), len(old), keep, "" if arguments or not old else ". Nothing was deleted. To delete them for good, add --yes"))
 
@@ -390,4 +435,5 @@ def create_command(arguments):
 
 
 if __name__ == "__main__":
-    main({"create": create_command, "list": list_all, "check": check, "test": test, "restore": restore, "prune": prune}, __doc__)
+    main({"create": create_command, "list": list_all, "check": check, "test": test, "restore": restore, "prune": prune,
+          "publish": publish}, __doc__)

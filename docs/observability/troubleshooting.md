@@ -78,6 +78,52 @@ through would be unsafe.
 The service runs, but cannot ask its database or Redis for the values of its metrics. Look for other alerts first. Until
 it can, the values are missing in the dashboards.
 
+## GatewayOverloaded
+
+Too many requests were in progress at the same time, so the gateway refused others with `503 OVERLOADED`. It never sent
+them to a service: no payment was lost, and none is uncertain.
+
+1. *Slowest requests* shows whether one service is slow. Requests then pile up, and the service is the reason.
+2. If all services are fast, there are simply many visitors, or a program that sends too much.
+3. The limits protect a small server. [Resource protection](../deployment/resource-protection.md) explains them.
+
+## DiskSpaceLow
+
+Without any space, PostgreSQL stops accepting changes and Kafka stops completely. Nothing that was confirmed is lost, but
+nothing new works. Find out what uses the disk, from the safest to the most careful step:
+
+1. `docker system df` shows images, build cache and volumes. `docker builder prune` removes only the build cache.
+2. Images of older releases: [Maintenance](../deployment/maintenance.md#images-of-older-releases) says which ones may go.
+3. `./scripts/backup.sh prune` shows old backups. Copy them elsewhere first if you still want them.
+4. `sudo du -xh --max-depth 2 /var | sort -h | tail` finds anything else, such as logs of the system.
+
+**Never delete files within a volume, and never `docker volume prune` or `docker system prune --volumes`.** The ledger is
+in a volume.
+
+## DiskFillsUp
+
+The same steps as for [DiskSpaceLow](#diskspacelow), but there is time. The dashboard *JVM and Database* shows under
+*Storage and backups* what grows.
+
+## DataGrows
+
+- **PostgreSQL:** ended workspaces are removed after an hour, and their space is used again. If a database still grows,
+  look at [DemoCleanupFails](#democleanupfails). `DEMO_MAX_STORED` limits how many workspaces exist.
+- **Kafka:** events are deleted after `KAFKA_EVENT_RETENTION_MS`, which is a week. A shorter time takes effect at the next
+  start of `kafka-init`. Recovery does not need old events, because the databases contain everything.
+
+## BackupMissing
+
+1. `./scripts/backup.sh list` shows the newest one. Is the daily job still active? See
+   [Backup and restore](../deployment/backup-and-restore.md#every-day).
+2. Create one by hand: `./scripts/backup.sh create`. It says why if it cannot.
+
+## BackupFailed
+
+The output of the job says why, for example too little space. An unfinished backup is removed, and older ones are not
+touched. The alert ends with the next successful backup. Afterwards, `./scripts/deploy-local.sh status` must not show a
+container as paused.
+
 ## EventsNotPublished
 
 Also for `PublishingFails`. Events wait in the outbox of the service, together with the change that they describe. They
