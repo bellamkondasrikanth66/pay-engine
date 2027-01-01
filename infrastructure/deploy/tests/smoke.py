@@ -3,11 +3,17 @@
 
 The records belong to a demo workspace, which PayEngine removes an hour later.
 """
-from deployment import Visitor, wait_until
+import sys
+
+from deployment import DemoIsFull, Visitor, wait_until
 
 
 def main():
-    visitor = Visitor().launch()
+    try:
+        visitor = Visitor().launch()
+    except DemoIsFull as reason:
+        print("No workspace is free, so nothing was tried out: %s" % reason)
+        sys.exit(3)
     print("A workspace was ready after %s seconds, with %d accounts" % (visitor.seconds, len(visitor.accounts)))
     before = visitor.balances()
     source, destination = visitor.checking[:2]

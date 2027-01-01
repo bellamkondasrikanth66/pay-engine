@@ -2,11 +2,11 @@
 
 Run as a program, it prints the result of a query, which performance/finances.py uses: deployment.py <database> <query>
 """
+import http.client
 import json
-import os
 import re
+import socket
 import ssl
-import subprocess
 import sys
 import time
 import urllib.error
@@ -15,67 +15,10 @@ import uuid
 from decimal import Decimal
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-HOME = Path(os.environ.get("DEPLOY_HOME") or ROOT / ".deploy").resolve()
-SCRIPT = ROOT / "scripts/deploy-local.sh"
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "operations"))
 
-PORTS = {"api-gateway": 8080, "account-service": 8081, "payment-service": 8082, "ledger-service": 8083,
-         "fraud-service": 8084, "notification-service": 8085, "reconciliation-service": 8086}
-DATABASES = ("account_db", "ledger_db", "payment_db", "fraud_db", "notification_db", "reconciliation_db")
-
-
-def setting(name):
-    for line in (HOME / "settings.env").read_text().splitlines():
-        if line.startswith(name + "="):
-            return line.split("=", 1)[1]
-    raise SystemExit("%s is missing in the settings" % name)
-
-
-def secret(name):
-    return (HOME / "secrets" / name).read_text()
-
-
-def run(*command, check=True, **options):
-    done = subprocess.run([str(part) for part in command], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          universal_newlines=True, **options)
-    if check and done.returncode:
-        raise AssertionError("%s failed:\n%s%s" % (" ".join(map(str, command[:6])), done.stdout[-1500:], done.stderr[-1500:]))
-    return done
-
-
-def deploy(*arguments, **options):
-    return run(SCRIPT, *arguments, env={**os.environ, "DEPLOY_HOME": str(HOME)}, **options)
-
-
-def compose(*arguments, **options):
-    return deploy("compose", *arguments, **options).stdout
-
-
-def sql(database, query, user="postgres", **options):
-    """Rows as lists of texts. Runs inside the container, because PostgreSQL has no port outside."""
-    found = compose("exec", "-T", "postgres", "psql", "-U", user, "-d", database, "-v", "ON_ERROR_STOP=1", "-At",
-                    "-F", "\t", "-c", query, **options)
-    return [line.split("\t") for line in found.splitlines() if line]
-
-
-def number(database, query):
-    return int(sql(database, query)[0][0])
-
-
-def containers():
-    """What Docker knows about every container of this deployment, by the name of its service."""
-    ids = compose("ps", "--all", "--quiet").split()
-    return {one["Config"]["Labels"]["com.docker.compose.service"]: one for one in json.loads(run("docker", "inspect", *ids).stdout)}
-
-
-def wait_until(condition, seconds, what):
-    """Returns how long it took."""
-    started = time.time()
-    while time.time() - started < seconds:
-        if condition():
-            return round(time.time() - started, 1)
-        time.sleep(0.5)
-    raise AssertionError("%s did not happen within %d seconds" % (what, seconds))
+from common import (DATABASES, HOME, PORTS, ROOT, SCRIPT, compose, containers, deploy, number, run, secret,  # noqa: E402,F401
+                    setting, sql, wait_until)
 
 
 class Answer:
@@ -98,11 +41,25 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class LocalConnection(http.client.HTTPSConnection):
+    """To the published port of this computer, whatever the public name leads to: on a server, that name belongs to
+    another proxy, and during the first deployment perhaps to nobody yet."""
+
+    def connect(self):
+        plain = socket.create_connection((setting("WEB_ADDRESS"), int(setting("WEB_PORT"))), self.timeout)
+        self.sock = self._context.wrap_socket(plain, server_hostname=self.host)
+
+
+class LocalHandler(urllib.request.HTTPSHandler):
+    def https_open(self, message):
+        return self.do_open(LocalConnection, message, context=self._context)
+
+
 def client():
     """Believes only the certificate of this deployment, so a wrong one is an error."""
     trust = ssl.create_default_context(cafile=str(HOME / "tls/certificate.pem"))
     trust.verify_flags |= 0x80000  # X509_V_FLAG_PARTIAL_CHAIN: the certificate is no authority, so it cannot sign others
-    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=trust), NoRedirect())
+    return urllib.request.build_opener(LocalHandler(context=trust), NoRedirect())
 
 
 OPENER = None
@@ -121,6 +78,10 @@ def request(method, path, body=None, headers=None, timeout=35):
         return Answer(error.code, error.headers, error.read().decode())
     except OSError as error:
         return Answer(0, {}, str(error))
+
+
+class DemoIsFull(AssertionError):
+    """Other visitors use every workspace, or this address has launched too many."""
 
 
 class Visitor:
@@ -166,6 +127,8 @@ class Visitor:
     def launch(self):
         started = time.time()
         answer = self.call("POST", "/demo/sessions", headers={"Idempotency-Key": str(uuid.uuid4())})
+        if answer.status == 429 or answer.code == "DEMO_CAPACITY_REACHED":
+            raise DemoIsFull(answer.code)
         assert answer.status < 300, "launch: %s %s" % (answer.status, answer.body[:300])
         self.cookie_header = answer.headers["Set-Cookie"]
         self.cookie = self.cookie_header.split(";")[0]

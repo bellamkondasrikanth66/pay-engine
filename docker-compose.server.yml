@@ -1,0 +1,39 @@
+# Added to docker-compose.deploy.yml when a release is deployed, see docs/deployment/server-architecture.md.
+#
+# - Nothing is built here. Every image is named by its digest, which ./scripts/release.sh takes from the manifest of
+#   the release. A tag could point to something else tomorrow, a digest cannot.
+# - "web" may stand behind another proxy of the same server, which serves several applications.
+services:
+  web:
+    image: ${IMAGE_WEB:?only ./scripts/release.sh can deploy a release}
+    build: !reset null
+    configs: [{source: front-proxy, target: /etc/nginx/front-proxy.conf}]
+  api-gateway:
+    image: ${IMAGE_API_GATEWAY:?}
+    build: !reset null
+  account-service:
+    image: ${IMAGE_ACCOUNT_SERVICE:?}
+    build: !reset null
+  ledger-service:
+    image: ${IMAGE_LEDGER_SERVICE:?}
+    build: !reset null
+  fraud-service:
+    image: ${IMAGE_FRAUD_SERVICE:?}
+    build: !reset null
+  payment-service:
+    image: ${IMAGE_PAYMENT_SERVICE:?}
+    build: !reset null
+  notification-service:
+    image: ${IMAGE_NOTIFICATION_SERVICE:?}
+    build: !reset null
+  reconciliation-service:
+    image: ${IMAGE_RECONCILIATION_SERVICE:?}
+    build: !reset null
+
+networks:
+  public:
+    ipam: {config: [{subnet: "${PUBLIC_SUBNET:?}"}]}
+
+configs:
+  # Written by ./scripts/deploy-local.sh from the setting FRONT_PROXY.
+  front-proxy: {file: "${DEPLOY_HOME:?}/front-proxy.conf"}

@@ -21,9 +21,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 home=${DEPLOY_HOME:-$PWD/.deploy}
+# An installed release lies in <home>/releases/<version>/files.
+[ -n "${DEPLOY_HOME:-}" ] || [ ! -e ../release.json ] || home=$(cd ../../.. && pwd)
 case "$home" in /*) ;; *) home=$PWD/$home ;; esac
 settings=$home/settings.env
 compose_files=(docker-compose.deploy.yml)
+# ./scripts/release.sh installs each release in a folder of its own, with this script and the images next to it.
+images=$PWD/../images.env
+[ -e "$images" ] && compose_files+=(docker-compose.server.yml) || images=
 monitoring_files=(infrastructure/observability/compose.yml infrastructure/deploy/monitoring.yml)
 
 fail() {
@@ -52,7 +57,11 @@ clean() {
 }
 
 compose() {
-    clean docker compose --env-file "$settings" -f docker-compose.deploy.yml "$@"
+    if [ -n "$images" ]; then
+        clean docker compose --env-file "$settings" --env-file "$images" -f "${compose_files[0]}" -f "${compose_files[1]}" "$@"
+    else
+        clean docker compose --env-file "$settings" -f "${compose_files[0]}" "$@"
+    fi
 }
 
 monitoring() {
@@ -67,10 +76,18 @@ init() {
     mkdir -p "$home/secrets" "$home/tls"
     chmod 700 "$home"
     if [ ! -e "$settings" ]; then
-        cp .env.deploy.example "$settings"
+        # A release is meant for a small server, which other people use as well.
+        sed "${images:+s/^DEMO_MAX_ACTIVE=.*/DEMO_MAX_ACTIVE=5/; s/^SIMULATION_MAX_RUNNING=.*/SIMULATION_MAX_RUNNING=2/}" \
+            .env.deploy.example > "$settings"
         echo "Created the settings in $settings"
     fi
     local name created=0
+    # A newer version may need another setting. Existing ones are never changed.
+    while IFS= read -r name; do
+        grep -q "^${name%%=*}=" "$settings" && continue
+        echo "$name" >> "$settings"
+        echo "Added the new setting $name"
+    done < <(grep '^[A-Z_]*=' .env.deploy.example)
     for name in $(secret_names); do
         [ -e "$home/secrets/$name" ] && continue
         openssl rand -hex 24 | tr -d '\n' > "$home/secrets/$name"
@@ -120,10 +137,11 @@ check() {
 
     # A line that does nothing would suggest a protection or a change that does not exist.
     while IFS= read -r name; do
-        grep -q "^$name=" .env.deploy.example || problems+=("$name is not a setting of this deployment. See .env.deploy.example")
+        # After a return to an older release, those of the newer one may remain.
+        grep -q "^$name=" .env.deploy.example ${NEWER_SETTINGS:+"$NEWER_SETTINGS"} || problems+=("$name is not a setting of this deployment. See .env.deploy.example")
     done < <(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$settings")
     while IFS= read -r name; do
-        [ "$name" = LOG_FORMAT ] || [ -n "$(setting "$name")" ] || problems+=("$name is missing or empty")
+        [ "$name" = LOG_FORMAT ] || [ -n "$(setting "$name")" ] || problems+=("$name is missing or empty. \"init\" adds missing settings")
     done < <(sed -n 's/^\([A-Z_]*\)=.*/\1/p' .env.deploy.example)
 
     [[ $(setting DEPLOY_PROJECT) =~ ^[a-z0-9][a-z0-9_-]*$ ]] || problems+=("DEPLOY_PROJECT may contain only small letters, digits, - and _")
@@ -136,6 +154,9 @@ check() {
         problems+=("WEB_ADDRESS must be 127.0.0.1. This deployment is not prepared for the internet yet")
     [[ $(setting EDGE_SUBNET) =~ ^(10|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\.[0-9.]+/(2[4-9])$ ]] ||
         problems+=("EDGE_SUBNET must be a small private network such as 172.31.83.0/28, because the gateway trusts it")
+    case "$(setting FRONT_PROXY)" in none | host) ;; *) problems+=("FRONT_PROXY must be none or host") ;; esac
+    [[ $(setting PUBLIC_SUBNET) =~ ^(10|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\.[0-9.]+/28$ ]] && [ "$(setting PUBLIC_SUBNET)" != "$(setting EDGE_SUBNET)" ] ||
+        problems+=("PUBLIC_SUBNET must be a private network such as 172.31.83.16/28, and another one than EDGE_SUBNET")
 
     for name in $(secret_names); do
         if [ ! -s "$home/secrets/$name" ]; then
@@ -165,12 +186,33 @@ check() {
         printf 'Problem: %s\n' "${problems[@]}" >&2
         fail "Nothing was started"
     fi
+    write_front_proxy
     compose config --quiet
     monitoring --profile full config --quiet
     echo "The settings are valid"
 }
 
+# Docker passes connections of this computer on from the first address of the network "public".
+write_front_proxy() {
+    [ -n "$images" ] || return 0
+    local subnet file=$home/front-proxy.conf
+    subnet=$(setting PUBLIC_SUBNET)
+    subnet=${subnet%/*}
+    {
+        echo "# Written by deploy-local.sh from the setting FRONT_PROXY"
+        if [ "$(setting FRONT_PROXY)" = host ]; then
+            echo "set_real_ip_from ${subnet%.*}.$((${subnet##*.} + 1));"
+            echo "real_ip_header X-Forwarded-For;"
+        fi
+    } > "$file.new"
+    chmod 644 "$file.new"
+    # An unchanged file keeps its place, because a container sees the file and not its name.
+    if cmp -s "$file.new" "$file"; then rm "$file.new"; else mv "$file.new" "$file"; fi
+}
+
 start() {
+    [ ! -e "$home/restore-in-progress" ] ||
+        fail "A backup was not restored completely. Repeat ./scripts/backup.sh restore, or delete this deployment"
     check
     case "${1:-core}" in core | monitoring | full) ;; *) fail "Choose monitoring or full, or nothing" ;; esac
     # Only with full monitoring does anybody collect traces and log files.
@@ -200,10 +242,21 @@ project_containers() {
 }
 
 command=${1:-}
+# The release that is deployed decides about its containers, whichever version this script has.
+if [ -z "$images" ] && [ -e "$home/releases/current" ]; then
+    version=$(cat "$home/releases/current")
+    [[ $version =~ ^[0-9A-Za-z.-]+$ ]] || fail "$home/releases/current does not contain a version"
+    case "$command" in
+        init) ;;
+        build) fail "This deployment uses release $version. ./scripts/release.sh deploys another one" ;;
+        *) exec env DEPLOY_HOME="$home" "$home/releases/$version/files/scripts/deploy-local.sh" "$@" ;;
+    esac
+fi
 [ $# -eq 0 ] || shift
 case "$command" in
     init | check | start) "$command" "$@" ;;
     build)
+        [ -z "$images" ] || fail "A release is never built where it runs"
         check
         compose build "$@"
         ;;

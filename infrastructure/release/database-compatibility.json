@@ -1,0 +1,8 @@
+{
+  "account_db": {"service": "account-service", "version": 7, "oldestCompatible": 7},
+  "ledger_db": {"service": "ledger-service", "version": 9, "oldestCompatible": 9},
+  "payment_db": {"service": "payment-service", "version": 12, "oldestCompatible": 12},
+  "fraud_db": {"service": "fraud-service", "version": 4, "oldestCompatible": 4},
+  "notification_db": {"service": "notification-service", "version": 4, "oldestCompatible": 4},
+  "reconciliation_db": {"service": "reconciliation-service", "version": 7, "oldestCompatible": 7}
+}
