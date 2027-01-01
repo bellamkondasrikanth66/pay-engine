@@ -157,7 +157,7 @@ check() {
         problems+=("The certificate is missing, or it expires within a day. Delete $home/tls/*.pem and run init again")
     elif [ "$(openssl x509 -in "$home/tls/certificate.pem" -noout -pubkey)" != "$(openssl pkey -in "$home/tls/key.pem" -pubout 2> /dev/null)" ]; then
         problems+=("The certificate and its key do not belong together")
-    elif ! openssl x509 -in "$home/tls/certificate.pem" -noout -text | grep -qF "DNS:$(origin_host)"; then
+    elif ! grep -qF "DNS:$(origin_host)" <<< "$(openssl x509 -in "$home/tls/certificate.pem" -noout -text)"; then
         problems+=("The certificate is not for $(origin_host). Delete $home/tls/*.pem and run init again")
     fi
 
