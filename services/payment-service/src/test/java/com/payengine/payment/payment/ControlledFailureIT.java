@@ -5,6 +5,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
+import com.payengine.observability.Measurements;
 import com.payengine.payment.recovery.RecoveryWorker;
 import com.payengine.payment.support.AccountServiceStub;
 import com.payengine.payment.support.IntegrationTest;
@@ -58,6 +59,9 @@ class ControlledFailureIT {
     @Autowired
     private MutableClock clock;
 
+    @Autowired
+    private Measurements measurements;
+
     private final UUID workspace = UUID.randomUUID();
 
     private UUID source;
@@ -74,12 +78,17 @@ class ControlledFailureIT {
 
     @Test
     void lostResponseFollowsARealTransferAndIsFoundAgain() {
+        long simulated = measurements.timed("payengine.payments.duration", "controlled_failure", "true");
+        long others = measurements.timed("payengine.payments.duration", "controlled_failure", "false");
         String id = pay("LEDGER_RESPONSE_LOST").assertStatus(202, "PENDING_CONFIRMATION").id();
         assertThat(ledger.transfersFrom(source)).isEqualTo(1);
 
         recoverAfterRetryDelay();
 
         assertThat(status(id)).isEqualTo("COMPLETED");
+        assertThat(measurements.timed("payengine.payments.duration", "controlled_failure", "true"))
+                .isEqualTo(simulated + 1);
+        assertThat(measurements.timed("payengine.payments.duration", "controlled_failure", "false")).isEqualTo(others);
         assertThat(ledger.postingRequestsFor(source)).hasSize(1);
         assertThat(attempts(id)).endsWith("LEDGER_TRANSFER UNKNOWN", "LEDGER_LOOKUP SUCCEEDED");
     }

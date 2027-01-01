@@ -250,6 +250,11 @@ public abstract class LedgerOperation {
         return failureReason;
     }
 
+    /** Whether the first attempt was not enough. */
+    public boolean isRecovered() {
+        return retryCount > 0;
+    }
+
     /** How often recovery has continued this work. */
     protected int getRetryCount() {
         return retryCount;

@@ -15,6 +15,7 @@ import com.payengine.payment.idempotency.IdempotencyKey;
 import com.payengine.payment.idempotency.IdempotencyRecord;
 import com.payengine.payment.idempotency.IdempotencyRecordRepository;
 import com.payengine.payment.idempotency.RequestFingerprint;
+import com.payengine.payment.metrics.PaymentMetrics;
 import com.payengine.payment.money.Currency;
 import com.payengine.payment.money.Money;
 import com.payengine.payment.workflow.Cause;
@@ -53,10 +54,12 @@ public class PaymentService {
 
     private final DemoPaymentLimits demo;
 
+    private final PaymentMetrics metrics;
+
     PaymentService(PaymentRepository payments, IdempotencyRecordRepository idempotencyRecords,
             PaymentWorkflow workflow, PaymentEvents events, Leases leases,
             PlatformTransactionManager transactionManager, Clock clock, DemoLimits limits,
-            DemoPaymentLimits demo) {
+            DemoPaymentLimits demo, PaymentMetrics metrics) {
         this.payments = payments;
         this.idempotencyRecords = idempotencyRecords;
         this.workflow = workflow;
@@ -66,6 +69,7 @@ public class PaymentService {
         this.clock = clock;
         this.limits = limits;
         this.demo = demo;
+        this.metrics = metrics;
     }
 
     /**
@@ -91,7 +95,7 @@ public class PaymentService {
 
         Optional<UUID> existing = idempotencyRecords.findResource(key, fingerprint);
         if (existing.isPresent()) {
-            return new SubmittedPayment(get(existing.get()), true);
+            return repeated(existing.get());
         }
         Lease lease = leases.newLease();
         Payment payment = new Payment(request.sourceAccountId(), request.destinationAccountId(), amount, currency,
@@ -111,7 +115,7 @@ public class PaymentService {
                 throw ex;
             }
             // An identical request was stored first, and is being processed by its own thread.
-            return new SubmittedPayment(get(idempotencyRecords.findResource(key, fingerprint).orElseThrow()), true);
+            return repeated(idempotencyRecords.findResource(key, fingerprint).orElseThrow());
         }
         log.atInfo().addKeyValue("reference", payment.getReference()).log("Payment created");
         try {
@@ -123,6 +127,11 @@ public class PaymentService {
                     .log("Processing was interrupted and will be recovered");
         }
         return new SubmittedPayment(get(payment.getId()), false);
+    }
+
+    private SubmittedPayment repeated(UUID id) {
+        metrics.replayed(ClientOperation.PAYMENT);
+        return new SubmittedPayment(get(id), true);
     }
 
     @Transactional(readOnly = true)

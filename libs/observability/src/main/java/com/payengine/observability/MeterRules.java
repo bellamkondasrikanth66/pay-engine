@@ -27,9 +27,19 @@ class MeterRules implements MeterFilter {
 
     /** Measured elsewhere in a more useful way, or not used at all. */
     private static final Set<String> UNUSED = Set.of("spring.data.repository.invocations",
-            "lettuce.command.firstresponse", "tomcat.sessions", "jvm.threads.states", "executor",
+            "tomcat.sessions", "jvm.threads.states", "executor",
             "application", "disk", "jdbc.connections", "http.client.requests.active", "jvm.info", "jvm.compilation",
             "jvm.buffer");
+
+    /** Addresses, which say nothing about the work and would be different after every move. */
+    private static final Set<String> ADDRESSES = Set.of("net.sock.peer.addr", "net.sock.peer.port", "net.transport",
+            "db.system", "routeUri", "spring.cloud.gateway.route.uri", "client.name");
+
+    @Override
+    public Meter.Id map(Meter.Id id) {
+        return id.getTags().stream().noneMatch(tag -> ADDRESSES.contains(tag.getKey())) ? id
+                : id.replaceTags(id.getTags().stream().filter(tag -> !ADDRESSES.contains(tag.getKey())).toList());
+    }
 
     @Override
     public MeterFilterReply accept(Meter.Id id) {

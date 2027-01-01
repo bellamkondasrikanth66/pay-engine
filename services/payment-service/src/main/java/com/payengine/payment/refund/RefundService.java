@@ -15,6 +15,7 @@ import com.payengine.payment.idempotency.IdempotencyKey;
 import com.payengine.payment.idempotency.IdempotencyRecord;
 import com.payengine.payment.idempotency.IdempotencyRecordRepository;
 import com.payengine.payment.idempotency.RequestFingerprint;
+import com.payengine.payment.metrics.PaymentMetrics;
 import com.payengine.payment.payment.Payment;
 import com.payengine.payment.payment.PaymentRepository;
 import com.payengine.payment.workflow.Cause;
@@ -50,9 +51,11 @@ class RefundService {
 
     private final Clock clock;
 
+    private final PaymentMetrics metrics;
+
     RefundService(RefundRepository refunds, PaymentRepository payments,
             IdempotencyRecordRepository idempotencyRecords, RefundWorkflow workflow, PaymentEvents events,
-            Leases leases, PlatformTransactionManager transactionManager, Clock clock) {
+            Leases leases, PlatformTransactionManager transactionManager, Clock clock, PaymentMetrics metrics) {
         this.refunds = refunds;
         this.payments = payments;
         this.idempotencyRecords = idempotencyRecords;
@@ -61,6 +64,7 @@ class RefundService {
         this.leases = leases;
         this.transaction = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     SubmittedRefund create(UUID paymentId, IdempotencyKey key, CreateRefundRequest request) {
@@ -86,6 +90,9 @@ class RefundService {
                 log.atError().addKeyValue("refundId", stored.id()).setCause(ex)
                         .log("Processing was interrupted and will be recovered");
             }
+        }
+        else {
+            metrics.replayed(ClientOperation.REFUND);
         }
         return new SubmittedRefund(get(stored.id()), stored.replayed());
     }

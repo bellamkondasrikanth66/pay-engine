@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.payengine.ledger.journal.TransactionType;
+import com.payengine.ledger.metrics.LedgerMetrics;
 import com.payengine.ledger.money.Currency;
 import com.payengine.ledger.verification.IntegrityReport.BalanceDiscrepancy;
 import com.payengine.ledger.verification.IntegrityReport.NegativeBalance;
@@ -50,8 +51,11 @@ class LedgerVerification {
 
     private final JdbcClient jdbc;
 
-    LedgerVerification(JdbcClient jdbc) {
+    private final LedgerMetrics metrics;
+
+    LedgerVerification(JdbcClient jdbc, LedgerMetrics metrics) {
         this.jdbc = jdbc;
+        this.metrics = metrics;
     }
 
     /** Posted transactions never change, so the pages of one period always have the same content. */
@@ -144,6 +148,7 @@ class LedgerVerification {
                 """).query((row, number) -> new Totals(instant(row, "checked_at"), row.getLong("accounts"),
                         row.getLong("transactions"), row.getBigDecimal("funding"), row.getBigDecimal("liabilities")))
                 .single();
+        metrics.checked(discrepancies.isEmpty() && unbalanced.isEmpty() && negative.isEmpty());
         return new IntegrityReport(totals.checkedAt(), totals.accounts(), totals.transactions(), totals.funding(),
                 totals.liabilities(), Currency.USD, shorten(discrepancies), shorten(unbalanced), shorten(negative),
                 discrepancies.size() > LONGEST_LIST || unbalanced.size() > LONGEST_LIST

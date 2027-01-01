@@ -22,7 +22,7 @@ class MeterRulesTest {
         Timer.builder("http.server.requests").register(registry).record(Duration.ofMillis(30));
         Timer.builder("payengine.ledger.postings").register(registry).record(Duration.ofMillis(30));
         Timer.builder("payengine.reconciliation.runs").register(registry).record(Duration.ofMinutes(3));
-        Timer.builder("lettuce.command.completion").register(registry).record(Duration.ofMillis(2));
+        Timer.builder("lettuce").tag("db.operation", "INFO").tag("net.sock.peer.addr", "10.1.2.3").register(registry).record(Duration.ofMillis(2));
         Timer.builder("something.else").register(registry).record(Duration.ofMillis(2));
 
         String metrics = registry.scrape();
@@ -30,8 +30,8 @@ class MeterRulesTest {
                 "http_server_requests_seconds_bucket{le=\"0.025\"} 0", "http_server_requests_seconds_bucket{le=\"0.05\"} 1",
                 "payengine_ledger_postings_seconds_bucket{le=\"0.05\"} 1",
                 "payengine_reconciliation_runs_seconds_bucket{le=\"300.0\"} 1",
-                "lettuce_command_completion_seconds_bucket{le=\"0.005\"} 1");
-        assertThat(metrics).doesNotContain("something_else_seconds_bucket");
+                "lettuce_seconds_bucket{db_operation=\"INFO\",le=\"0.005\"} 1");
+        assertThat(metrics).doesNotContain("something_else_seconds_bucket", "10.1.2.3");
         assertThat(metrics.lines().filter(line -> line.startsWith("http_server_requests_seconds_bucket"))).hasSize(12);
     }
 

@@ -76,6 +76,16 @@ public class Payment extends LedgerOperation {
         history.add(new PaymentStatusChange(this, null, status, cause));
     }
 
+    /** Whether the Simulation Lab asked for a failure, so nobody has to worry about its consequences. */
+    public boolean hasControlledFailure() {
+        return controlledFailure != null;
+    }
+
+    /** Whether an operator has let it continue. */
+    public boolean isReviewed() {
+        return fraudApproval != null;
+    }
+
     /** Whether this payment has to meet the given failure now. Recovery never meets one again. */
     public boolean meets(ControlledFailure failure) {
         return controlledFailure == failure && getRetryCount() == 0;

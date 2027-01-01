@@ -10,6 +10,7 @@ import com.payengine.ledger.support.IntegrationTest;
 import com.payengine.ledger.support.LedgerDatabase;
 import com.payengine.ledger.support.LedgerTestClient;
 import com.payengine.ledger.support.LedgerTestClient.Response;
+import com.payengine.observability.Measurements;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,6 +25,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 @IntegrationTest
 class PostingIT {
+
+    @Autowired
+    private Measurements measurements;
 
     @Autowired
     private LedgerTestClient ledger;
@@ -166,8 +170,11 @@ class PostingIT {
     void rejectsTransferWithoutEnoughFunds() {
         UUID sender = ledger.openAccount("10");
         UUID recipient = ledger.openAccount("0");
+        long refused = measurements.count("payengine.ledger.requests.refused", "code", "INSUFFICIENT_FUNDS");
 
         ledger.transfer(sender, recipient, "10.01").assertProblem(422, "INSUFFICIENT_FUNDS");
+        assertThat(measurements.count("payengine.ledger.requests.refused", "code", "INSUFFICIENT_FUNDS"))
+                .isEqualTo(refused + 1);
 
         assertThat(ledger.balance(sender)).isEqualTo("10.00");
         assertThat(ledger.balance(recipient)).isEqualTo("0.00");

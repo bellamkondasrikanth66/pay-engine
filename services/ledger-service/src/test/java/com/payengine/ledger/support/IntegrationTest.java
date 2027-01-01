@@ -5,6 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import com.payengine.observability.Measurements;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,7 +20,7 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {"payengine.outbox.enabled=false", "management.prometheus.metrics.export.enabled=true"})
 @AutoConfigureMockMvc
-@Import({TestInfrastructure.class, LedgerTestClient.class})
+@Import({TestInfrastructure.class, LedgerTestClient.class, Measurements.class})
 @ExtendWith(InDevelopmentWorkspace.class)
 public @interface IntegrationTest {
 }

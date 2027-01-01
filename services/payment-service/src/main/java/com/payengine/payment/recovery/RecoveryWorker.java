@@ -1,5 +1,6 @@
 package com.payengine.payment.recovery;
 
+import com.payengine.payment.metrics.PaymentMetrics;
 import com.payengine.payment.payment.PaymentWorkflow;
 import com.payengine.payment.refund.RefundWorkflow;
 import com.payengine.payment.workflow.Leases;
@@ -29,11 +30,15 @@ public class RecoveryWorker {
 
     private final int batchSize;
 
-    RecoveryWorker(Leases leases, PaymentWorkflow payments, RefundWorkflow refunds, RecoveryProperties recovery) {
+    private final PaymentMetrics metrics;
+
+    RecoveryWorker(Leases leases, PaymentWorkflow payments, RefundWorkflow refunds, RecoveryProperties recovery,
+            PaymentMetrics metrics) {
         this.leases = leases;
         this.payments = payments;
         this.refunds = refunds;
         this.batchSize = recovery.batchSize();
+        this.metrics = metrics;
     }
 
     /** Returns how many payments and refunds were taken up. */
@@ -54,6 +59,7 @@ public class RecoveryWorker {
     /** Claims one at a time, so that a lease never runs out while its work waits in a queue. */
     private boolean recoverNext(WorkType type, LedgerWorkflow<?> workflow) {
         return leases.claimNext(type).map(work -> {
+            metrics.recoveryStarted(type);
             try (WorkspaceContext.Scope workspace = WorkspaceContext.use(work.workspaceId())) {
                 workflow.run(work.id(), work.lease());
             }

@@ -14,7 +14,7 @@ public class DemoLimitException extends RuntimeException {
         this.code = code;
     }
 
-    String code() {
+    public String code() {
         return code;
     }
 }

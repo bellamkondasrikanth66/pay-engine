@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.payengine.payment.idempotency.IdempotencyKey;
+import com.payengine.payment.metrics.PaymentMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -38,8 +39,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    private final PaymentMetrics metrics;
+
+    ApiExceptionHandler(PaymentMetrics metrics) {
+        this.metrics = metrics;
+    }
+
     @ExceptionHandler(PaymentException.class)
     ResponseEntity<Object> handleRejection(PaymentException ex, WebRequest request) {
+        metrics.refused(ex.code());
         return respond(ex.code(), ex.getMessage(), request);
     }
 

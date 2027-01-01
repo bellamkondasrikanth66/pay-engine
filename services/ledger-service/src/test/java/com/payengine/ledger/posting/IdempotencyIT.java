@@ -13,6 +13,7 @@ import com.payengine.ledger.support.IntegrationTest;
 import com.payengine.ledger.support.LedgerDatabase;
 import com.payengine.ledger.support.LedgerTestClient;
 import com.payengine.ledger.support.LedgerTestClient.Response;
+import com.payengine.observability.Measurements;
 import com.payengine.workspace.WorkspaceContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,9 @@ import static org.awaitility.Awaitility.await;
 
 @IntegrationTest
 class IdempotencyIT {
+
+    @Autowired
+    private Measurements measurements;
 
     @Autowired
     private LedgerTestClient ledger;
@@ -83,9 +87,13 @@ class IdempotencyIT {
     void repeatedTransferReturnsTheOriginalResult() {
         String body = transferBody(sender, recipient, "60", reference);
         Response original = ledger.transfer(key, body);
+        long posted = measurements.timed("payengine.ledger.postings");
+        long replayed = measurements.count("payengine.ledger.postings.replayed");
 
         // The sender could not afford this a second time.
         assertReplayOf(original, ledger.transfer(key, body));
+        assertThat(measurements.timed("payengine.ledger.postings")).isEqualTo(posted);
+        assertThat(measurements.count("payengine.ledger.postings.replayed")).isEqualTo(replayed + 1);
         assertThat(ledger.balance(sender)).isEqualTo("40.00");
     }
 

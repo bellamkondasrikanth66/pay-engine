@@ -1,5 +1,6 @@
 package com.payengine.ledger.posting;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -20,6 +21,7 @@ import com.payengine.ledger.journal.JournalTransaction;
 import com.payengine.ledger.journal.JournalTransactionRepository;
 import com.payengine.ledger.journal.LedgerEntry;
 import com.payengine.ledger.journal.TransactionResponse;
+import com.payengine.ledger.metrics.LedgerMetrics;
 import com.payengine.ledger.posting.Posting.PostingIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,9 +59,11 @@ class PostingEngine {
 
     private final TransactionTemplate databaseTransaction;
 
+    private final LedgerMetrics metrics;
+
     PostingEngine(PostingRepository postings, IdempotencyRecordRepository idempotencyRecords,
             JournalTransactionRepository transactions, LedgerEvents events, JsonMapper json,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, LedgerMetrics metrics) {
         this.postings = postings;
         this.idempotencyRecords = idempotencyRecords;
         this.transactions = transactions;
@@ -68,6 +72,7 @@ class PostingEngine {
         this.databaseTransaction = new TransactionTemplate(transactionManager);
         // Enough because every balance is locked before it is read. See ADR 005.
         this.databaseTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.metrics = metrics;
     }
 
     /**
@@ -85,6 +90,7 @@ class PostingEngine {
                         "This idempotency key was already used for a different request.");
             }
             TransactionResponse result = json.readValue(record.get().getRecordedResult(), TransactionResponse.class);
+            metrics.replayed();
             return Optional.of(new PostingResult(result, true));
         }
         if (referenceUsed) {
@@ -99,9 +105,11 @@ class PostingEngine {
      * database contention is retried, always as a complete new transaction.
      */
     PostingResult post(Posting posting) {
+        long start = System.nanoTime();
         for (int attempt = 1; ; attempt++) {
             try {
                 TransactionResponse result = databaseTransaction.execute(status -> postInTransaction(posting));
+                metrics.posted(posting.type(), Duration.ofNanos(System.nanoTime() - start));
                 log.atInfo()
                         .addKeyValue("transactionId", result.id())
                         .addKeyValue("referenceId", result.referenceId())
@@ -113,6 +121,7 @@ class PostingEngine {
                 return resolveViolation(posting, ex);
             }
             catch (ConcurrencyFailureException ex) {
+                metrics.contended();
                 if (attempt == MAX_ATTEMPTS) {
                     throw ex;
                 }

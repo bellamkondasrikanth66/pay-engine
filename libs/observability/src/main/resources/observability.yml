@@ -14,8 +14,9 @@ management:
         http.server.requests: &requests 5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s,10s
         http.client.requests: *requests
         spring.cloud.gateway.requests: *requests
+        "[spring.kafka.listener]": *requests
         "[hikaricp.connections.acquire]": &quick 1ms,5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,5s
-        "[lettuce.command.completion]": *quick
+        lettuce: *quick
         "[payengine]": *requests
         "[payengine.redis]": *quick
         # Work that waits for other work, such as recoveries, events and whole runs.

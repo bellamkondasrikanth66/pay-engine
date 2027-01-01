@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.payengine.outbox.NewEvent;
 import com.payengine.outbox.Outbox;
 import com.payengine.payment.correlation.CorrelationId;
+import com.payengine.payment.metrics.PaymentMetrics;
 import com.payengine.payment.payment.ControlledFailure;
 import com.payengine.payment.payment.Payment;
 import com.payengine.payment.refund.Refund;
@@ -14,7 +15,7 @@ import com.payengine.payment.workflow.LedgerOperation;
 import org.springframework.stereotype.Component;
 
 /**
- * Turns committed status changes into events. Call it in the transaction of the change, after
+ * Turns committed status changes into events and measurements. Call it in the transaction of the change, after
  * the change was flushed. Every such change also updates the payment's version, so two events
  * of one payment can never be stored at the same time.
  */
@@ -27,11 +28,15 @@ public class PaymentEvents {
 
     private final Outbox outbox;
 
-    PaymentEvents(Outbox outbox) {
+    private final PaymentMetrics metrics;
+
+    PaymentEvents(Outbox outbox, PaymentMetrics metrics) {
         this.outbox = outbox;
+        this.metrics = metrics;
     }
 
     public void statusChanged(Payment payment) {
+        metrics.statusChanged(payment);
         PaymentEventType.of(payment.getStatus()).ifPresent(type -> append(type, payment, payment, null));
     }
 
@@ -47,6 +52,7 @@ public class PaymentEvents {
 
     /** Refund events belong to the payment's sequence, so consumers get them in order. */
     public void statusChanged(Refund refund) {
+        metrics.statusChanged(refund);
         PaymentEventType.of(refund.getStatus()).ifPresent(type -> append(type, refund.getPayment(), refund, refund));
     }
 

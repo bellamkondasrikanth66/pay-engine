@@ -8,10 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.payengine.ledger.metrics.LedgerMetrics;
 import com.payengine.ledger.support.IntegrationTest;
 import com.payengine.ledger.support.LedgerDatabase;
 import com.payengine.ledger.support.LedgerTestClient;
 import com.payengine.ledger.support.LedgerTestClient.Response;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -159,6 +161,7 @@ class LedgerVerificationIT {
     void everyKindOfInconsistencyIsReported() {
         SingleConnectionDataSource connection = new SingleConnectionDataSource(open(), true);
         JdbcTemplate jdbc = new JdbcTemplate(connection);
+        SimpleMeterRegistry measured = new SimpleMeterRegistry();
         try {
             String view = jdbc.queryForObject("SELECT pg_get_viewdef('balance_discrepancies'::regclass)", String.class);
             for (String table : List.of("ledger_accounts", "account_balances", "journal_transactions",
@@ -174,7 +177,11 @@ class LedgerVerificationIT {
             entry(jdbc, deposit, funding, "DEBIT", "100.00");
             entry(jdbc, deposit, wrong, "CREDIT", "60.00");
 
-            IntegrityReport report = new LedgerVerification(JdbcClient.create(connection)).checkIntegrity();
+            IntegrityReport report = new LedgerVerification(JdbcClient.create(connection),
+                    new LedgerMetrics(measured)).checkIntegrity();
+
+            assertThat(measured.get("payengine.ledger.integrity.checks").tag("result", "VIOLATED").counter().count())
+                    .isEqualTo(1);
 
             assertThat(report.balanceDiscrepancies()).containsExactlyInAnyOrder(
                     new IntegrityReport.BalanceDiscrepancy(wrong, alice, new BigDecimal("70.00"),

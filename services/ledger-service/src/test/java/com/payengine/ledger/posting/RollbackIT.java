@@ -7,6 +7,7 @@ import com.payengine.ledger.support.IntegrationTest;
 import com.payengine.ledger.support.LedgerDatabase;
 import com.payengine.ledger.support.LedgerTestClient;
 import com.payengine.ledger.support.LedgerTestClient.Response;
+import com.payengine.observability.Measurements;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,9 @@ class RollbackIT {
 
     @Autowired
     private LedgerDatabase database;
+
+    @Autowired
+    private Measurements measurements;
 
     private final String key = newKey();
 
@@ -64,12 +68,14 @@ class RollbackIT {
 
     @Test
     void failureAfterTheFirstBalanceUpdateLeavesNothing() {
+        long posted = measurements.timed("payengine.ledger.postings");
         failOn("UPDATE", "account_balances", 2, "P0001");
 
         ledger.transfer(key, transferBody(sender, recipient, "10", reference)).assertProblem(500, "INTERNAL_ERROR");
 
         assertThat(statementsReached()).isEqualTo(2);
         assertNothingWasPosted();
+        assertThat(measurements.timed("payengine.ledger.postings")).isEqualTo(posted);
     }
 
     @Test
@@ -87,10 +93,14 @@ class RollbackIT {
     void deadlockIsRetriedAsOneCompleteTransaction() {
         // 40P01 is the code PostgreSQL reports when it cancels a transaction to end a deadlock.
         failOn("UPDATE", "account_balances", 2, "40P01");
+        long posted = measurements.timed("payengine.ledger.postings", "type", "TRANSFER");
+        long contended = measurements.count("payengine.ledger.postings.contention");
 
         Response response = ledger.transfer(key, transferBody(sender, recipient, "10", reference));
 
         assertThat(response.status()).isEqualTo(201);
+        assertThat(measurements.timed("payengine.ledger.postings", "type", "TRANSFER")).isEqualTo(posted + 1);
+        assertThat(measurements.count("payengine.ledger.postings.contention")).isEqualTo(contended + 1);
         assertThat(database.countTransactions(reference)).isEqualTo(1);
         assertThat(ledger.balance(sender)).isEqualTo("90.00");
         assertThat(ledger.balance(recipient)).isEqualTo("10.00");

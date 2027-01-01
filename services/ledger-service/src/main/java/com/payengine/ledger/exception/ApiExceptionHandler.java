@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.payengine.ledger.metrics.LedgerMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -38,8 +39,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    private final LedgerMetrics metrics;
+
+    ApiExceptionHandler(LedgerMetrics metrics) {
+        this.metrics = metrics;
+    }
+
     @ExceptionHandler(LedgerException.class)
     ResponseEntity<Object> handleRejection(LedgerException ex, WebRequest request) {
+        metrics.refused(ex.code());
         return respond(ex.code(), ex.getMessage(), request);
     }
 
@@ -47,6 +55,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConcurrencyFailureException.class)
     ResponseEntity<Object> handleContention(ConcurrencyFailureException ex, WebRequest request) {
         log.warn("Request failed because of database contention", ex);
+        metrics.refused(ErrorCode.LEDGER_BUSY);
         return respond(ErrorCode.LEDGER_BUSY,
                 "Nothing was posted because the accounts are busy. Retry with the same idempotency key.", request);
     }
