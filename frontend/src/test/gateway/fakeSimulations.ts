@@ -439,7 +439,7 @@ function record(run: Run): Recording {
     commit: 'abc1234',
     capturedOn: '2026-12-29',
     environment: 'Isolated test environment',
-    run: { ...run, id: null, executionType: 'RECORDED' },
+    run: { ...run, id: null, executionType: 'RECORDED', createdAt: '2026-12-29T18:00:00Z' },
   };
 }
 

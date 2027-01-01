@@ -90,14 +90,14 @@ export function RecordingSection({ scenario }: { scenario: string }) {
       </Card>
     );
   }
-  const { version, commit, capturedOn, environment, run } = data;
+  const { version, commit, environment, run } = data;
   return (
     <>
       <Notice kind="warning" title="Recorded demonstration" className="mb-4.5">
         <p>
           You are looking at an earlier test run and not at something that happens now. PayEngine {version} (
-          {commit}) was recorded on {formatDay(`${capturedOn}T12:00:00`)}. Environment: {environment}. Nothing
-          of it exists in your workspace.{' '}
+          {commit}) was recorded on {formatDay(run.createdAt)}. Environment: {environment}. Nothing of it
+          exists in your workspace.{' '}
           <Link to="?" className="focus-ring rounded-sm font-medium text-brand-text hover:underline">
             Close the recording
           </Link>
