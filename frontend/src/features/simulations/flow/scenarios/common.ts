@@ -18,16 +18,13 @@ export const fiveRequests = (expected: string): FlowNode[] =>
     narrow: [index, 0],
   }));
 
-export const FIVE = [1, 2, 3, 4, 5];
+const FIVE = [1, 2, 3, 4, 5];
 
 /** The same change for each of the five requests. */
 export const forEachRequest = <T>(
   value: (number: number) => T,
   id = (number: number) => `request${number}`,
 ) => Object.fromEntries(FIVE.map((number) => [id(number), value(number)]));
-
-export const firstAmount = ({ evidence: { payments } }: Run): string =>
-  payments[0] ? formatMoney(payments[0].amount) : '';
 
 /** One transfer more than allowed would be a mistake, and has to look like one. */
 export const countTransfers = (count: number, allowed = 1): [FlowTone, string] => [

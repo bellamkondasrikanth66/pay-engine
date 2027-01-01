@@ -48,7 +48,7 @@ export const TONES: Record<FlowTone, Look> = {
   repeated: {
     icon: CopyIcon,
     label: 'Duplicate',
-    tile: 'border-dashed border-input bg-muted text-subtle-foreground',
+    tile: 'border-input bg-muted text-subtle-foreground',
     badge: 'bg-subtle-foreground text-card',
     note: 'text-subtle-foreground',
     line: 'text-(--status-other)',
