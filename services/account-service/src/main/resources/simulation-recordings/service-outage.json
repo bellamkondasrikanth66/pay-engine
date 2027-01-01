@@ -1,0 +1,214 @@
+{
+  "version": "0.1.0",
+  "commit": "09c8045",
+  "capturedOn": "2027-01-01",
+  "environment": "Isolated test environment with all services, PostgreSQL, Kafka and Redis",
+  "run": {
+    "id": null,
+    "scenarioId": "service-outage",
+    "title": "Service Outage Recovery",
+    "executionType": "RECORDED",
+    "status": "PASSED",
+    "waitingFor": null,
+    "correlationId": "a75b4dfe-9eab-43e9-b05a-9e9087ae09f1",
+    "createdAt": "2027-01-01T01:13:13.345796Z",
+    "completedAt": "2027-01-01T01:13:18.380301Z",
+    "durationMs": 5034,
+    "problem": null,
+    "steps": [
+      {
+        "title": "Accounts opened",
+        "detail": "Two new accounts that only this simulation uses",
+        "source": "Simulation Lab",
+        "occurredAt": "2027-01-01T01:13:13.702335Z",
+        "recordedAt": "2027-01-01T01:13:13.702373Z"
+      },
+      {
+        "title": "Virtual balance deposited",
+        "detail": "$500.00 for the paying account",
+        "source": "Simulation Lab",
+        "occurredAt": "2027-01-01T01:13:13.789293Z",
+        "recordedAt": "2027-01-01T01:13:13.789309Z"
+      },
+      {
+        "title": "Balances recorded: before",
+        "detail": "Paying account $500.00, receiving account $0.00",
+        "source": "Ledger Service",
+        "occurredAt": "2027-01-01T01:13:13.804284Z",
+        "recordedAt": "2027-01-01T01:13:13.804412Z"
+      },
+      {
+        "title": "Payment request sent",
+        "detail": "$100.00",
+        "source": "Simulation Lab",
+        "occurredAt": "2027-01-01T01:13:13.810788Z",
+        "recordedAt": "2027-01-01T01:13:13.884113Z"
+      },
+      {
+        "title": "Payment stored",
+        "detail": "The payment was requested.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:13.816722Z",
+        "recordedAt": "2027-01-01T01:13:13.907162Z"
+      },
+      {
+        "title": "Checks started",
+        "detail": "The accounts are being checked.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:13.830099Z",
+        "recordedAt": "2027-01-01T01:13:13.909999Z"
+      },
+      {
+        "title": "Checks passed, transfer requested",
+        "detail": "The request is being sent to the ledger.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:13.876201Z",
+        "recordedAt": "2027-01-01T01:13:13.913316Z"
+      },
+      {
+        "title": "Retry scheduled",
+        "detail": "Simulated outage: the ledger was not called.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:13.878969Z",
+        "recordedAt": "2027-01-01T01:13:13.915775Z"
+      },
+      {
+        "title": "Payment tried again",
+        "detail": "The accounts are being checked.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:17.652941Z",
+        "recordedAt": "2027-01-01T01:13:18.280021Z"
+      },
+      {
+        "title": "Checks passed, transfer requested",
+        "detail": "The request is being sent to the ledger.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:17.684165Z",
+        "recordedAt": "2027-01-01T01:13:18.284267Z"
+      },
+      {
+        "title": "Ledger committed the transfer",
+        "detail": "$100.00, with one debit and one credit entry",
+        "source": "Ledger Service",
+        "occurredAt": "2027-01-01T01:13:17.724227Z",
+        "recordedAt": "2027-01-01T01:13:18.292670Z"
+      },
+      {
+        "title": "Payment completed",
+        "detail": "The ledger confirmed transaction e86fc311-903d-4ca3-a6cc-884251009a56.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:17.748752Z",
+        "recordedAt": "2027-01-01T01:13:18.288809Z"
+      },
+      {
+        "title": "Balances recorded: after",
+        "detail": "Paying account $400.00, receiving account $100.00",
+        "source": "Ledger Service",
+        "occurredAt": "2027-01-01T01:13:18.315518Z",
+        "recordedAt": "2027-01-01T01:13:18.315755Z"
+      }
+    ],
+    "evidence": {
+      "source": {
+        "accountId": "1a51f597-bd5a-47e6-83ea-d2be2b9ddcfa",
+        "name": "Simulation Payer",
+        "accountNumber": "PE340037178012"
+      },
+      "destination": {
+        "accountId": "b7d21416-caea-4a3b-986a-5d8b644e0594",
+        "name": "Simulation Receiver",
+        "accountNumber": "PE335828038581"
+      },
+      "balances": [
+        {
+          "moment": "Before",
+          "source": 500.00,
+          "destination": 0.00,
+          "observedAt": "2027-01-01T01:13:13.804284Z"
+        },
+        {
+          "moment": "After",
+          "source": 400.00,
+          "destination": 100.00,
+          "observedAt": "2027-01-01T01:13:18.315518Z"
+        }
+      ],
+      "requests": [
+        {
+          "number": 1,
+          "action": "Payment",
+          "httpStatus": 202,
+          "duplicate": false,
+          "code": null,
+          "durationMs": 73,
+          "sentAt": "2027-01-01T01:13:13.810788Z"
+        }
+      ],
+      "payments": [
+        {
+          "id": "f72d7b18-5e68-45b9-b158-5ae5a3df2c8c",
+          "reference": "PAY-67HBE9P45C1F",
+          "amount": 100.00,
+          "status": "COMPLETED",
+          "failureCode": null,
+          "ledgerTransactionId": "e86fc311-903d-4ca3-a6cc-884251009a56",
+          "createdAt": "2027-01-01T01:13:13.816722Z"
+        }
+      ],
+      "ledgerTransactions": [
+        {
+          "id": "e86fc311-903d-4ca3-a6cc-884251009a56",
+          "type": "TRANSFER",
+          "amount": 100.00,
+          "reversalOf": null,
+          "createdAt": "2027-01-01T01:13:17.724227Z"
+        }
+      ],
+      "expectations": [
+        {
+          "title": "Payment after the failure",
+          "expected": "RETRY_SCHEDULED",
+          "actual": "RETRY_SCHEDULED",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Money moved during the outage",
+          "expected": "No",
+          "actual": "No",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Status after the recovery",
+          "expected": "COMPLETED",
+          "actual": "COMPLETED",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Payments stored",
+          "expected": "1",
+          "actual": "1",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Transfers in the ledger",
+          "expected": "1",
+          "actual": "1",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Taken from the paying account",
+          "expected": "$100.00",
+          "actual": "$100.00",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Added to the receiving account",
+          "expected": "$100.00",
+          "actual": "$100.00",
+          "outcome": "CONFIRMED"
+        }
+      ],
+      "notes": []
+    }
+  }
+}

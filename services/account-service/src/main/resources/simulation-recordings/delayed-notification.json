@@ -1,0 +1,221 @@
+{
+  "version": "0.1.0",
+  "commit": "09c8045",
+  "capturedOn": "2027-01-01",
+  "environment": "Isolated test environment with all services, PostgreSQL, Kafka and Redis",
+  "run": {
+    "id": null,
+    "scenarioId": "delayed-notification",
+    "title": "Delayed Notification",
+    "executionType": "RECORDED",
+    "status": "PASSED",
+    "waitingFor": null,
+    "correlationId": "f5bd9522-d600-4131-8f11-1a01bf326c74",
+    "createdAt": "2027-01-01T01:13:19.023863Z",
+    "completedAt": "2027-01-01T01:13:25.440570Z",
+    "durationMs": 6416,
+    "problem": null,
+    "steps": [
+      {
+        "title": "Accounts opened",
+        "detail": "Two new accounts that only this simulation uses",
+        "source": "Simulation Lab",
+        "occurredAt": "2027-01-01T01:13:19.291075Z",
+        "recordedAt": "2027-01-01T01:13:19.291126Z"
+      },
+      {
+        "title": "Virtual balance deposited",
+        "detail": "$500.00 for the paying account",
+        "source": "Simulation Lab",
+        "occurredAt": "2027-01-01T01:13:19.348972Z",
+        "recordedAt": "2027-01-01T01:13:19.348988Z"
+      },
+      {
+        "title": "Balances recorded: before",
+        "detail": "Paying account $500.00, receiving account $0.00",
+        "source": "Ledger Service",
+        "occurredAt": "2027-01-01T01:13:19.360619Z",
+        "recordedAt": "2027-01-01T01:13:19.360781Z"
+      },
+      {
+        "title": "Payment request sent",
+        "detail": "$100.00",
+        "source": "Simulation Lab",
+        "occurredAt": "2027-01-01T01:13:19.366640Z",
+        "recordedAt": "2027-01-01T01:13:19.490562Z"
+      },
+      {
+        "title": "Payment stored",
+        "detail": "The payment was requested.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:19.370467Z",
+        "recordedAt": "2027-01-01T01:13:19.511388Z"
+      },
+      {
+        "title": "Checks started",
+        "detail": "The accounts are being checked.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:19.385008Z",
+        "recordedAt": "2027-01-01T01:13:19.513736Z"
+      },
+      {
+        "title": "Checks passed, transfer requested",
+        "detail": "The request is being sent to the ledger.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:19.455705Z",
+        "recordedAt": "2027-01-01T01:13:19.515671Z"
+      },
+      {
+        "title": "Ledger committed the transfer",
+        "detail": "$100.00, with one debit and one credit entry",
+        "source": "Ledger Service",
+        "occurredAt": "2027-01-01T01:13:19.473829Z",
+        "recordedAt": "2027-01-01T01:13:19.518940Z"
+      },
+      {
+        "title": "Payment completed",
+        "detail": "The ledger confirmed transaction 70946714-d8f1-4567-8f5b-36a775f37d00.",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:19.484380Z",
+        "recordedAt": "2027-01-01T01:13:19.517376Z"
+      },
+      {
+        "title": "Event stored in the outbox",
+        "detail": "In the same transaction as the completed payment",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:19.487182Z",
+        "recordedAt": "2027-01-01T01:13:19.597008Z"
+      },
+      {
+        "title": "Balances recorded: after",
+        "detail": "Paying account $400.00, receiving account $100.00",
+        "source": "Ledger Service",
+        "occurredAt": "2027-01-01T01:13:19.528059Z",
+        "recordedAt": "2027-01-01T01:13:19.528162Z"
+      },
+      {
+        "title": "Notifications checked",
+        "detail": "The payment is complete, and nobody has been notified yet",
+        "source": "Simulation Lab",
+        "occurredAt": "2027-01-01T01:13:19.570810Z",
+        "recordedAt": "2027-01-01T01:13:19.571594Z"
+      },
+      {
+        "title": "Event published",
+        "detail": "Kafka has confirmed it",
+        "source": "Payment Service",
+        "occurredAt": "2027-01-01T01:13:24.648733Z",
+        "recordedAt": "2027-01-01T01:13:25.369891Z"
+      },
+      {
+        "title": "Notifications created",
+        "detail": "One for the payer and one for the receiver",
+        "source": "Notification Service",
+        "occurredAt": "2027-01-01T01:13:24.666200Z",
+        "recordedAt": "2027-01-01T01:13:25.412056Z"
+      }
+    ],
+    "evidence": {
+      "source": {
+        "accountId": "9a5fe825-b9b0-4661-882b-c053b652ba6d",
+        "name": "Simulation Payer",
+        "accountNumber": "PE336579635879"
+      },
+      "destination": {
+        "accountId": "167c9bdc-8d7b-4cb4-957d-1d49b8cd0cc2",
+        "name": "Simulation Receiver",
+        "accountNumber": "PE596960263455"
+      },
+      "balances": [
+        {
+          "moment": "Before",
+          "source": 500.00,
+          "destination": 0.00,
+          "observedAt": "2027-01-01T01:13:19.360619Z"
+        },
+        {
+          "moment": "After",
+          "source": 400.00,
+          "destination": 100.00,
+          "observedAt": "2027-01-01T01:13:19.528059Z"
+        }
+      ],
+      "requests": [
+        {
+          "number": 1,
+          "action": "Payment",
+          "httpStatus": 201,
+          "duplicate": false,
+          "code": null,
+          "durationMs": 123,
+          "sentAt": "2027-01-01T01:13:19.366640Z"
+        }
+      ],
+      "payments": [
+        {
+          "id": "620f4959-5546-4a77-a4d4-71a0289b047d",
+          "reference": "PAY-SG4DFJ4WM0DA",
+          "amount": 100.00,
+          "status": "COMPLETED",
+          "failureCode": null,
+          "ledgerTransactionId": "70946714-d8f1-4567-8f5b-36a775f37d00",
+          "createdAt": "2027-01-01T01:13:19.370467Z"
+        }
+      ],
+      "ledgerTransactions": [
+        {
+          "id": "70946714-d8f1-4567-8f5b-36a775f37d00",
+          "type": "TRANSFER",
+          "amount": 100.00,
+          "reversalOf": null,
+          "createdAt": "2027-01-01T01:13:19.473829Z"
+        }
+      ],
+      "expectations": [
+        {
+          "title": "Status of the payment",
+          "expected": "COMPLETED",
+          "actual": "COMPLETED",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Transfers in the ledger",
+          "expected": "1",
+          "actual": "1",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Notifications when the payment was complete",
+          "expected": "0",
+          "actual": "0",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Time until the event was published",
+          "expected": "More than 4 seconds",
+          "actual": "5.2 seconds",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Notifications for the payer",
+          "expected": "1",
+          "actual": "1",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Notifications for the receiver",
+          "expected": "1",
+          "actual": "1",
+          "outcome": "CONFIRMED"
+        },
+        {
+          "title": "Notifications in total",
+          "expected": "2",
+          "actual": "2",
+          "outcome": "CONFIRMED"
+        }
+      ],
+      "notes": []
+    }
+  }
+}
