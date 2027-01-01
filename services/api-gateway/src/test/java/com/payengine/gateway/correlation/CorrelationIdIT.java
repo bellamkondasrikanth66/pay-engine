@@ -1,5 +1,6 @@
 package com.payengine.gateway.correlation;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
+import org.testcontainers.shaded.org.awaitility.Awaitility;
 
 import static com.payengine.gateway.support.TestGateway.ID;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -104,6 +106,7 @@ class CorrelationIdIT {
             assertThat(responses).allMatch(response -> response.status() == 200);
             assertThat(IntStream.range(0, 150).mapToObj(i -> responses.get(i).header(HEADER)))
                     .isEqualTo(IntStream.range(0, 150).mapToObj(i -> "request-" + i).toList());
+            awaitHandled(entries, 150);
         }
         finally {
             stop(entries);
@@ -125,6 +128,7 @@ class CorrelationIdIT {
         try {
             gateway.post("/api/v1/payments?note=secret-query", "{\"description\": \"secret-body\"}", HEADER, "f-1",
                     "Idempotency-Key", "secret-key", "Authorization", "Basic secret-credentials");
+            awaitHandled(entries, 1);
         }
         finally {
             stop(entries);
@@ -145,6 +149,12 @@ class CorrelationIdIT {
         entries.start();
         logger().addAppender(entries);
         return entries;
+    }
+
+    /** The entry is written after the client has received its answer. */
+    private static void awaitHandled(ListAppender<ILoggingEvent> entries, int count) {
+        Awaitility.await().atMost(Duration.ofSeconds(10)).until(() -> entries.list.stream()
+                .filter(entry -> entry.getMessage().equals("Request handled")).count() >= count);
     }
 
     private static void stop(ListAppender<ILoggingEvent> entries) {

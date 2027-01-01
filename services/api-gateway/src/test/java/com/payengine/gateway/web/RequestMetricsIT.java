@@ -1,5 +1,6 @@
 package com.payengine.gateway.web;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.testcontainers.shaded.org.awaitility.Awaitility;
+import org.testcontainers.shaded.org.awaitility.core.ThrowingRunnable;
 
 import static com.payengine.gateway.support.TestGateway.ID;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,10 +63,12 @@ class RequestMetricsIT {
         gateway.get("/api/v1/ledger/transactions/" + ID).assertProblem(503, "SERVICE_UNAVAILABLE");
         gateway.get("/api/v1/unknown/" + ID).assertProblem(404, "ENDPOINT_NOT_AVAILABLE");
 
-        assertThat(requests("PAYMENT_CREATION", "200") - paidBefore).isEqualTo(2);
-        assertThat(requests("REFUND_CREATION", "429")).isEqualTo(1);
-        assertThat(requests("GENERAL_READ", "503")).isEqualTo(1);
-        assertThat(requests("NONE", "404") - unknownBefore).isEqualTo(1);
+        soon(() -> {
+            assertThat(requests("PAYMENT_CREATION", "200") - paidBefore).isEqualTo(2);
+            assertThat(requests("REFUND_CREATION", "429")).isEqualTo(1);
+            assertThat(requests("GENERAL_READ", "503")).isEqualTo(1);
+            assertThat(requests("NONE", "404") - unknownBefore).isEqualTo(1);
+        });
     }
 
     /** Labels with an ID, address or path would create a new time series for every request. */
@@ -100,10 +105,10 @@ class RequestMetricsIT {
                 .isEqualTo(refused + 1);
 
         gateway.bean(SampledGauges.class).sample();
-        assertThat(gateway.get("/actuator/prometheus").body()).as("no address").doesNotContain("127.0.0.1")
+        soon(() -> assertThat(gateway.get("/actuator/prometheus").body()).as("no address").doesNotContain("127.0.0.1")
                 .contains("payengine_redis_available 1.0",
                 "payengine_gateway_requests_active 0.0").containsPattern("payengine_redis_memory_used_bytes \\d")
-                .containsPattern("lettuce_seconds_bucket\\{db_operation=\"EVALSHA\"");
+                .containsPattern("lettuce_seconds_bucket\\{db_operation=\"EVALSHA\""));
     }
 
     private static double redisCalls(String operation, String outcome) {
@@ -123,9 +128,14 @@ class RequestMetricsIT {
     void prometheusCanReadTheMetrics() {
         gateway.pay("key");
 
-        assertThat(gateway.get("/actuator/prometheus").body()).contains(
+        soon(() -> assertThat(gateway.get("/actuator/prometheus").body()).contains(
                 "payengine_gateway_requests_seconds_bucket{category=\"PAYMENT_CREATION\",status=\"200\",le=\"10.0\"}",
-                "jvm_memory_used_bytes", "process_cpu_usage").doesNotContain(ID);
+                "jvm_memory_used_bytes", "process_cpu_usage").doesNotContain(ID));
+    }
+
+    /** A request is measured after the client has received its answer. */
+    private static void soon(ThrowingRunnable assertions) {
+        Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(assertions);
     }
 
     private static double requests(String category, String status) {
