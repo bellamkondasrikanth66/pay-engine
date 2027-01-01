@@ -43,6 +43,8 @@ class DemoSessionIT {
 
     private static final String READ = "/api/v1/payments";
 
+    private static final String METRICS_TOKEN = "collector-0123456789-0123456789-0123456789";
+
     private static TestRedis redis;
 
     private static Downstream downstream;
@@ -57,7 +59,8 @@ class DemoSessionIT {
     static void start() {
         redis = TestRedis.shared();
         downstream = Downstream.shared();
-        gateway = TestGateway.start(redis, downstream, "--LOCAL_DEVELOPMENT_ACCESS=false");
+        gateway = TestGateway.start(redis, downstream, "--LOCAL_DEVELOPMENT_ACCESS=false",
+                "--METRICS_TOKEN=" + METRICS_TOKEN);
     }
 
     @AfterAll
@@ -120,6 +123,27 @@ class DemoSessionIT {
         assertThat(gateway.anonymously("GET", "/actuator/metrics", null).status()).isEqualTo(401);
         assertThat(gateway.anonymously("GET", "/actuator/health", null).status()).isEqualTo(200);
         assertThat(downstream.requests()).isEmpty();
+    }
+
+    /** The collector is inside the private network. Visitors come through the public proxy. */
+    @Test
+    void onlyTheCollectorReadsTheMetrics() {
+        String metrics = "/actuator/prometheus";
+        String token = "Bearer " + METRICS_TOKEN;
+
+        assertThat(gateway.anonymously("GET", metrics, null, "Authorization", token).body())
+                .contains("jvm_memory_used_bytes");
+        assertThat(gateway.anonymously("GET", metrics, null).status()).isEqualTo(401);
+        assertThat(gateway.anonymously("GET", metrics, null, "Authorization", "Bearer " + "x".repeat(40)).status())
+                .isEqualTo(401);
+        assertThat(gateway.anonymously("GET", metrics, null, "Authorization", token, "X-Forwarded-For", "203.0.113.7")
+                .status()).as("through the proxy").isEqualTo(401);
+        for (String other : List.of("/actuator/metrics", "/actuator", "/actuator/env", READ)) {
+            assertThat(gateway.anonymously("GET", other, null, "Authorization", token).status()).as(other)
+                    .isEqualTo(401);
+        }
+        Visitor visitor = Visitor.with(gateway, registry, workspace);
+        visitor.send("GET", metrics, null).assertProblem(404, "ENDPOINT_NOT_AVAILABLE");
     }
 
     @Test

@@ -31,6 +31,21 @@ class PaymentServiceApplicationIT {
     }
 
     @Test
+    void prometheusReadsTheMetricsOfTheProcessAndItsConnections() {
+        assertThat(payments.read("/actuator/prometheus").body()).contains("jvm_memory_used_bytes{area=\"heap\"", "process_cpu_usage",
+                "hikaricp_connections_active", "hikaricp_connections_acquire_seconds_bucket", "jvm_gc_memory_allocated_bytes_total",
+                "http_server_requests_seconds_bucket");
+    }
+
+    @Test
+    void aRestartIsNotTheAnswerToAMissingDatabase(@Value("${management.endpoint.health.group.readiness.include}")
+            String readiness) {
+        assertThat(payments.read("/actuator/health/liveness").body()).contains("UP").doesNotContain("database", "PostgreSQL");
+        assertThat(payments.read("/actuator/health/readiness").body()).contains("UP").doesNotContain("database", "PostgreSQL");
+        assertThat(readiness).contains("db");
+    }
+
+    @Test
     void describesEveryEndpoint() {
         Response description = payments.read("/v3/api-docs");
 

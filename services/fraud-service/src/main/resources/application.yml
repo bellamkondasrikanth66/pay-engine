@@ -1,6 +1,8 @@
 spring:
   application:
     name: fraud-service
+  config:
+    import: classpath:observability.yml
   datasource:
     url: jdbc:postgresql://${FRAUD_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${FRAUD_DB_NAME:fraud_db}
     username: ${FRAUD_DB_USER:fraud_service}
@@ -92,12 +94,10 @@ server:
   port: ${FRAUD_SERVICE_PORT:8084}
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,metrics
-
-logging:
-  structured:
-    format:
-      console: ecs
+  endpoint:
+    health:
+      group:
+        readiness:
+          # Without its database, this service cannot answer anything. Liveness does not depend on it,
+          # because a restart would not bring the database back.
+          include: readinessState,db

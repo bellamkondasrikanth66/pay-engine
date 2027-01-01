@@ -1,6 +1,8 @@
 spring:
   application:
     name: ledger-service
+  config:
+    import: classpath:observability.yml
   datasource:
     url: jdbc:postgresql://${LEDGER_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${LEDGER_DB_NAME:ledger_db}
     username: ${LEDGER_DB_USER:ledger_service}
@@ -76,12 +78,10 @@ server:
   port: ${LEDGER_SERVICE_PORT:8083}
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,metrics
-
-logging:
-  structured:
-    format:
-      console: ecs
+  endpoint:
+    health:
+      group:
+        readiness:
+          # Without its database, this service cannot answer anything. Liveness does not depend on it,
+          # because a restart would not bring the database back.
+          include: readinessState,db

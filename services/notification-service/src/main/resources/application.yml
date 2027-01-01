@@ -1,6 +1,8 @@
 spring:
   application:
     name: notification-service
+  config:
+    import: classpath:observability.yml
   datasource:
     url: jdbc:postgresql://${NOTIFICATION_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${NOTIFICATION_DB_NAME:notification_db}
     username: ${NOTIFICATION_DB_USER:notification_service}
@@ -83,12 +85,10 @@ server:
   port: ${NOTIFICATION_SERVICE_PORT:8085}
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,metrics
-
-logging:
-  structured:
-    format:
-      console: ecs
+  endpoint:
+    health:
+      group:
+        readiness:
+          # Without its database, this service cannot answer anything. Liveness does not depend on it,
+          # because a restart would not bring the database back.
+          include: readinessState,db

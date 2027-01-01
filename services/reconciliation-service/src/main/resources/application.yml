@@ -1,6 +1,8 @@
 spring:
   application:
     name: reconciliation-service
+  config:
+    import: classpath:observability.yml
   datasource:
     url: jdbc:postgresql://${RECONCILIATION_DB_HOST:localhost}:${POSTGRES_PORT:5432}/${RECONCILIATION_DB_NAME:reconciliation_db}
     username: ${RECONCILIATION_DB_USER:reconciliation_service}
@@ -138,12 +140,10 @@ server:
   port: ${RECONCILIATION_SERVICE_PORT:8086}
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,metrics
-
-logging:
-  structured:
-    format:
-      console: ecs
+  endpoint:
+    health:
+      group:
+        readiness:
+          # Without its database, this service cannot answer anything. Liveness does not depend on it,
+          # because a restart would not bring the database back.
+          include: readinessState,db

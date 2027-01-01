@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import com.payengine.observability.MetricsToken;
 import com.payengine.operator.LocalRequests;
 import com.payengine.operator.OperatorOnly;
 import com.payengine.workspace.WorkspaceAutoConfiguration;
@@ -134,7 +135,7 @@ public class ServiceAccessAutoConfiguration {
 
     @Bean
     @Order(2)
-    SecurityFilterChain serviceEndpoints(HttpSecurity http, JsonMapper json) {
+    SecurityFilterChain serviceEndpoints(HttpSecurity http, JsonMapper json, MetricsToken collector) {
         AuthenticationEntryPoint unauthenticated = (request, response, ex) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"PayEngine services\"");
             AccessProblem.AUTHENTICATION_REQUIRED.send(request, response, json);
@@ -147,6 +148,7 @@ public class ServiceAccessAutoConfiguration {
                 .authorizeHttpRequests(requests -> {
                     requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     requests.requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll();
+                    requests.requestMatchers(HttpMethod.GET, MetricsToken.ENDPOINT).access(allow(collector));
                     for (Rule rule : rules) {
                         requests.requestMatchers(rule.method(), rule.pattern()).access(allow(rule.authorities()));
                     }
@@ -173,6 +175,12 @@ public class ServiceAccessAutoConfiguration {
                         ? authentication.get().getAuthorities().stream()
                                 .anyMatch(authority -> allowed.contains(authority.getAuthority()))
                         : isLocalDevelopment(context.getRequest()));
+    }
+
+    /** The collector of the metrics, which can do nothing else, and local requests. */
+    private AuthorizationManager<RequestAuthorizationContext> allow(MetricsToken collector) {
+        return (authentication, context) -> collector.isIn(context.getRequest().getHeader(HttpHeaders.AUTHORIZATION))
+                ? new AuthorizationDecision(true) : allow().authorize(authentication, context);
     }
 
     private boolean isLocalDevelopment(HttpServletRequest request) {

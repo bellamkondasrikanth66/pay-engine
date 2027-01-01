@@ -34,6 +34,11 @@ final class LocalClients {
         InetSocketAddress host = request.getHeaders().getHost();
         return remote != null && remote.getAddress() != null && remote.getAddress().isLoopbackAddress()
                 && host != null && LOCAL_NAMES.contains(host.getHostString())
-                && PROXY_HEADERS.stream().noneMatch(request.getHeaders()::containsHeader);
+                && !isForwarded(request);
+    }
+
+    /** Whether the request came through a proxy, as all requests of visitors do on a server. */
+    static boolean isForwarded(ServerHttpRequest request) {
+        return PROXY_HEADERS.stream().anyMatch(request.getHeaders()::containsHeader);
     }
 }

@@ -1,6 +1,8 @@
 spring:
   application:
     name: api-gateway
+  config:
+    import: classpath:observability.yml
   cloud:
     gateway:
       server:
@@ -125,12 +127,3 @@ management:
         readiness:
           # Without Redis, no request can be forwarded.
           include: readinessState,redis
-  endpoints:
-    web:
-      exposure:
-        include: health,metrics
-
-logging:
-  structured:
-    format:
-      console: ecs

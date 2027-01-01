@@ -17,7 +17,8 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = {"payengine.consumer.initial-delay=50ms", "payengine.consumer.max-delay=200ms",
+@SpringBootTest(properties = {"management.prometheus.metrics.export.enabled=true",
+        "payengine.consumer.initial-delay=50ms", "payengine.consumer.max-delay=200ms",
         "spring.datasource.hikari.connection-timeout=250"})
 @AutoConfigureMockMvc
 @Import({TestInfrastructure.class, NotificationTestClient.class, PaymentEventStream.class})

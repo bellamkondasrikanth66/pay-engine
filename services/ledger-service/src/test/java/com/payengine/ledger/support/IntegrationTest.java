@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Import;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "payengine.outbox.enabled=false")
+@SpringBootTest(properties = {"payengine.outbox.enabled=false", "management.prometheus.metrics.export.enabled=true"})
 @AutoConfigureMockMvc
 @Import({TestInfrastructure.class, LedgerTestClient.class})
 @ExtendWith(InDevelopmentWorkspace.class)

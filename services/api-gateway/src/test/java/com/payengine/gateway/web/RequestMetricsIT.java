@@ -85,11 +85,20 @@ class RequestMetricsIT {
 
     @Test
     void onlyHealthAndMetricsAreExposed() {
-        assertThat(gateway.get("/actuator").body()).contains("health", "metrics")
+        assertThat(gateway.get("/actuator").body()).contains("health", "metrics", "prometheus")
                 .doesNotContain("gateway/routes", "env", "beans", "heapdump");
         assertThat(gateway.get("/actuator/health").<String>json("$.status")).isEqualTo("UP");
         assertThat(gateway.get("/actuator/health").body()).as("no details").doesNotContain("redis", "version");
         assertThat(gateway.get("/actuator/metrics/payengine.gateway.redis.failures").status()).isEqualTo(200);
+    }
+
+    @Test
+    void prometheusCanReadTheMetrics() {
+        gateway.pay("key");
+
+        assertThat(gateway.get("/actuator/prometheus").body()).contains(
+                "payengine_gateway_requests_seconds_bucket{category=\"PAYMENT_CREATION\",status=\"200\",le=\"10.0\"}",
+                "jvm_memory_used_bytes", "process_cpu_usage").doesNotContain(ID);
     }
 
     private static double requests(String category, String status) {

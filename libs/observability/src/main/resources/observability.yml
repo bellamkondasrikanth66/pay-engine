@@ -1,0 +1,107 @@
+# Imported by all services, so that they are measured in the same way. Nothing here makes a service
+# depend on the monitoring containers: without them, nobody asks for the metrics, and traces are off.
+# See docs/observability/metrics.md.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+  metrics:
+    distribution:
+      # Fixed buckets, and only for the durations that dashboards and alerts use. Every bucket is a time
+      # series for each combination of labels, so a full histogram would be many times larger.
+      slo:
+        http.server.requests: &requests 5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s,10s
+        http.client.requests: *requests
+        spring.cloud.gateway.requests: *requests
+        "[hikaricp.connections.acquire]": &quick 1ms,5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,5s
+        "[lettuce.command.completion]": *quick
+        "[payengine]": *requests
+        "[payengine.redis]": *quick
+        # Work that waits for other work, such as recoveries, events and whole runs.
+        "[payengine.payments.duration]": &slow 50ms,100ms,250ms,500ms,1s,2500ms,5s,10s,30s,1m,5m,15m
+        "[payengine.refunds.duration]": *slow
+        "[payengine.events.delay]": *slow
+        "[payengine.demo.preparation]": *slow
+        "[payengine.simulations.duration]": *slow
+        "[payengine.reconciliation.runs]": *slow
+  observations:
+    enable:
+      # Every poll of every worker and every step of the access checks would be a span and a timer.
+      "[spring.security]": false
+      "[tasks.scheduled]": false
+  opentelemetry:
+    enabled: ${TRACING_ENABLED:false}
+    tracing:
+      limits:
+        max-attributes: 32
+        max-attribute-value-length: 200
+        max-events: 8
+        max-links: 8
+      export:
+        max-queue-size: 1024
+        max-batch-size: 256
+        timeout: 5s
+        otlp:
+          endpoint: ${TRACING_ENDPOINT:http://localhost:4318/v1/traces}
+          connect-timeout: 2s
+          timeout: 5s
+          compression: gzip
+  tracing:
+    export:
+      otlp:
+        enabled: ${management.opentelemetry.enabled}
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+    # Nothing is passed on apart from the standard header.
+    propagation:
+      consume: W3C
+      produce: W3C
+    baggage:
+      enabled: false
+
+payengine:
+  metrics:
+    # What a collector on another host proves its identity with. Without it, only requests from this
+    # computer can read the metrics.
+    token: ${METRICS_TOKEN:}
+    sampling-interval: ${METRICS_SAMPLING_INTERVAL:15s}
+
+server:
+  tomcat:
+    mbeanregistry:
+      # How many of its threads are busy.
+      enabled: true
+
+logging:
+  structured:
+    format:
+      # Readable lines by default. "ecs" writes JSON, for example for the logs of a container.
+      console: ${LOG_FORMAT:}
+    json:
+      customizer: com.payengine.observability.LogMasking
+
+---
+# Writes logs as JSON into files that Grafana Alloy reads, and exports traces.
+spring:
+  config:
+    activate:
+      on-profile: observability
+
+management:
+  opentelemetry:
+    enabled: ${TRACING_ENABLED:true}
+
+logging:
+  file:
+    name: ${LOG_DIRECTORY:logs}/${spring.application.name}.json
+  structured:
+    format:
+      file: ecs
+  logback:
+    rollingpolicy:
+      # At most about 40 MB for each service.
+      file-name-pattern: ${LOG_DIRECTORY:logs}/archive/${spring.application.name}.%d{yyyy-MM-dd}.%i.json.gz
+      max-file-size: 10MB
+      max-history: 2
+      total-size-cap: 30MB

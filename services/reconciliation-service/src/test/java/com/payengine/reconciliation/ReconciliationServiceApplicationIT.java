@@ -32,9 +32,25 @@ class ReconciliationServiceApplicationIT {
     }
 
     @Test
+    void prometheusReadsTheMetricsOfTheProcessAndItsConnections() {
+        assertThat(read("/actuator/prometheus").body()).contains("jvm_memory_used_bytes{area=\"heap\"", "process_cpu_usage",
+                "hikaricp_connections_active", "hikaricp_connections_acquire_seconds_bucket", "jvm_gc_memory_allocated_bytes_total",
+                "http_server_requests_seconds_bucket");
+    }
+
+    @Test
+    void aRestartIsNotTheAnswerToAMissingDatabase(@Value("${management.endpoint.health.group.readiness.include}")
+            String readiness) {
+        assertThat(read("/actuator/health/liveness").body()).contains("UP").doesNotContain("database", "PostgreSQL");
+        assertThat(read("/actuator/health/readiness").body()).contains("UP").doesNotContain("database", "PostgreSQL");
+        assertThat(readiness).contains("db");
+    }
+
+    @Test
     void exposesOnlyHealthAndMetrics() {
         assertThat(read("/actuator").<Map<String, Object>>get("$._links"))
-                .containsOnlyKeys("self", "health", "health-path", "metrics", "metrics-requiredMetricName");
+                .containsOnlyKeys("self", "health", "health-path", "metrics", "metrics-requiredMetricName",
+                        "prometheus");
         assertThat(read("/actuator/metrics").<List<String>>get("$.names")).contains(
                 "payengine.reconciliation.cases.open", "payengine.reconciliation.discrepancies.confirmed",
                 "payengine.reconciliation.events.consumed", "payengine.reconciliation.events.duplicates",

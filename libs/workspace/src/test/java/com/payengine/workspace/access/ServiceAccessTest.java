@@ -1,6 +1,7 @@
 package com.payengine.workspace.access;
 
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,7 +39,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /** A service on a server, where requests without credentials get nothing. */
-@SpringBootTest(properties = {"LOCAL_DEVELOPMENT_ACCESS=false", "spring.application.name=payment-service",
+@SpringBootTest(properties = {"LOCAL_DEVELOPMENT_ACCESS=false", "spring.config.import=classpath:observability.yml",
+        "management.prometheus.metrics.export.enabled=true", "METRICS_TOKEN=" + ServiceAccessTest.COLLECTOR,
+        "spring.application.name=payment-service",
         "payengine.service-access.local-development=${LOCAL_DEVELOPMENT_ACCESS}",
         "payengine.service-access.secrets.api-gateway=" + ServiceAccessTest.GATEWAY,
         "payengine.service-access.secrets.account-service=" + ServiceAccessTest.ACCOUNT,
@@ -51,6 +54,8 @@ class ServiceAccessTest {
     static final String ACCOUNT = "account-0123456789-0123456789-0123456789";
 
     static final String PAYMENT = "payment-0123456789-0123456789-0123456789";
+
+    static final String COLLECTOR = "collector-0123456789-0123456789-0123456789";
 
     private final UUID workspace = UUID.randomUUID();
 
@@ -75,7 +80,7 @@ class ServiceAccessTest {
 
     @ParameterizedTest
     @CsvSource({"/api/v1/things/1", "/api/v1/secret", "/api/v1/unknown", "/swagger-ui/index.html", "/actuator/metrics",
-            "/internal/v1/workspaces/3f0c0e0e-0000-4000-8000-000000000001"})
+            "/actuator/prometheus", "/actuator/env", "/internal/v1/workspaces/3f0c0e0e-0000-4000-8000-000000000001"})
     void nothingIsAvailableWithoutCredentials(String path) {
         assertThat(mvc.get().uri(path).header("X-Workspace-Id", workspace)).hasStatus(401)
                 .bodyJson().extractingPath("$.code").isEqualTo("AUTHENTICATION_REQUIRED");
@@ -151,6 +156,20 @@ class ServiceAccessTest {
         assertThat(new ServiceIdentity("payment-service", PAYMENT).toString()).doesNotContain(PAYMENT);
         assertThat(new ServiceAccessProperties(false, Map.of(CallingService.API_GATEWAY, GATEWAY)).toString())
                 .doesNotContain(GATEWAY);
+    }
+
+    @Test
+    void collectorReadsTheMetricsAndNothingElse() {
+        assertThat(mvc.get().uri("/actuator/prometheus").header("Authorization", "Bearer " + COLLECTOR))
+                .hasStatusOk().bodyText().contains("jvm_memory_used_bytes");
+        for (String path : List.of("/actuator/metrics", "/actuator", "/api/v1/things/1", "/api/v1/secret")) {
+            assertThat(mvc.get().uri(path).header("Authorization", "Bearer " + COLLECTOR)
+                    .header("X-Workspace-Id", workspace)).as(path).hasStatus(401);
+        }
+        assertThat(mvc.post().uri("/actuator/prometheus").header("Authorization", "Bearer " + COLLECTOR))
+                .hasStatus(401);
+        assertThat(mvc.get().uri("/actuator/prometheus").header("Authorization", "Bearer " + GATEWAY)).hasStatus(401);
+        assertThat(as("api-gateway", GATEWAY, mvc.get().uri("/actuator/prometheus"))).as("a service").hasStatus(403);
     }
 
     private MockMvcRequestBuilder as(String name, String secret, MockMvcRequestBuilder request) {

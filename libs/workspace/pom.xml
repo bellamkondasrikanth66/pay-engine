@@ -22,6 +22,12 @@
     </properties>
 
     <dependencies>
+        <!-- Every service needs both: the metrics are protected here. -->
+        <dependency>
+            <groupId>com.payengine</groupId>
+            <artifactId>observability</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>

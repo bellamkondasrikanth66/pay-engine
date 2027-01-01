@@ -3,11 +3,13 @@ package com.payengine.gateway.session;
 import com.payengine.gateway.GatewayProperties;
 import com.payengine.gateway.error.GatewayError;
 import com.payengine.gateway.error.GatewayException;
+import com.payengine.observability.MetricsToken;
 import reactor.core.publisher.Mono;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -45,7 +47,8 @@ class SecurityConfiguration {
 
     @Bean
     SecurityWebFilterChain visitorAccess(ServerHttpSecurity http, SessionContextRepository contexts,
-            SessionCsrfTokens csrfTokens, VisitorSessions sessions, DevelopmentAccess development) {
+            SessionCsrfTokens csrfTokens, VisitorSessions sessions, DevelopmentAccess development,
+            MetricsToken collector) {
         return http
                 .securityContextRepository(contexts)
                 .csrf(csrf -> csrf
@@ -57,6 +60,9 @@ class SecurityConfiguration {
                                         + "Load the session again."))))
                 .authorizeExchange(requests -> requests
                         .pathMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, MetricsToken.ENDPOINT).access((user, context) -> Mono.just(
+                                new AuthorizationDecision(development.isOffered(context.getExchange())
+                                        || isCollector(context.getExchange(), collector))))
                         .pathMatchers("/actuator/**").access((user, context) -> Mono.just(
                                 new AuthorizationDecision(development.isOffered(context.getExchange()))))
                         .pathMatchers(DemoSessionController.PATH, DemoSessionController.PATH + "/**").permitAll()
@@ -76,6 +82,12 @@ class SecurityConfiguration {
                         .contentSecurityPolicy(policy -> policy.policyDirectives(
                                 "default-src 'none'; frame-ancestors 'none'")))
                 .build();
+    }
+
+    /** It asks the gateway directly. What came through the public proxy is refused even with the token. */
+    private static boolean isCollector(ServerWebExchange exchange, MetricsToken collector) {
+        return !LocalClients.isForwarded(exchange.getRequest())
+                && collector.isIn(exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
     }
 
     /** An unusual spelling of a path gets the same kind of answer as every other invalid request. */

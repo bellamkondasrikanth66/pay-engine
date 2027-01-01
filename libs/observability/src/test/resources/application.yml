@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: test-service
+  config:
+    import: classpath:observability.yml
+  main:
+    banner-mode: "off"
