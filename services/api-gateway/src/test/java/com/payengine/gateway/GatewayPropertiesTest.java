@@ -28,6 +28,9 @@ class GatewayPropertiesTest {
             allowed-origins=http://localhost:5173/dashboard | must list single origins
             allowed-origins=https://*.example               | must list single origins
             services.payment.url=http://payment:8082/api    | must consist of scheme, host and port only
+            concurrency.total=0                             | needs a total between 1 and 10000
+            concurrency.reserved-for-changes=64             | a smaller reserve for changes
+            concurrency.per-workspace=0                     | at least 1 for each workspace
             rate-limits.payment-creation.requests=0         | A rate limit needs
             rate-limits.payment-creation.burst=0            | A rate limit needs
             rate-limits.payment-creation.per=0s             | The period of a rate limit

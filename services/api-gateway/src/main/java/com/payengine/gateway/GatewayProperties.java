@@ -29,6 +29,7 @@ public record GatewayProperties(
         Duration requestBodyTimeout,
         Map<DownstreamService, Service> services,
         CircuitBreaker circuitBreaker,
+        Concurrency concurrency,
         Duration rateLimiterTimeout,
         Map<RateCategory, Quota> rateLimits) {
 
@@ -45,6 +46,7 @@ public record GatewayProperties(
                             + "http://localhost:5173, but contains " + origin);
         }
         trustedProxies = trustedProxies == null ? List.of() : trustedProxies;
+        Assert.notNull(concurrency, "payengine.gateway.concurrency is missing");
         for (DownstreamService service : DownstreamService.values()) {
             Assert.isTrue(services.containsKey(service), () -> "payengine.gateway.services lacks " + service);
         }
@@ -72,6 +74,22 @@ public record GatewayProperties(
      */
     public record CircuitBreaker(int calls, int minimumCalls, float failureRate, Duration openDuration,
             int trialCalls) {
+    }
+
+    /**
+     * How many requests may be in progress at the same time.
+     *
+     * @param total for all clients together
+     * @param reservedForChanges the part of them that requests which only read cannot use
+     * @param perWorkspace for one visitor, however many addresses or tabs they use
+     */
+    public record Concurrency(int total, int reservedForChanges, int perWorkspace) {
+
+        public Concurrency {
+            Assert.isTrue(total >= 1 && total <= 10_000 && reservedForChanges >= 0 && reservedForChanges < total
+                    && perWorkspace >= 1, "payengine.gateway.concurrency needs a total between 1 and 10000, a smaller "
+                            + "reserve for changes, and at least 1 for each workspace");
+        }
     }
 
     /**

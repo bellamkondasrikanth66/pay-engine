@@ -24,6 +24,8 @@ public enum GatewayError {
     BAD_GATEWAY(HttpStatus.BAD_GATEWAY, "Connection to service lost"),
     /** The request was not sent, because the service cannot be reached. */
     SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable"),
+    /** The request was not sent, because too many others are in progress. */
+    OVERLOADED(HttpStatus.SERVICE_UNAVAILABLE, "Too busy"),
     /** The request was not sent, because its quota could not be checked. */
     RATE_LIMITER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Rate limiter unavailable"),
     /** The request was not processed, because nobody can say who sent it. */

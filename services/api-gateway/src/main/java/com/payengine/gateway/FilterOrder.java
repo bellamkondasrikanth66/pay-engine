@@ -27,8 +27,11 @@ public final class FilterOrder {
     /** Before the rate limit, so that a request that nobody can process does not cost anything. */
     public static final int REQUEST_BODY = WORKSPACE + 1;
 
+    /** After the body, so that a slow sender takes no room, and before anything asks Redis. */
+    public static final int CONCURRENCY = REQUEST_BODY + 1;
+
     /** The last step before a service is involved in any way. */
-    public static final int RATE_LIMIT = REQUEST_BODY + 1;
+    public static final int RATE_LIMIT = CONCURRENCY + 1;
 
     public static final int DOWNSTREAM_CALL = RouteToRequestUrlFilter.ROUTE_TO_URL_FILTER_ORDER + 1;
 

@@ -98,6 +98,13 @@ payengine:
       failure-rate: 50
       open-duration: 10s
       trial-calls: 3
+    # How many requests may be in progress at the same time. The next one is refused and not sent to any service.
+    concurrency:
+      total: ${MAX_CONCURRENT_REQUESTS:64}
+      # Reading cannot use these, so that payments and refunds still get through.
+      reserved-for-changes: ${MAX_CONCURRENT_RESERVED:16}
+      # For one visitor. The dashboard needs about ten.
+      per-workspace: ${MAX_CONCURRENT_PER_VISITOR:24}
     # The longest that a request waits for Redis, including the first connection.
     rate-limiter-timeout: 1s
     # For each client: how many requests become available per period, and how many can be saved up.
