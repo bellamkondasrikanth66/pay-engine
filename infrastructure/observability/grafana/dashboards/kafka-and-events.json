@@ -313,7 +313,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Dead letters (24 h)",
+      "title": "Dead letters",
       "description": "Events that could not be handled and were put aside.",
       "datasource": {
         "type": "prometheus",
@@ -333,7 +333,7 @@
             "uid": "prometheus"
           },
           "expr": "sum(increase(service:dead_lettered:total[24h]))",
-          "legendFormat": "Dead letters (24 h)"
+          "legendFormat": "Dead letters"
         }
       ],
       "fieldConfig": {

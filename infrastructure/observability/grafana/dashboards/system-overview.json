@@ -507,7 +507,19 @@
               }
             ]
           },
-          "decimals": 2
+          "decimals": 2,
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "No requests",
+                  "index": 0
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       },
