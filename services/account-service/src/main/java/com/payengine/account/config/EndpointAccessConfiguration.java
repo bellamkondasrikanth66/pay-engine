@@ -25,6 +25,9 @@ class EndpointAccessConfiguration {
                 .allow(POST, "/api/v1/customers", API_GATEWAY)
                 .allow(GET, "/api/v1/customers/{id}", API_GATEWAY)
                 .allow(POST, "/api/v1/accounts", API_GATEWAY)
+                .allow(GET, "/api/v1/simulations/**", API_GATEWAY)
+                .allow(POST, "/api/v1/simulations/{scenario}/runs", API_GATEWAY)
+                .allow(GET, "/api/v1/simulation-runs/**", API_GATEWAY)
                 .allow(GET, "/api/v1/accounts", API_GATEWAY)
                 .allow(GET, "/api/v1/accounts/{id}", API_GATEWAY, LEDGER_SERVICE, PAYMENT_SERVICE);
     }

@@ -12,6 +12,7 @@ import com.payengine.account.account.AccountNotFoundException;
 import com.payengine.account.customer.CustomerNotFoundException;
 import com.payengine.account.customer.DuplicateEmailException;
 import com.payengine.account.demo.DemoWorkspaceException;
+import com.payengine.account.simulation.SimulationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /** Turns every exception into a problem detail with the same set of properties. */
@@ -59,6 +61,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(ex.status(), ex.code(), "Demo workspace not available", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(SimulationException.class)
+    ResponseEntity<Object> handleSimulation(SimulationException ex, WebRequest request) {
+        return respond(ex.status(), ex.code(), "Simulation not available", ex.getMessage(), request);
+    }
+
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ResponseEntity<Object> handleConcurrentModification(WebRequest request) {
         return respond(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", "Concurrent modification",
@@ -78,6 +85,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<InvalidField> errors = ex.getFieldErrors().stream()
                 .map(ApiExceptionHandler::toInvalidField)
+                .sorted(Comparator.comparing(InvalidField::field).thenComparing(InvalidField::message))
+                .toList();
+        return respondInvalid(errors, request);
+    }
+
+    /** Covers single parameters and headers. */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<InvalidField> errors = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream().map(error -> new InvalidField(
+                        result.getMethodParameter().getParameterName(), error.getDefaultMessage())))
                 .sorted(Comparator.comparing(InvalidField::field).thenComparing(InvalidField::message))
                 .toList();
         return respondInvalid(errors, request);

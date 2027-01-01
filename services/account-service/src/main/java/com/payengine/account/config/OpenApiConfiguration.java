@@ -49,14 +49,19 @@ public class OpenApiConfiguration {
                                 "errors", List.of(Map.of(
                                         "field", "email",
                                         "message", "must be a well-formed email address")))))
-                        .addResponses("NotFound", problem("The customer or account does not exist", example(
+                        .addResponses("NotFound", problem("The requested resource does not exist", example(
                                 404, "Account not found",
                                 "Account 7c9e6679-7425-40de-944b-e07fc1f90ae7 was not found.",
                                 ACCOUNT, "ACCOUNT_NOT_FOUND")))
                         .addResponses("Conflict", problem(
-                                "The email address is taken, or another request changed the resource first", example(
+                                "The request contradicts the current state, for example because the email address is taken", example(
                                 409, "Duplicate email", "A customer with this email address already exists.",
                                 CUSTOMERS, "DUPLICATE_EMAIL")))
+                        .addResponses("Unavailable", problem("It cannot be done right now, and nothing has happened",
+                                example(503, "Simulation not available",
+                                        "Other visitors are running simulations right now. Please try again in a few "
+                                                + "seconds.",
+                                        "/api/v1/simulations/duplicate-payment/runs", "SIMULATION_CAPACITY_REACHED")))
                         .addResponses("InternalError", problem("An unexpected error occurred", example(
                                 500, "Internal server error", "An unexpected error occurred.",
                                 CUSTOMERS, "INTERNAL_ERROR"))));

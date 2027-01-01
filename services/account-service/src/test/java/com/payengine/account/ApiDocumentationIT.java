@@ -22,7 +22,10 @@ class ApiDocumentationIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths.keys()", containsInAnyOrder(
                         "/api/v1/customers", "/api/v1/customers/{id}",
-                        "/api/v1/accounts", "/api/v1/accounts/{id}", "/api/v1/accounts/{id}/status")))
+                        "/api/v1/accounts", "/api/v1/accounts/{id}", "/api/v1/accounts/{id}/status",
+                        "/api/v1/simulations", "/api/v1/simulations/{scenarioId}",
+                        "/api/v1/simulations/{scenarioId}/recording", "/api/v1/simulations/{scenarioId}/runs",
+                        "/api/v1/simulation-runs", "/api/v1/simulation-runs/{id}")))
                 .andExpect(jsonPath("$.paths['/api/v1/customers'].post.responses.keys()",
                         containsInAnyOrder("201", "400", "409", "500")))
                 .andExpect(jsonPath("$.paths['/api/v1/customers'].post.responses['409']['$ref']")
