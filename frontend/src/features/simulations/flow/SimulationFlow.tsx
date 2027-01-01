@@ -7,6 +7,7 @@ import type { Run, Simulation } from '../api';
 import { summarize } from '../evidence/results';
 import { formatElapsed, isFinished } from '../status';
 import { FlowDiagram } from './FlowDiagram';
+import { FundingComparison } from './FundingComparison';
 import { FundsComparison } from './FundsComparison';
 import { expectedFrame, type Flow, type Frame, readFrames } from './model';
 import { flowOf } from './scenarios';
@@ -40,6 +41,7 @@ function RunFlow({ flow, run }: { flow: Flow; run: Run }) {
         <Sequence frames={frames} start={run.createdAt} />
       </div>
       {run.scenarioId === 'insufficient-balance' && <FundsComparison run={run} />}
+      {run.scenarioId === 'financial-integrity' && <FundingComparison run={run} />}
       <div className="min-h-16 border-t bg-muted/60 px-4 py-3 sm:px-6">
         {finished && run.status === 'PASSED' ? (
           <p className="max-w-5xl text-pretty">{flow.outcome}</p>

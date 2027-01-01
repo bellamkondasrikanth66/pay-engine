@@ -1,5 +1,6 @@
 import type { Flow } from '../model';
 import { fraudulentPayment, highValuePayment } from './fraud';
+import { financialIntegrity, paymentRefund } from './ledger';
 import { concurrentPayments, duplicatePayment, insufficientBalance } from './payments';
 import { delayedNotification, lostResponse, serviceOutage } from './recovery';
 
@@ -12,6 +13,8 @@ const FLOWS: Record<string, Flow> = {
   'lost-response': lostResponse,
   'service-outage': serviceOutage,
   'delayed-notification': delayedNotification,
+  'payment-refund': paymentRefund,
+  'financial-integrity': financialIntegrity,
 };
 
 /** A scenario that this version of the page does not know has no diagram. */

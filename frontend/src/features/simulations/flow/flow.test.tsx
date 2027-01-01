@@ -62,6 +62,17 @@ const RESULTS: Record<string, Record<string, [tone: string, note: string]>> = {
     kafka: ['done', 'Event confirmed'],
     notification: ['done', 'Notified 5.3 s after the payment'],
   },
+  'payment-refund': {
+    source: ['done', '$500.00, restored'],
+    destination: ['done', '$0.00, restored'],
+    transfer: ['done', '$200.00 posted'],
+    reversal: ['refunded', '$200.00 returned'],
+  },
+  'financial-integrity': {
+    entries: ['done', ''],
+    workspace: ['done', '9 of 9 checks passed'],
+    simulations: ['done', '9 of 9 checks passed'],
+  },
 };
 
 const SCENARIOS = Object.keys(RESULTS);
