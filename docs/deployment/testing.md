@@ -1,0 +1,86 @@
+# Testing the containers
+
+```bash
+./scripts/test-deployment.sh configuration   # starts nothing, about a minute
+./scripts/test-deployment.sh scenarios       # about 15 minutes with the first build
+./scripts/test-deployment.sh monitoring      # about 7 minutes
+./scripts/test-deployment.sh browser         # about 3 minutes
+./scripts/test-deployment.sh delete          # deletes the test deployment
+```
+
+The tests need Docker, `python3`, and for `browser` also Node.js with `npm ci` in `frontend/`. Docker needs about 3 GB
+of free memory, so stop the development containers or another deployment first if it has less.
+
+## Nothing else is touched
+
+The tests make a deployment of their own: the project `payengine-deploy-test` with its own settings and secrets in
+`.deploy-test/`, and its own ports, networks and volumes. The programs that stop or break something refuse every project
+whose name does not end with `-test`. None of them knows an address of the development environment.
+
+Only the limits for the number of demos are higher than usual, because all tests come from one address and some
+visitors never leave.
+
+## Configuration
+
+Settings, Compose files, Git and the content of a build, without starting a container of PayEngine:
+
+- All expected containers exist. Only `web` has a port, and only on `127.0.0.1`.
+- Each container is in exactly the expected [networks](networking.md), has no capability that it does not need, and no
+  Docker socket.
+- Each one gets only its own secrets. None is a variable, an argument of a build or visible in the configuration.
+- Nothing for development is switched on. Variables of the shell change nothing.
+- `init` creates random secrets, keeps them when it runs again, and adds only what is missing.
+- `check` refuses [unsafe settings](configuration.md#secrets) and never prints a secret.
+- Private files reach neither Git nor an image.
+
+## Scenarios
+
+Measured on January 1, 2027 with a fresh clone, new images and empty volumes, on the computer that is described in
+[Resources](resources.md).
+
+| Scenario                       | Result                                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| A. Clean installation          | Passed. Everything healthy 53 s after `start`, without a manual step                         |
+| B. Demo workspace              | Passed. 5 customers, 7 accounts and $25,000 after 3.6 s, or 11.3 s for the first visitor after a start |
+| C. Payment                     | Passed. One transfer with two entries, two notifications, and verified as `MATCHED` after 120 s |
+| D. Idempotency                 | Passed. Ten identical requests at the same time: one got 201, nine got 202, and the money moved once. The same key with another amount got 409 |
+| E. Fraud                       | Passed. One payment allowed, one held, one blocked. Only the allowed one reached the ledger  |
+| F. Refund                      | Passed. Two requests, one reversal                                                           |
+| G. Simulation Lab              | Passed. All ten simulations, and the databases contain exactly what they claim               |
+| H. Isolation                   | Passed. Two visitors see nothing of each other, and leaving ends the access                  |
+| I. Payment service is killed   | Passed. Visitors got 502. All four unfinished payments completed 36 s later, each one once. Docker restarted a process that ended by itself |
+| J. Kafka is stopped            | Passed. Payments went on, 9 events waited and arrived 0.7 s after Kafka was ready. Each notification exists once |
+| K. Redis is stopped            | Passed. Requests got 503. Afterwards the old session was gone, and a new demo worked         |
+| L. PostgreSQL is restarted     | Passed, after a [wrong expectation](#what-the-tests-have-found) of the test was corrected. A payment during the outage got 504, and the same request worked 1.8 s after PostgreSQL. The money moved once |
+| M. Everything is restarted     | Passed. `stop` took 6 s and `start` 43 s. Every record was identical, and no migration ran again |
+| N. Monitoring                  | Passed. Seven services visible, six dashboards without a broken query. The alert for a stopped service fired after 78 s and ended by itself |
+| O. Security                    | Passed. 43 checks of health, ports and paths without a problem. No container runs as `root` or reaches a network that it does not need, Docker shows none of the real secrets, and a container with an unsafe setting does not start |
+| P. Finances                    | Passed after each failure. Debits equal credits, no finding, and nothing was corrected       |
+
+The browser tests of `browser` passed as well, 4 of 4, in Chromium. Full monitoring was tested separately: one
+payment had a trace through five services, and all seven wrote log entries.
+
+An answer of 502 or 504 does **not** mean that a payment did not happen. Scenarios I and L show it: some of these payments
+completed later. Repeating the request [with the same key](../adr/008-payment-idempotency.md) is always safe.
+
+After each failure, [`performance/finances.py`](../../performance/finances.py) reads all databases, as it does
+[after the load tests](../performance/financial-verification.md): debits equal credits, no balance is negative, funding
+equals liabilities, every completed payment has exactly one identical transfer, every refund exactly one reversal,
+nothing crosses a workspace, and no event is waiting. It never corrects anything.
+
+## What is not tested
+
+- A Linux server, a public address, or a certificate that browsers know.
+- An update from an older version with a migration. Only the first start and a restart without changes are tested here.
+  The [integration tests](../../README.md#build-and-test) of the services cover their migrations.
+- Days of operation, a full disk, or an attack with many requests.
+
+## What the tests have found
+
+- **The first visitor after a start could be refused.** Java needed longer than half a second to load the code for Redis
+  while the computer was busy. Nothing was lost, but "ready" was not true. The gateway now
+  [asks once before](../architecture/distributed-rate-limiting.md#without-redis) it reports that it is ready.
+- **The memory limit was too tight.** With a completely filled heap, a service would have exceeded 384 MB. It is 448 MB now.
+- **Deleting a deployment left empty volumes behind,** which the images of Kafka and PostgreSQL create without a name.
+- **One expectation was wrong.** The test for PostgreSQL assumed that a payment with 504 had not happened. It may still
+  complete, which is exactly what `UNKNOWN` says. The test now repeats it with the same key and expects one transfer.
