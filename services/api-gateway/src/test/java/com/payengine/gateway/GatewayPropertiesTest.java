@@ -4,12 +4,15 @@ import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Properties;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import org.yaml.snakeyaml.Yaml;
 
 import org.springframework.boot.builder.SpringApplicationBuilder;
 
@@ -50,21 +53,31 @@ class GatewayPropertiesTest {
         assertThatThrownBy(() -> gateway.run(arguments).close()).hasStackTraceContaining(message);
     }
 
-    /** Whoever copies the example and forgets to fill it in gets no gateway instead of an open one. */
+    /** Whoever forgets the secrets gets no gateway instead of an open one. */
     @Test
-    void exampleForAServerIsSafeAndIncomplete() throws IOException {
-        Path file = Path.of("../../infrastructure/deployment.env.example");
-        Properties example = new Properties();
-        try (Reader reader = Files.newBufferedReader(file)) {
-            example.load(reader);
+    @SuppressWarnings("unchecked")
+    void deploymentIsSafeAndDoesNotStartWithoutItsSecrets() throws IOException {
+        Map<String, Object> gateway;
+        try (Reader reader = Files.newBufferedReader(Path.of("../../docker-compose.deploy.yml"))) {
+            Map<String, Map<String, Map<String, Object>>> file = new Yaml().load(reader);
+            gateway = file.get("services").get("api-gateway");
         }
-        assertThat(example).containsEntry("LOCAL_DEVELOPMENT_ACCESS", "false")
-                .containsEntry("SESSION_COOKIE_SECURE", "true").containsEntry("OPERATOR_MODE_ENABLED", "false");
-        assertThat(example.stringPropertyNames()).filteredOn(name -> name.matches(".*(SECRET|PASSWORD)"))
-                .hasSizeGreaterThan(15).allMatch(name -> example.getProperty(name).isEmpty());
+        Map<String, Object> environment = (Map<String, Object>) gateway.get("environment");
+        List<String> secrets = (List<String>) gateway.get("secrets");
+        // Written there as values, so no other file can change them.
+        assertThat(environment).containsEntry("LOCAL_DEVELOPMENT_ACCESS", "false")
+                .containsEntry("SESSION_COOKIE_SECURE", "true").containsEntry("OPERATOR_MODE_ENABLED", "false")
+                .containsEntry("API_GATEWAY_ADDRESS", "0.0.0.0");
+        assertThat(environment.keySet()).noneMatch(name -> name.matches(".*(SECRET|PASSWORD|TOKEN).*"));
+        assertThat(secrets).contains("API_GATEWAY_SERVICE_SECRET", "REDIS_PASSWORD");
 
-        String[] arguments = Stream.concat(Stream.of("--server.port=0"), example.entrySet().stream()
-                .map(setting -> "--" + setting.getKey() + "=" + setting.getValue())).toArray(String[]::new);
+        Stream<String> settings = environment.entrySet().stream()
+                .filter(setting -> !setting.getKey().equals("SPRING_CONFIG_IMPORT")
+                        && !String.valueOf(setting.getValue()).contains("${"))
+                .map(setting -> "--" + setting.getKey() + "=" + setting.getValue());
+        Stream<String> missing = secrets.stream().map(name -> "--" + name + "=");
+        String[] arguments = Stream.of(Stream.of("--server.port=0"), settings, missing).flatMap(part -> part)
+                .toArray(String[]::new);
         assertThatThrownBy(() -> new SpringApplicationBuilder(ApiGatewayApplication.class).run(arguments).close())
                 .hasStackTraceContaining("payengine.gateway.service-secret must be a random value");
     }

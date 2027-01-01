@@ -202,8 +202,8 @@ of all six, and `API_GATEWAY_ADDRESS` that of the gateway.
 Never set it to a public address, and never publish the port of a service, of PostgreSQL, Kafka or Redis. In
 Docker, a published port also gets past the usual firewall rules of the server.
 
-There is no deployment yet. [Security architecture](security.md#private-network) has the rules for one, and
-[`deployment.env.example`](../../infrastructure/deployment.env.example) the settings.
+[Security architecture](security.md#private-network) has the rules for a server.
+[`docker-compose.deploy.yml`](../../docker-compose.deploy.yml) follows them with containers on one computer.
 
 ## Before a public deployment
 

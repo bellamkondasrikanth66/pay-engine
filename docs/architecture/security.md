@@ -89,7 +89,7 @@ other containers are optional, listen on this computer only and have
 
 ## Development and deployment
 
-| Setting                         | Development, [`.env.example`](../../.env.example) | Server, [`deployment.env.example`](../../infrastructure/deployment.env.example) |
+| Setting                         | Development, [`.env.example`](../../.env.example) | Containers, [`docker-compose.deploy.yml`](../../docker-compose.deploy.yml) |
 | ------------------------------- | ------------------------------- | ------------------------------------------------------------- |
 | `LOCAL_DEVELOPMENT_ACCESS`      | `true`                          | `false`                                                       |
 | `SESSION_COOKIE_SECURE`         | `false`, because there is no HTTPS | `true`                                                     |
@@ -130,7 +130,7 @@ missing:
 
 1. A reverse proxy with HTTPS that serves the page with its headers and the gateway under one address.
 2. The private network, and container images with memory limits.
-3. A filled-in copy of `deployment.env.example`, stored where only the server can read it.
+3. Settings and secrets of the server, stored where only the server can read them.
 4. Protection against attacks from many addresses. The quotas count for each address or workspace.
 5. A receiver for the [alerts](../observability/alerting.md). The rules exist, but they only reach a local receiver that
    prints them. Nothing watches the disk of the computer yet.
