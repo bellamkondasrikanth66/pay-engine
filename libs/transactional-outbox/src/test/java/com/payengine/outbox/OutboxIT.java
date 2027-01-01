@@ -155,6 +155,25 @@ class OutboxIT {
     }
 
     @Test
+    void delayedEventKeepsItsOrderAndDelaysNoOtherAggregate() {
+        UUID aggregate = UUID.randomUUID();
+        UUID delayed = transaction.execute(status ->
+                outbox.append(event(aggregate, "ONE"), Duration.ofSeconds(5)));
+        UUID following = append(aggregate, "TWO");
+        UUID other = append(UUID.randomUUID(), "ONE");
+
+        assertThat(publisher.publishDueEvents()).isEqualTo(1);
+        assertThat(row(other)).containsEntry("status", "PUBLISHED");
+        assertThat(row(delayed)).containsEntry("status", "PENDING").containsEntry("attempt_count", 0);
+        assertThat(row(following)).containsEntry("status", "PENDING").containsEntry("attempt_count", 0);
+
+        clock.advance(Duration.ofSeconds(5));
+        assertThat(publisher.publishDueEvents()).isEqualTo(2);
+        assertThat(consume(3).stream().filter(record -> record.key().equals(aggregate.toString()))
+                .map(OutboxIT::sequenceOf)).containsExactly(1L, 2L);
+    }
+
+    @Test
     void sequenceCountsEachAggregateSeparately() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();

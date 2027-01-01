@@ -3,6 +3,7 @@ package com.payengine.outbox;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.stream.Stream;
 
 import javax.sql.DataSource;
@@ -46,11 +47,16 @@ class OutboxTestApplication {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         String role = jdbc.queryForObject("SELECT current_user", String.class);
         try (Stream<Path> files = Files.list(migration("payment-service", "V4").getParent())) {
-            for (Path file : files.sorted().toList()) {
+            for (Path file : files.sorted(Comparator.comparingInt(OutboxTestApplication::versionOf)).toList()) {
                 jdbc.execute(Files.readString(file, StandardCharsets.UTF_8).replace("${runtimeRole}", role));
             }
         }
         return jdbc;
+    }
+
+    private static int versionOf(Path migration) {
+        String name = migration.getFileName().toString();
+        return Integer.parseInt(name.substring(1, name.indexOf("__")));
     }
 
     static Path migration(String service, String version) {

@@ -151,6 +151,8 @@ event's row: otherwise the abandoned statement completes as soon as the lock is 
 - **One event at a time** is sent by each instance. This keeps leases short and simple but
   limits throughput.
 - **Polling** delays an event by up to one second.
+- **A later first attempt** is possible. Only the [Simulation Lab](../adr/034-controlled-failures.md) uses it, and only
+  events of the same payment wait.
 - **Clocks:** leases use each instance's own clock. If clocks differ, an event may be sent
   twice.
 - **Late duplicates:** if a publisher is paused after claiming an event and sends it only
