@@ -54,9 +54,9 @@ management:
         enabled: ${management.opentelemetry.enabled}
     sampling:
       probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
-    # Nothing is passed on apart from the standard header.
+    # Nothing is passed on apart from the standard header. Only the gateway does not accept one.
     propagation:
-      consume: W3C
+      consume: ${payengine.tracing.accepted-headers:W3C}
       produce: W3C
     baggage:
       enabled: false

@@ -23,8 +23,10 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 
 import com.jayway.jsonpath.JsonPath;
-import com.payengine.workspace.WorkspaceContext;
+import com.payengine.observability.EventTraces;
 import com.payengine.observability.SampledGauges;
+import com.payengine.observability.Spans;
+import com.payengine.workspace.WorkspaceContext;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.kafka.clients.admin.Admin;
@@ -44,8 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -516,9 +518,28 @@ class OutboxIT {
     }
 
     @Test
+    void consumersCanLinkToARecordedCauseAndToNothingElse() throws Exception {
+        append(UUID.randomUUID(), "FIRST");
+        publisher.publishDueEvents();
+        assertThat(EventTraces.causeOf(consume(1).getFirst())).isNull();
+
+        String cause = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        EventSender sender = new EventSender(
+                new java.util.HashMap<>(Map.of("bootstrap.servers", kafka.getBootstrapServers())),
+                JsonMapper.builder().build(), "test-service", new SimpleMeterRegistry());
+        append(UUID.randomUUID(), "SECOND");
+        sender.send(store.claimNext().orElseThrow(), cause);
+        sender.destroy();
+        assertThat(consume(2)).filteredOn(record -> record.value().contains("SECOND")).singleElement()
+                .satisfies(record -> assertThat(EventTraces.causeOf(record)).isEqualTo(cause));
+    }
+
+    @Test
     void bothServicesCreateTheSameTable() throws Exception {
-        assertThat(Files.readString(OutboxTestApplication.migration("ledger-service", "V5")))
-                .isEqualTo(Files.readString(OutboxTestApplication.migration("payment-service", "V4")));
+        assertThat(Files.readString(OutboxTestApplication.migration("ledger-service", "V5__create_outbox.sql")))
+                .isEqualTo(Files.readString(OutboxTestApplication.migration("payment-service", "V4__create_outbox.sql")));
+        assertThat(Files.readString(OutboxTestApplication.migration("ledger-service", "V9__link_outbox_traces.sql")))
+                .isEqualTo(Files.readString(OutboxTestApplication.migration("payment-service", "V12__link_outbox_traces.sql")));
     }
 
     private OutboxPublisher publisherFor(String servers) {
@@ -529,7 +550,7 @@ class OutboxIT {
         OutboxStore ownStore = new OutboxStore(jdbc, clock, properties.leaseDuration());
         EventSender sender = new EventSender(new java.util.HashMap<>(Map.of("bootstrap.servers", servers)),
                 JsonMapper.builder().build(), "test-service", registry);
-        return new OutboxPublisher(ownStore, sender, properties, new OutboxMetrics(registry));
+        return new OutboxPublisher(ownStore, sender, properties, new OutboxMetrics(registry), Spans.none());
     }
 
     private UUID append(UUID aggregate, String type) {

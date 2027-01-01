@@ -65,8 +65,8 @@ public class Payment extends LedgerOperation {
     }
 
     Payment(UUID sourceAccountId, UUID destinationAccountId, Money amount, Currency currency, String description,
-            ControlledFailure controlledFailure, Lease lease, Cause cause) {
-        super("payment-", amount, currency, lease, cause.at());
+            ControlledFailure controlledFailure, Lease lease, Cause cause, String traceParent) {
+        super("payment-", amount, currency, lease, cause.at(), traceParent);
         this.paymentReference = References.generate("PAY");
         this.sourceAccountId = sourceAccountId;
         this.destinationAccountId = destinationAccountId;

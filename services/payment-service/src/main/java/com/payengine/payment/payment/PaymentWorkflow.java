@@ -56,7 +56,7 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
             update(payment, lease, List.of(),
                     current -> current.startValidation(cause(null, "The accounts are being checked.")));
         }
-        ServiceCall<ExternalAccount> check = ServiceCall.make(OperationType.ACCOUNT_VALIDATION, clock(),
+        ServiceCall<ExternalAccount> check = call(OperationType.ACCOUNT_VALIDATION,
                 () -> checkAccounts(payment));
         ServiceResult<ExternalAccount> result = check.result();
         if (result.succeeded() && payment.hasExpiredApproval(clock().instant())) {
@@ -81,7 +81,7 @@ public class PaymentWorkflow extends LedgerWorkflow<Payment> {
 
     /** Continues only with an approval. Without an answer the payment waits: it is never sent unscreened. */
     private Optional<List<ServiceCall<?>>> screen(Payment payment, Lease lease, ServiceCall<?> accountCheck) {
-        ServiceCall<ExternalAssessment> screening = ServiceCall.make(OperationType.FRAUD_ASSESSMENT, clock(),
+        ServiceCall<ExternalAssessment> screening = call(OperationType.FRAUD_ASSESSMENT,
                 () -> fraud.assess(new AssessmentCommand(payment.getId(), payment.getSourceAccountId(),
                         payment.getDestinationAccountId(), payment.getAmount().amount(),
                         payment.getCurrency().name())));

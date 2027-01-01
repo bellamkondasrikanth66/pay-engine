@@ -46,7 +46,7 @@ class OutboxTestApplication {
     JdbcTemplate database(DataSource dataSource) throws Exception {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         String role = jdbc.queryForObject("SELECT current_user", String.class);
-        try (Stream<Path> files = Files.list(migration("payment-service", "V4").getParent())) {
+        try (Stream<Path> files = Files.list(migration("payment-service", "V4__create_outbox.sql").getParent())) {
             for (Path file : files.sorted(Comparator.comparingInt(OutboxTestApplication::versionOf)).toList()) {
                 jdbc.execute(Files.readString(file, StandardCharsets.UTF_8).replace("${runtimeRole}", role));
             }
@@ -59,8 +59,7 @@ class OutboxTestApplication {
         return Integer.parseInt(name.substring(1, name.indexOf("__")));
     }
 
-    static Path migration(String service, String version) {
-        return Path.of("../../services", service, "src/main/resources/db/migration",
-                version + "__create_outbox.sql");
+    static Path migration(String service, String file) {
+        return Path.of("../../services", service, "src/main/resources/db/migration", file);
     }
 }

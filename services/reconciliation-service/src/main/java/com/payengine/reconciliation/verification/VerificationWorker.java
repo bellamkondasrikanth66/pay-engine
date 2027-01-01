@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 
+import com.payengine.observability.Spans;
 import com.payengine.reconciliation.correlation.CorrelationId;
 import com.payengine.reconciliation.projection.VerificationQueue;
 import com.payengine.reconciliation.projection.VerificationQueue.Claim;
@@ -28,11 +29,15 @@ public class VerificationWorker {
 
     private final Clock clock;
 
-    VerificationWorker(VerificationQueue queue, Verifier verifier, VerificationProperties properties, Clock clock) {
+    private final Spans spans;
+
+    VerificationWorker(VerificationQueue queue, Verifier verifier, VerificationProperties properties, Clock clock,
+            Spans spans) {
         this.queue = queue;
         this.verifier = verifier;
         this.properties = properties;
         this.clock = clock;
+        this.spans = spans;
     }
 
     /** Verifies what is due, at most one batch. */
@@ -43,7 +48,9 @@ public class VerificationWorker {
                 return;
             }
             try (CorrelationId.Scope scope = CorrelationId.use(CorrelationId.current());
-                    WorkspaceContext.Scope workspace = WorkspaceContext.use(claim.get().workspaceId())) {
+                    WorkspaceContext.Scope workspace = WorkspaceContext.use(claim.get().workspaceId());
+                    Spans.Scope span = spans.root("reconciliation.verify")) {
+                span.tag("subject", claim.get().subject().type());
                 if (!verify(claim.get())) {
                     return;
                 }

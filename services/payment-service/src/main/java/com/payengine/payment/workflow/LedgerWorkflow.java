@@ -10,7 +10,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
+import com.payengine.observability.Spans;
 import com.payengine.payment.client.CallOutcome;
 import com.payengine.payment.client.LedgerClient;
 import com.payengine.payment.client.LedgerTransaction;
@@ -55,6 +57,8 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
 
     private final RecoveryProperties recovery;
 
+    private final Spans spans;
+
     protected LedgerWorkflow(JpaRepository<T, UUID> repository, LedgerClient ledger, WorkflowSupport support) {
         this.repository = repository;
         this.ledger = ledger;
@@ -62,6 +66,7 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
         this.transaction = new TransactionTemplate(support.transactionManager());
         this.clock = support.clock();
         this.recovery = support.recovery();
+        this.spans = support.spans();
     }
 
     /** Continues the work as far as possible. The caller must hold the lease. */
@@ -122,8 +127,7 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
 
     /** Asks the ledger for the transaction that this work requested. Must not run in a transaction. */
     public ServiceCall<LedgerTransaction> findEvidence(T work) {
-        return ServiceCall.make(OperationType.LEDGER_LOOKUP, clock,
-                () -> ledger.findByReference(work.getLedgerReferenceId()));
+        return call(OperationType.LEDGER_LOOKUP, () -> ledger.findByReference(work.getLedgerReferenceId()));
     }
 
     /**
@@ -165,7 +169,7 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
             unconfirmedBefore[0] = current.getUnconfirmedSubmissionAt();
             current.startSubmission(cause(null, "The request is being sent to the ledger."));
         });
-        ServiceCall<LedgerTransaction> call = ServiceCall.make(submission(), clock, () -> send(ledger, work));
+        ServiceCall<LedgerTransaction> call = call(submission(), () -> send(ledger, work));
         update(work, lease, List.of(call), current -> apply(current, call.result(), unconfirmedBefore[0]));
     }
 
@@ -259,6 +263,15 @@ public abstract class LedgerWorkflow<T extends LedgerOperation> {
 
     protected Clock clock() {
         return clock;
+    }
+
+    /** Calls another service. In a trace, this is the step that includes the request. */
+    protected <R> ServiceCall<R> call(OperationType operation, Supplier<ServiceResult<R>> request) {
+        try (Spans.Scope span = spans.child(operation.spanName())) {
+            ServiceCall<R> call = ServiceCall.make(operation, clock, request);
+            span.tag("operation", operation).tag("outcome", call.result().outcome());
+            return call;
+        }
     }
 
     /** Applies one change, and records the calls that led to it, if the lease is still held. */

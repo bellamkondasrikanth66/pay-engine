@@ -139,7 +139,8 @@ class OutboxStore {
                 row.getString("correlation_id"),
                 row.getObject("occurred_at", OffsetDateTime.class).toInstant(),
                 row.getInt("attempt_count"),
-                row.getObject("lease_owner", UUID.class));
+                row.getObject("lease_owner", UUID.class),
+                row.getString("trace_parent"));
     }
 
     private static OffsetDateTime utc(Instant instant) {

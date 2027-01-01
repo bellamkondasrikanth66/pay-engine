@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.payengine.observability.Spans;
 import com.payengine.payment.event.PaymentEvents;
 import com.payengine.payment.exception.ConstraintViolations;
 import com.payengine.payment.exception.ErrorCode;
@@ -56,10 +57,12 @@ public class PaymentService {
 
     private final PaymentMetrics metrics;
 
+    private final Spans spans;
+
     PaymentService(PaymentRepository payments, IdempotencyRecordRepository idempotencyRecords,
             PaymentWorkflow workflow, PaymentEvents events, Leases leases,
             PlatformTransactionManager transactionManager, Clock clock, DemoLimits limits,
-            DemoPaymentLimits demo, PaymentMetrics metrics) {
+            DemoPaymentLimits demo, PaymentMetrics metrics, Spans spans) {
         this.payments = payments;
         this.idempotencyRecords = idempotencyRecords;
         this.workflow = workflow;
@@ -70,6 +73,7 @@ public class PaymentService {
         this.limits = limits;
         this.demo = demo;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     /**
@@ -79,6 +83,15 @@ public class PaymentService {
      * @param failure null for every payment outside of the Simulation Lab
      */
     SubmittedPayment create(IdempotencyKey key, CreatePaymentRequest request, ControlledFailure failure) {
+        try (Spans.Scope span = spans.child("payment.create")) {
+            SubmittedPayment submitted = submit(key, request, failure);
+            span.tag("payment.status", submitted.payment().status()).tag("replayed", submitted.replayed())
+                    .tag("controlled.failure", failure == null ? "NONE" : failure);
+            return submitted;
+        }
+    }
+
+    private SubmittedPayment submit(IdempotencyKey key, CreatePaymentRequest request, ControlledFailure failure) {
         if (failure != null && !ControlledFailure.isAllowed()) {
             throw new PaymentException(ErrorCode.CONTROLLED_FAILURE_NOT_ALLOWED,
                     "Only the Simulation Lab can ask for a controlled failure.");
@@ -100,7 +113,7 @@ public class PaymentService {
         Lease lease = leases.newLease();
         Payment payment = new Payment(request.sourceAccountId(), request.destinationAccountId(), amount, currency,
                 request.description(), failure, lease,
-                Cause.of(clock.instant().truncatedTo(ChronoUnit.MICROS), "The payment was requested."));
+                Cause.of(clock.instant().truncatedTo(ChronoUnit.MICROS), "The payment was requested."), spans.current());
         try {
             transaction.executeWithoutResult(status -> {
                 payments.save(payment);

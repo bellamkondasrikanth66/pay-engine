@@ -58,6 +58,10 @@ public abstract class LedgerOperation {
     @Column(nullable = false, updatable = false)
     private String correlationId;
 
+    /** The span that requested it, or null if that was not recorded. */
+    @Column(updatable = false)
+    private String traceParent;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -72,7 +76,8 @@ public abstract class LedgerOperation {
     protected LedgerOperation() {
     }
 
-    protected LedgerOperation(String keyPrefix, Money amount, Currency currency, Lease lease, Instant now) {
+    protected LedgerOperation(String keyPrefix, Money amount, Currency currency, Lease lease, Instant now,
+            String traceParent) {
         this.id = UUID.randomUUID();
         this.amount = amount;
         this.currency = currency;
@@ -81,6 +86,7 @@ public abstract class LedgerOperation {
         this.leaseOwner = lease.owner();
         this.leaseExpiresAt = lease.expiresAt();
         this.correlationId = CorrelationId.current();
+        this.traceParent = traceParent;
         this.createdAt = now;
         this.updatedAt = now;
     }

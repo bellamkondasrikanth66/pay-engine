@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
+import com.payengine.observability.Spans;
 import com.payengine.outbox.EventSender.NotAcknowledgedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,11 +28,15 @@ public class OutboxPublisher {
 
     private final OutboxMetrics metrics;
 
-    OutboxPublisher(OutboxStore store, EventSender sender, OutboxProperties properties, OutboxMetrics metrics) {
+    private final Spans spans;
+
+    OutboxPublisher(OutboxStore store, EventSender sender, OutboxProperties properties, OutboxMetrics metrics,
+            Spans spans) {
         this.store = store;
         this.sender = sender;
         this.properties = properties;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     /** Returns how many events Kafka acknowledged. */
@@ -49,7 +54,7 @@ public class OutboxPublisher {
             }
             long start = System.nanoTime();
             try {
-                sender.send(event);
+                send(event);
             }
             catch (NotAcknowledgedException ex) {
                 metrics.failed();
@@ -70,6 +75,21 @@ public class OutboxPublisher {
             }
         }
         return published;
+    }
+
+    /** The change that caused the event was committed long ago, so this is a trace of its own. */
+    private void send(OutboxEvent event) throws NotAcknowledgedException {
+        try (Spans.Scope span = spans.later("outbox.publish", event.cause())) {
+            span.tag("correlation.id", event.correlationId()).tag("event.type", event.eventType())
+                    .tag("attempt", event.attemptCount());
+            try {
+                sender.send(event, spans.current());
+            }
+            catch (NotAcknowledgedException ex) {
+                span.failed(ex.getCause());
+                throw ex;
+            }
+        }
     }
 
     private void keep(OutboxEvent event, NotAcknowledgedException ex) {

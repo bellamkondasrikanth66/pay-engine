@@ -11,7 +11,7 @@ import com.payengine.payment.client.ServiceResult;
 public record ServiceCall<T>(OperationType operation, ServiceResult<T> result, Instant startedAt,
         Instant finishedAt, long durationMs) {
 
-    public static <T> ServiceCall<T> make(OperationType operation, Clock clock, Supplier<ServiceResult<T>> call) {
+    static <T> ServiceCall<T> make(OperationType operation, Clock clock, Supplier<ServiceResult<T>> call) {
         Instant startedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
         long start = System.nanoTime();
         ServiceResult<T> result = call.get();
@@ -21,10 +21,20 @@ public record ServiceCall<T>(OperationType operation, ServiceResult<T> result, I
     }
 
     public enum OperationType {
-        ACCOUNT_VALIDATION,
-        FRAUD_ASSESSMENT,
-        LEDGER_TRANSFER,
-        LEDGER_REVERSAL,
-        LEDGER_LOOKUP
+        ACCOUNT_VALIDATION("account.validate"),
+        FRAUD_ASSESSMENT("fraud.assess"),
+        LEDGER_TRANSFER("ledger.post"),
+        LEDGER_REVERSAL("ledger.post"),
+        LEDGER_LOOKUP("ledger.look-up");
+
+        private final String spanName;
+
+        OperationType(String spanName) {
+            this.spanName = spanName;
+        }
+
+        String spanName() {
+            return spanName;
+        }
     }
 }

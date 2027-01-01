@@ -46,8 +46,8 @@ public class Refund extends LedgerOperation {
     protected Refund() {
     }
 
-    Refund(Payment payment, String reason, Lease lease, Cause cause) {
-        super("refund-", payment.getAmount(), payment.getCurrency(), lease, cause.at());
+    Refund(Payment payment, String reason, Lease lease, Cause cause, String traceParent) {
+        super("refund-", payment.getAmount(), payment.getCurrency(), lease, cause.at(), traceParent);
         this.refundReference = References.generate("REF");
         this.payment = payment;
         this.originalLedgerTransactionId = payment.getLedgerTransactionId();

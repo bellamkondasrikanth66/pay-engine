@@ -4,6 +4,7 @@ import java.time.Clock;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.payengine.observability.SampledGauges;
+import com.payengine.observability.Spans;
 import io.micrometer.core.instrument.MeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,8 +38,8 @@ public class OutboxAutoConfiguration {
             .build();
 
     @Bean
-    Outbox outbox(JdbcClient jdbc, ObjectProvider<Clock> clock) {
-        return new Outbox(jdbc, json, clock.getIfAvailable(Clock::systemUTC));
+    Outbox outbox(JdbcClient jdbc, ObjectProvider<Clock> clock, Spans spans) {
+        return new Outbox(jdbc, json, clock.getIfAvailable(Clock::systemUTC), spans);
     }
 
     @Bean
@@ -55,9 +56,9 @@ public class OutboxAutoConfiguration {
 
     @Bean
     OutboxPublisher outboxPublisher(OutboxStore store, EventSender sender, OutboxProperties properties,
-            MeterRegistry registry, SampledGauges gauges) {
+            MeterRegistry registry, SampledGauges gauges, Spans spans) {
         OutboxMetrics.describeBacklog(gauges, store);
-        return new OutboxPublisher(store, sender, properties, new OutboxMetrics(registry));
+        return new OutboxPublisher(store, sender, properties, new OutboxMetrics(registry), spans);
     }
 
     @Configuration(proxyBeanMethods = false)

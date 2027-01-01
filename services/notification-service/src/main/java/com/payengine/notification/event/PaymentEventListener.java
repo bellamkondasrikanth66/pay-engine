@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.time.Instant;
 
 import com.payengine.notification.correlation.CorrelationId;
+import com.payengine.observability.EventTraces;
+import com.payengine.observability.Spans;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -28,12 +30,15 @@ class PaymentEventListener {
 
     private final Workspaces workspaces;
 
+    private final Spans spans;
+
     PaymentEventListener(PaymentEventReader reader, PaymentEventHandler handler, ConsumerMetrics metrics,
-            Workspaces workspaces) {
+            Workspaces workspaces, Spans spans) {
         this.reader = reader;
         this.handler = handler;
         this.metrics = metrics;
         this.workspaces = workspaces;
+        this.spans = spans;
     }
 
     /** Returning normally commits the offset, so nothing may be left to do afterwards. */
@@ -41,7 +46,8 @@ class PaymentEventListener {
     void onEvent(ConsumerRecord<byte[], byte[]> record) {
         PaymentEvent event = reader.read(record.value());
         try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(event.envelope().workspaceId())) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(event.envelope().workspaceId());
+                Spans.Scope span = spans.later("notification.process", EventTraces.causeOf(record))) {
             if (isObsolete(event)) {
                 metrics.obsolete().increment();
                 return;
@@ -55,6 +61,7 @@ class PaymentEventListener {
                 metrics.delay().record(Duration.between(event.envelope().occurredAt(), Instant.now()));
                 result.created().forEach(type -> metrics.created(type).increment());
             }
+            span.tag("event.type", event.envelope().eventType()).tag("duplicate", result.duplicate());
             log.atInfo()
                     .addKeyValue("eventId", event.envelope().eventId())
                     .addKeyValue("paymentId", event.envelope().aggregateId())

@@ -19,6 +19,7 @@ import com.payengine.account.correlation.CorrelationId;
 import com.payengine.account.customer.CreateCustomerRequest;
 import com.payengine.account.customer.CustomerService;
 import com.payengine.account.demo.ServiceCalls.Service;
+import com.payengine.observability.Spans;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import org.slf4j.Logger;
@@ -58,9 +59,11 @@ class DemoProvisioner {
 
     private final DemoMetrics metrics;
 
+    private final Spans spans;
+
     DemoProvisioner(DemoTasks tasks, DemoServices services, Workspaces workspaces, CustomerService customers,
             AccountService accounts, JdbcClient jdbc, PlatformTransactionManager transactionManager,
-            DemoProperties demo, DemoMetrics metrics) {
+            DemoProperties demo, DemoMetrics metrics, Spans spans) {
         this.tasks = tasks;
         this.services = services;
         this.workspaces = workspaces;
@@ -70,6 +73,7 @@ class DemoProvisioner {
         this.transaction = new TransactionTemplate(transactionManager);
         this.demo = demo;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     /** @return false if no workspace is waiting */
@@ -81,7 +85,9 @@ class DemoProvisioner {
 
     private void prepare(DemoTask task) {
         try (CorrelationId.Scope scope = CorrelationId.use(task.workspaceId().toString());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId())) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId());
+                Spans.Scope span = spans.root("workspace.prepare")) {
+            span.tag("attempt", task.attempt());
             try {
                 if (carryOut(task)) {
                     metrics.prepared(task);

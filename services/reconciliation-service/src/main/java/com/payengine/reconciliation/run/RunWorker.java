@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.payengine.observability.Spans;
 import com.payengine.reconciliation.correlation.CorrelationId;
 import com.payengine.reconciliation.projection.LedgerSnapshot;
 import com.payengine.reconciliation.projection.PaymentSnapshot;
@@ -55,8 +56,11 @@ class RunWorker {
 
     private final MeterRegistry metrics;
 
+    private final Spans spans;
+
     RunWorker(RunStore store, PaymentServiceClient paymentService, LedgerServiceClient ledgerService,
-            Verifier verifier, VerificationQueue queue, RunProperties properties, MeterRegistry metrics) {
+            Verifier verifier, VerificationQueue queue, RunProperties properties, MeterRegistry metrics,
+            Spans spans) {
         this.store = store;
         this.paymentService = paymentService;
         this.ledgerService = ledgerService;
@@ -64,6 +68,7 @@ class RunWorker {
         this.queue = queue;
         this.properties = properties;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     /** Starts or continues one run that no other worker has. */
@@ -71,7 +76,9 @@ class RunWorker {
         Optional<ReconciliationRun> claimed = store.claim();
         if (claimed.isPresent()) {
             try (CorrelationId.Scope scope = CorrelationId.use(claimed.get().correlationId());
-                    WorkspaceContext.Scope workspace = WorkspaceContext.use(claimed.get().workspaceId())) {
+                    WorkspaceContext.Scope workspace = WorkspaceContext.use(claimed.get().workspaceId());
+                    Spans.Scope span = spans.root("reconciliation.run")) {
+                span.tag("type", claimed.get().type());
                 execute(claimed.get());
             }
         }

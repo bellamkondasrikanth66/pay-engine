@@ -59,14 +59,16 @@ class SimulationTasks {
                 WHERE id = (
                     SELECT id FROM simulation_runs WHERE next_attempt_at <= :now
                     ORDER BY next_attempt_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING id, workspace_id, scenario, status, waiting_for, created_at, attempt_count
+                RETURNING id, workspace_id, scenario, status, waiting_for, created_at, attempt_count,
+                    trace_parent
                 """)
                 .param("leaseEnd", utc(now.plus(simulations.leaseDuration())))
                 .param("now", utc(now))
                 .query((row, number) -> new SimulationTask(row.getObject("id", UUID.class),
                         row.getObject("workspace_id", UUID.class), row.getString("scenario"),
                         SimulationStatus.valueOf(row.getString("status")), row.getString("waiting_for"),
-                        row.getObject("created_at", OffsetDateTime.class).toInstant(), row.getInt("attempt_count")))
+                        row.getObject("created_at", OffsetDateTime.class).toInstant(), row.getInt("attempt_count"),
+                        row.getString("trace_parent")))
                 .optional());
     }
 

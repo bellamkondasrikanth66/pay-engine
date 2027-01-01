@@ -24,7 +24,7 @@ class ForwardedRequestHeaders implements HttpHeadersFilter {
     static final String WORKSPACE_HEADER = "X-Workspace-Id";
 
     private static final List<String> FORWARDED = List.of(HttpHeaders.ACCEPT, HttpHeaders.CONTENT_TYPE,
-            HttpHeaders.CONTENT_LENGTH, "Idempotency-Key");
+            HttpHeaders.CONTENT_LENGTH, "Idempotency-Key", ExternalTraceHeaders.TRACE_HEADER);
 
     private final String serviceSecret;
 

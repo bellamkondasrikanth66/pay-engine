@@ -1,11 +1,13 @@
 package com.payengine.outbox;
 
+import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+import com.payengine.observability.Spans;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,10 +26,13 @@ public class Outbox {
 
     private final Clock clock;
 
-    Outbox(JdbcClient jdbc, JsonMapper json, Clock clock) {
+    private final Spans spans;
+
+    Outbox(JdbcClient jdbc, JsonMapper json, Clock clock, Spans spans) {
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;
+        this.spans = spans;
     }
 
     /**
@@ -52,10 +57,10 @@ public class Outbox {
         jdbc.sql("""
                 INSERT INTO outbox_events (id, aggregate_type, aggregate_id, aggregate_sequence, event_type,
                     schema_version, topic, partition_key, payload, correlation_id, occurred_at, status,
-                    attempt_count, next_attempt_at, created_at)
+                    attempt_count, next_attempt_at, created_at, trace_parent)
                 SELECT :id, :aggregateType, :aggregateId, COALESCE(MAX(aggregate_sequence), 0) + 1, :eventType,
                     :schemaVersion, :topic, :partitionKey, CAST(:payload AS jsonb), :correlationId, :occurredAt,
-                    'PENDING', 0, :due, :now
+                    'PENDING', 0, :due, :now, :cause
                 FROM outbox_events
                 WHERE aggregate_type = :aggregateType AND aggregate_id = :aggregateId
                 """)
@@ -71,6 +76,7 @@ public class Outbox {
                 .param("occurredAt", event.occurredAt().atOffset(ZoneOffset.UTC))
                 .param("now", now)
                 .param("due", now.plus(delay))
+                .param("cause", spans.current(), Types.VARCHAR)
                 .update();
         return id;
     }

@@ -39,6 +39,9 @@ spring:
 
 # The approved endpoints are listed in ApprovedEndpoints.java and cannot be configured.
 payengine:
+  tracing:
+    # Clients cannot decide what is recorded, or connect their requests to another trace.
+    accepted-headers: ""
   gateway:
     # Lets requests from this computer use the development workspace. Never set it on a server.
     local-development: ${LOCAL_DEVELOPMENT_ACCESS:false}

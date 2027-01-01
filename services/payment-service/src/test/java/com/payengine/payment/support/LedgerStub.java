@@ -60,7 +60,7 @@ public class LedgerStub {
         }
     }
 
-    public record Request(String path, String key, String body, String correlationId) {
+    public record Request(String path, String key, String body, String correlationId, String traceparent) {
 
         public String referenceId() {
             return JsonPath.read(body, "$.referenceId");
@@ -156,7 +156,8 @@ public class LedgerStub {
             }
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             Request request = new Request(path, exchange.getRequestHeaders().getFirst("Idempotency-Key"), body,
-                    exchange.getRequestHeaders().getFirst("X-Correlation-Id"));
+                    exchange.getRequestHeaders().getFirst("X-Correlation-Id"),
+                    exchange.getRequestHeaders().getFirst("traceparent"));
             requests.add(request);
             Fault next = faults.poll();
             post(exchange, request, next == null ? permanentFault : next);

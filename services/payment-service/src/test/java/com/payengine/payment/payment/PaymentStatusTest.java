@@ -57,7 +57,7 @@ class PaymentStatusTest {
         Cause cause = Cause.of(Instant.now(), "Test");
         Payment payment = new Payment(UUID.randomUUID(), UUID.randomUUID(),
                 Money.ofPayment(new BigDecimal("1.00")), Currency.USD, null, null,
-                new Lease(UUID.randomUUID(), Instant.now()), cause);
+                new Lease(UUID.randomUUID(), Instant.now()), cause, null);
 
         assertThatThrownBy(() -> payment.startRefund(cause)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("cannot change from INITIATED to REFUND_PENDING");

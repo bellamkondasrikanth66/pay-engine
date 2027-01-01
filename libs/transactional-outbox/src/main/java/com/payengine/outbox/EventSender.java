@@ -5,8 +5,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
+import com.payengine.observability.EventTraces;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.errors.AuthorizationException;
 import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.RecordTooLargeException;
@@ -63,12 +65,16 @@ class EventSender implements DisposableBean {
         this.source = source;
     }
 
-    void send(OutboxEvent event) throws NotAcknowledgedException {
+    /** @param cause the span that the consumers can link to, or null */
+    void send(OutboxEvent event, String cause) throws NotAcknowledgedException {
         try {
             String envelope = json.writeValueAsString(
                     EventEnvelope.of(event, source, json.readTree(event.payload())));
+            ProducerRecord<String, String> message =
+                    new ProducerRecord<>(event.topic(), event.partitionKey(), envelope);
+            EventTraces.write(message, cause);
             // Ends in time by itself, because the producer gives up after its delivery timeout.
-            kafka.send(event.topic(), event.partitionKey(), envelope).get();
+            kafka.send(message).get();
         }
         catch (ExecutionException ex) {
             throw new NotAcknowledgedException(ex.getCause());

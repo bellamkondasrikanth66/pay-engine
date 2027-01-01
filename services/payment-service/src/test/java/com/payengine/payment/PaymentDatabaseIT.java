@@ -47,7 +47,7 @@ class PaymentDatabaseIT {
     void appliesEveryMigrationToCleanDatabase() {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
     }
 
     @ParameterizedTest
@@ -75,6 +75,7 @@ class PaymentDatabaseIT {
             "UPDATE payments SET ledger_reference_id = gen_random_uuid()",
             "UPDATE payments SET ledger_idempotency_key = 'new'",
             "UPDATE payments SET fraud_screening_required = FALSE",
+            "UPDATE payments SET trace_parent = NULL",
             "UPDATE refunds SET ledger_reference_id = gen_random_uuid()",
             "UPDATE refunds SET original_ledger_transaction_id = gen_random_uuid()",
             "DELETE FROM payments",

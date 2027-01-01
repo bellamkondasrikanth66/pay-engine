@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.payengine.account.correlation.CorrelationId;
 import com.payengine.account.demo.ServiceCalls.Service;
+import com.payengine.observability.Spans;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.Workspaces;
 import org.slf4j.Logger;
@@ -35,8 +36,10 @@ class DemoCleaner {
 
     private final DemoMetrics metrics;
 
+    private final Spans spans;
+
     DemoCleaner(DemoWorkspaces registry, DemoTasks tasks, DemoServices services, Workspaces workspaces,
-            DemoLabs labs, DemoProperties demo, DemoMetrics metrics) {
+            DemoLabs labs, DemoProperties demo, DemoMetrics metrics, Spans spans) {
         this.registry = registry;
         this.tasks = tasks;
         this.services = services;
@@ -44,6 +47,7 @@ class DemoCleaner {
         this.labs = labs;
         this.demo = demo;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     void cleanUp() {
@@ -57,7 +61,8 @@ class DemoCleaner {
 
     private void carryOut(DemoTask task) {
         try (CorrelationId.Scope scope = CorrelationId.use(task.workspaceId().toString());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId())) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId());
+                Spans.Scope span = spans.root("workspace.clean-up")) {
             try {
                 Optional<UUID> lab = labs.find();
                 lab.ifPresent(this::retire);

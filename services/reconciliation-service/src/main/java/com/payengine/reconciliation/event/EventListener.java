@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import com.payengine.observability.EventTraces;
+import com.payengine.observability.Spans;
 import com.payengine.reconciliation.correlation.CorrelationId;
 import com.payengine.reconciliation.event.EventReader.Event;
 import com.payengine.workspace.WorkspaceContext;
@@ -30,11 +32,15 @@ class EventListener {
 
     private final Workspaces workspaces;
 
-    EventListener(EventReader reader, EventHandler handler, ConsumerMetrics metrics, Workspaces workspaces) {
+    private final Spans spans;
+
+    EventListener(EventReader reader, EventHandler handler, ConsumerMetrics metrics, Workspaces workspaces,
+            Spans spans) {
         this.reader = reader;
         this.handler = handler;
         this.metrics = metrics;
         this.workspaces = workspaces;
+        this.spans = spans;
     }
 
     @KafkaListener(id = "payment-events", groupId = "${payengine.consumer.payment-group}", idIsGroup = false,
@@ -53,7 +59,8 @@ class EventListener {
             Predicate<Event<T>> handle) {
         Event<T> event = read.apply(record.value());
         try (CorrelationId.Scope scope = CorrelationId.use(event.envelope().correlationId());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(event.envelope().workspaceId())) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(event.envelope().workspaceId());
+                Spans.Scope span = spans.later("reconciliation.observe", EventTraces.causeOf(record))) {
             if (isObsolete(event.envelope())) {
                 metrics.obsolete(source).increment();
                 return;
@@ -66,6 +73,7 @@ class EventListener {
                 metrics.consumed(source).increment();
                 metrics.delay(source).record(Duration.between(event.envelope().occurredAt(), Instant.now()));
             }
+            span.tag("event.type", event.envelope().eventType()).tag("duplicate", duplicate);
             log.atInfo()
                     .addKeyValue("eventId", event.envelope().eventId())
                     .addKeyValue("aggregateId", event.envelope().aggregateId())

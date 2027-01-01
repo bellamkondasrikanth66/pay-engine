@@ -52,13 +52,14 @@ public class Leases {
                     ORDER BY COALESCE(lease_expires_at, next_retry_at)
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
-                RETURNING id, workspace_id
+                RETURNING id, workspace_id, correlation_id, trace_parent
                 """.formatted(type.table()))
                 .param("owner", lease.owner())
                 .param("expiresAt", lease.expiresAt().atOffset(ZoneOffset.UTC))
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .query((row, number) -> new ClaimedWork(row.getObject("id", UUID.class),
-                        row.getObject("workspace_id", UUID.class), lease))
+                        row.getObject("workspace_id", UUID.class), row.getString("correlation_id"),
+                        row.getString("trace_parent"), lease))
                 .optional());
     }
 
@@ -77,6 +78,7 @@ public class Leases {
         }
     }
 
-    public record ClaimedWork(UUID id, UUID workspaceId, Lease lease) {
+    /** @param cause the span that requested the work, or null if it was not recorded */
+    public record ClaimedWork(UUID id, UUID workspaceId, String correlationId, String cause, Lease lease) {
     }
 }

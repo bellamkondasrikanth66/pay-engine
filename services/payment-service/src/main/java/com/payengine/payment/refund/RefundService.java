@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.payengine.observability.Spans;
 import com.payengine.payment.event.PaymentEvents;
 import com.payengine.payment.exception.ConstraintViolations;
 import com.payengine.payment.exception.ErrorCode;
@@ -53,9 +54,12 @@ class RefundService {
 
     private final PaymentMetrics metrics;
 
+    private final Spans spans;
+
     RefundService(RefundRepository refunds, PaymentRepository payments,
             IdempotencyRecordRepository idempotencyRecords, RefundWorkflow workflow, PaymentEvents events,
-            Leases leases, PlatformTransactionManager transactionManager, Clock clock, PaymentMetrics metrics) {
+            Leases leases, PlatformTransactionManager transactionManager, Clock clock, PaymentMetrics metrics,
+            Spans spans) {
         this.refunds = refunds;
         this.payments = payments;
         this.idempotencyRecords = idempotencyRecords;
@@ -65,9 +69,18 @@ class RefundService {
         this.transaction = new TransactionTemplate(transactionManager);
         this.clock = clock;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     SubmittedRefund create(UUID paymentId, IdempotencyKey key, CreateRefundRequest request) {
+        try (Spans.Scope span = spans.child("refund.execute")) {
+            SubmittedRefund submitted = submit(paymentId, key, request);
+            span.tag("refund.status", submitted.refund().status()).tag("replayed", submitted.replayed());
+            return submitted;
+        }
+    }
+
+    private SubmittedRefund submit(UUID paymentId, IdempotencyKey key, CreateRefundRequest request) {
         String fingerprint = RequestFingerprint.of(ClientOperation.REFUND, paymentId, request.reason());
         Lease lease = leases.newLease();
         StoredRefund stored;
@@ -107,7 +120,7 @@ class RefundService {
         }
         requireRefundable(payment);
         Refund refund = refunds.save(new Refund(payment, request.reason(), lease,
-                Cause.of(clock.instant().truncatedTo(ChronoUnit.MICROS), "A refund was requested.")));
+                Cause.of(clock.instant().truncatedTo(ChronoUnit.MICROS), "A refund was requested."), spans.current()));
         idempotencyRecords.saveAndFlush(
                 IdempotencyRecord.forRefund(key, fingerprint, refund.getId(), refund.getCreatedAt()));
         events.statusChanged(refund);

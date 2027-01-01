@@ -2,6 +2,7 @@ package com.payengine.account.simulation;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -16,6 +17,7 @@ import com.payengine.account.demo.DemoLabs;
 import com.payengine.account.demo.DemoStepException;
 import com.payengine.account.simulation.SimulationRunResponse.Problem;
 import com.payengine.account.simulation.SimulationRunResponse.Step;
+import com.payengine.observability.Spans;
 import com.payengine.workspace.WorkspaceContext;
 import com.payengine.workspace.access.DemoLimitException;
 import com.payengine.workspace.access.DemoLimits;
@@ -61,9 +63,11 @@ class SimulationRuns {
 
     private final SimulationMetrics metrics;
 
+    private final Spans spans;
+
     SimulationRuns(JdbcClient jdbc, PlatformTransactionManager transactionManager, SimulationCatalog catalog,
             LabServices services, DemoLimits limits, DemoLabs labs, JsonMapper json,
-            SimulationProperties simulations, SimulationMetrics metrics) {
+            SimulationProperties simulations, SimulationMetrics metrics, Spans spans) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.catalog = catalog;
@@ -73,6 +77,7 @@ class SimulationRuns {
         this.json = json;
         this.simulations = simulations;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     /**
@@ -167,11 +172,11 @@ class SimulationRuns {
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                 INSERT INTO simulation_runs (id, scenario, execution_type, idempotency_key, status, created_at,
-                    next_attempt_at)
-                VALUES (:id, :scenario, :type, :key, 'CREATED', :now, :now)
+                    next_attempt_at, trace_parent)
+                VALUES (:id, :scenario, :type, :key, 'CREATED', :now, :now, :cause)
                 """)
                 .param("id", id).param("scenario", definition.id()).param("type", definition.executionType().name())
-                .param("key", key).param("now", now()).update();
+                .param("key", key).param("now", now()).param("cause", spans.current(), Types.VARCHAR).update();
         return new StartedRun(get(id), false);
     }
 

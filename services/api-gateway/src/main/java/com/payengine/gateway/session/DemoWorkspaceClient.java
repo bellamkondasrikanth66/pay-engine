@@ -8,6 +8,7 @@ import com.payengine.gateway.correlation.CorrelationId;
 import com.payengine.gateway.error.GatewayError;
 import com.payengine.gateway.error.GatewayException;
 import com.payengine.gateway.route.DownstreamService;
+import io.micrometer.observation.ObservationRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
@@ -41,12 +42,13 @@ class DemoWorkspaceClient {
 
     private final GatewayProperties.Service service;
 
-    DemoWorkspaceClient(HttpClient client, GatewayProperties properties) {
+    DemoWorkspaceClient(HttpClient client, GatewayProperties properties, ObservationRegistry observations) {
         this.service = properties.services().get(DownstreamService.ACCOUNT);
         this.http = WebClient.builder()
                 .baseUrl(service.url().toString())
                 .clientConnector(new ReactorClientHttpConnector(client))
                 .defaultHeaders(headers -> headers.setBasicAuth("api-gateway", properties.serviceSecret()))
+                .observationRegistry(observations)
                 .build();
     }
 

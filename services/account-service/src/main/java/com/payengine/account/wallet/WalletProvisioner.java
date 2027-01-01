@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.payengine.account.correlation.CorrelationId;
+import com.payengine.observability.Spans;
 import com.payengine.workspace.WorkspaceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,12 +30,15 @@ class WalletProvisioner {
 
     private final WalletMetrics metrics;
 
+    private final Spans spans;
+
     WalletProvisioner(WalletRequests requests, LedgerClient ledger, WalletProvisioningProperties provisioning,
-            WalletMetrics metrics) {
+            WalletMetrics metrics, Spans spans) {
         this.requests = requests;
         this.ledger = ledger;
         this.provisioning = provisioning;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     /** Claims one at a time, so that a lease never runs out while its request waits in a queue. */
@@ -50,7 +54,9 @@ class WalletProvisioner {
 
     private void provision(WalletRequest request) {
         try (CorrelationId.Scope scope = CorrelationId.use(request.correlationId());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(request.workspaceId())) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(request.workspaceId());
+                Spans.Scope span = spans.root("wallet.open")) {
+            span.tag("attempt", request.attempt());
             try {
                 ledger.openWallet(request.accountId());
             }

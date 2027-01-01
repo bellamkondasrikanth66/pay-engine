@@ -8,6 +8,7 @@ import java.util.UUID;
 import com.payengine.account.correlation.CorrelationId;
 import com.payengine.account.demo.DemoLabs;
 import com.payengine.account.demo.DemoStepException;
+import com.payengine.observability.Spans;
 import com.payengine.workspace.WorkspaceContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,13 +36,16 @@ class SimulationWorker {
 
     private final SimulationMetrics metrics;
 
+    private final Spans spans;
+
     SimulationWorker(SimulationTasks tasks, SimulationCatalog catalog, DemoLabs labs,
-            SimulationProperties simulations, SimulationMetrics metrics) {
+            SimulationProperties simulations, SimulationMetrics metrics, Spans spans) {
         this.tasks = tasks;
         this.catalog = catalog;
         this.labs = labs;
         this.simulations = simulations;
         this.metrics = metrics;
+        this.spans = spans;
     }
 
     /** @return false if no run is due */
@@ -54,7 +58,9 @@ class SimulationWorker {
     void execute(SimulationTask task) {
         // The run's ID connects everything that it causes in the logs and histories of all services.
         try (CorrelationId.Scope correlation = CorrelationId.use(task.id().toString());
-                WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId())) {
+                WorkspaceContext.Scope workspace = WorkspaceContext.use(task.workspaceId());
+                Spans.Scope span = spans.later("simulation.execute", task.cause())) {
+            span.tag("scenario", task.scenario()).tag("attempt", task.attempt());
             try {
                 carryOut(task);
             }

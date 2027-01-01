@@ -12,12 +12,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
+import com.payengine.observability.EventTraces;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AlterConfigOp;
 import org.apache.kafka.clients.admin.ConfigEntry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.TopicPartition;
@@ -84,6 +86,14 @@ public class PaymentEventStream implements DisposableBean {
 
     public RecordMetadata publish(TestEvent event) {
         return publish(event.paymentId().toString(), event.bytes());
+    }
+
+    /** @param cause the span that published it */
+    public RecordMetadata publish(TestEvent event, String cause) {
+        ProducerRecord<byte[], byte[]> message = new ProducerRecord<>(TOPIC,
+                event.paymentId().toString().getBytes(StandardCharsets.UTF_8), event.bytes());
+        EventTraces.write(message, cause);
+        return get(kafka.send(message)).getRecordMetadata();
     }
 
     public RecordMetadata publish(String key, byte[] value) {
