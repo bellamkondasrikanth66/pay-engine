@@ -5,6 +5,7 @@
 ./scripts/test-deployment.sh scenarios       # about 15 minutes with the first build
 ./scripts/test-deployment.sh monitoring      # about 7 minutes
 ./scripts/test-deployment.sh browser         # about 3 minutes
+./scripts/test-deployment.sh releases        # about 15 minutes
 ./scripts/test-deployment.sh delete          # deletes the test deployment
 ```
 
@@ -68,12 +69,22 @@ After each failure, [`performance/finances.py`](../../performance/finances.py) r
 equals liabilities, every completed payment has exactly one identical transfer, every refund exactly one reversal,
 nothing crosses a workspace, and no event is waiting. It never corrects anything.
 
+## Releases and backups
+
+`releases` builds a first release, sends it to a registry on this computer, and then does what could happen in a year: an
+update with a migration, a rollback, a version that never becomes healthy, one whose tables have no way back, a backup while
+visitors pay, and a restoration into another deployment.
+
+## On GitHub
+
+The [workflow Containers](../../.github/workflows/containers.yml) runs `scenarios` and `releases` on a computer with x86 and on
+one with ARM, and `monitoring` and `browser` on x86.
+
 ## What is not tested
 
-- A Linux server, a public address, or a certificate that browsers know.
-- An update from an older version with a migration. Only the first start and a restart without changes are tested here.
-  The [integration tests](../../README.md#build-and-test) of the services cover their migrations.
-- Days of operation, a full disk, or an attack with many requests.
+- A public address, a certificate that browsers know, or a real server. Linux itself is tested on GitHub.
+- A migration of real size. Those of the tests change an empty column.
+- Days of operation, a disk that is really full, or an attack with many requests.
 
 ## What the tests have found
 

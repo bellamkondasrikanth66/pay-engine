@@ -166,10 +166,11 @@ Errors of a service arrive unchanged. These come from the gateway itself, in the
 | 408    | `REQUEST_TIMEOUT`          | The client sent its request body too slowly                      |
 | 413    | `CONTENT_TOO_LARGE`        | The body has more than 16 KB                                     |
 | 415    | `UNSUPPORTED_MEDIA_TYPE`   | The body is not `application/json`                               |
-| 429    | `RATE_LIMIT_EXCEEDED`      | The quota is used up. Wait for `Retry-After`                     |
+| 429    | `RATE_LIMIT_EXCEEDED`      | The quota is used up, or this visitor has too many requests in progress. Wait for `Retry-After` |
 | 500    | `INTERNAL_ERROR`           | Unexpected error                                                 |
 | 502    | `BAD_GATEWAY`              | The connection broke before the service answered                 |
 | 503    | `SERVICE_UNAVAILABLE`      | The service cannot be reached, or its circuit is open            |
+| 503    | `OVERLOADED`               | [Too many requests of everybody](../deployment/resource-protection.md) are in progress. This one was not sent to any service, so nothing has happened. Wait for `Retry-After` |
 | 503    | `RATE_LIMITER_UNAVAILABLE` | Redis cannot be reached, so no quota can be checked              |
 | 504    | `GATEWAY_TIMEOUT`          | The service did not answer in time                               |
 

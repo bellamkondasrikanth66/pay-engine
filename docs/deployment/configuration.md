@@ -27,6 +27,12 @@ that are affected.
 | `REDIS_MAX_MEMORY`, `POSTGRES_SHARED_BUFFERS`      | `32mb`, `128MB`     | Memory of Redis and PostgreSQL                       |
 | `DB_POOL_SIZE`, `RECONCILIATION_DB_POOL_SIZE`, `POSTGRES_MAX_CONNECTIONS` | `10`, `5`, `80` | Database connections. Five times the first and the second, plus one for each service during its start, must fit into the third |
 | `KAFKA_EVENT_RETENTION_MS`, `KAFKA_DEAD_LETTER_RETENTION_MS` | 7 and 30 days | How long events are kept                        |
+| `MAX_CONCURRENT_REQUESTS`, `..._RESERVED`, `..._PER_VISITOR` | `64`, `16`, `24` | [Requests at the same time](resource-protection.md) |
+| `BACKUP_FOLDER`, `BACKUP_KEEP`, `BACKUP_RESERVE_MB` | `backups`, `14`, `1024` | [Backups](backup-and-restore.md): where, how many `prune` keeps, and how much space must remain |
+| `DISK_WARNING_PERCENT`, `DISK_CRITICAL_PERCENT`    | `15`, `5`           | [Alerts](../observability/alerting.md) about free space |
+| `ALERT_DELIVERY`                                   | `local`             | `webhook` also [sends alerts](../observability/alerting.md#sending-alerts-somewhere) to the address in the file `alert-webhook-url` |
+| `RELEASE_REGISTRY`                                 | GitHub's registry   | The only place where images of a [release](deployment.md) may come from |
+| `FRONT_PROXY`, `PUBLIC_SUBNET`                     | `none`, `172.31.83.16/28` | [Another proxy](server-architecture.md#name-and-certificate) in front. Only for releases |
 | `DEMO_...`, `SIMULATION_MAX_RUNNING`               | See file            | [Limits for visitors](../architecture/demo-workspaces.md) |
 | `LOG_FORMAT`                                       | `ecs`               | JSON logs. Empty for readable lines                  |
 | `GRAFANA_USER`, `GRAFANA_PORT`, `PROMETHEUS_PORT`, `ALERTMANAGER_PORT`, `TRACING_SAMPLING_PROBABILITY` | See file | [Monitoring](monitoring.md) |
@@ -85,7 +91,7 @@ Most of them can be replaced while the deployment is stopped: delete the file, t
   somebody with a copy of the disk. The files themselves are readable for everybody who gets past the folder, because
   the programs in the containers have other user numbers.
 - **Whoever can use Docker can read all secrets,** because this is equal to administrator rights.
-- Secrets are replaced by hand, and nothing reminds you.
+- Secrets are [replaced by hand](maintenance.md#replacing-secrets), and nothing reminds you.
 - A cloud's own secret store is not connected.
 
 ## Files that must stay private

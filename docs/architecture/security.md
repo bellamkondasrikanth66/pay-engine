@@ -133,11 +133,11 @@ missing:
 2. A server with a firewall. The [private networks](../deployment/networking.md) and the images with memory limits exist
    and were only used on a laptop.
 3. A safe place for the secrets of the server. They are [files without encryption](../deployment/configuration.md#limits).
-4. Protection against attacks from many addresses. The quotas count for each address or workspace.
-5. A receiver for the [alerts](../observability/alerting.md). The rules exist, but they only reach a local receiver that
-   prints them. Nothing watches the disk of the computer yet.
-6. A decision about backups. [Demo data](demo-workspaces.md#operation) does not need any, but the secrets and
-   settings do.
+4. Protection against a flood from many addresses. [Limits](../deployment/resource-protection.md) for everybody together exist,
+   but nothing in front of the server.
+5. A receiver for the [alerts](../observability/alerting.md#sending-alerts-somewhere). They can be sent to a webhook, which was
+   only tried with a receiver on the same computer.
+6. A place for [backups](../deployment/backup-and-restore.md#backups-in-another-place) outside of the server.
 7. A review by somebody who did not write it. There has been none.
 
 ## Known limitations

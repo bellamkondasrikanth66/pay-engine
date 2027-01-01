@@ -9,7 +9,15 @@ that no browser knows, and handles virtual money. [What is missing](#before-a-se
 | Page                                       | Content                                                        |
 | ------------------------------------------ | -------------------------------------------------------------- |
 | [Quick start](quick-start.md)              | From a clone to the running application                         |
-| [Operation](operation.md)                  | Start, stop, health checks, storage, backups and updates       |
+| [Operation](operation.md)                  | Start, stop, health checks and storage                         |
+| [Server architecture](server-architecture.md) | How a release would run on a server                         |
+| [Deployment](deployment.md)                | Deploying a release, step by step                              |
+| [Rollback](rollback.md)                    | Returning to an older release, and when that is refused        |
+| [Backup and restoration](backup-and-restore.md) | Saving all databases, restoring them, and disasters       |
+| [Maintenance](maintenance.md)              | What grows, and what to do about it                            |
+| [Resource protection](resource-protection.md) | Limits for visitors and floods of requests                  |
+| [Hardening](security-hardening.md)         | What was examined, and which threats remain                    |
+| [AWS readiness](aws-readiness.md)          | Recommended server, and what is still needed                   |
 | [Configuration](configuration.md)          | All settings, and where the secrets are                        |
 | [Networks](networking.md)                  | Which container reaches which                                  |
 | [Reverse proxy](reverse-proxy.md)          | HTTPS, paths, headers and errors at the entrance               |
@@ -85,9 +93,8 @@ enough memory.
 - **One of each.** If the computer or a container fails, that part is missing until it is back. Payments recover by
   themselves, but nobody takes over in the meantime.
 - Redis forgets all sessions when it restarts. Visitors then start a new demo.
-- There are no automatic backups, and no receiver for alerts outside of this computer.
+- Backups stay on the same computer, and no alert has been sent anywhere else yet.
 - Traffic between the containers is not encrypted, and [secrets are plain files](configuration.md#limits).
-- Base images are updated by hand. Nothing scans the images for known vulnerabilities.
 - Operator functions are off. A payment that is held for review stays held in this installation.
 - The files are written for one computer. Several servers need another tool, such as Kubernetes or ECS.
 
@@ -101,11 +108,12 @@ tried. At least these points come first:
 2. **A public address on purpose.** `check` refuses any other than `127.0.0.1` today.
 3. **A firewall** that lets in only HTTPS and the access for administration. Docker opens its published ports by itself.
 4. **Secrets from a safe place,** such as AWS Systems Manager or Secrets Manager, written into the same files.
-5. **Encrypted storage with snapshots,** and a tested way to restore them.
-6. **Alerts that reach a person,** including one for a full disk.
-7. **Images from a registry.** A small server should not compile Java. For a processor of another kind, they have to be
-   [built for it](images.md#arm-and-x86).
-8. **Protection against many addresses at once.** The quotas count for each address.
+5. **Backups in another place.** They [exist](backup-and-restore.md), but only on the same disk.
+6. **Alerts that reach a person.** They [can be sent](../observability/alerting.md#sending-alerts-somewhere), and nobody receives
+   them yet.
+7. **Published images.** [Everything is prepared](../cicd/release-management.md#switching-publishing-on) and switched off.
+8. **Protection against a flood from many addresses.** [Limits for everybody](resource-protection.md) protect the services,
+   and not the line to the server.
 9. **A measurement on that server.** [Resources](resources.md) come from a laptop.
 10. **A security review** by somebody who did not write this.
 

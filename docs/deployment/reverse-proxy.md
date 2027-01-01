@@ -40,6 +40,9 @@ Quotas without a session count for each address. So Nginx **replaces** `X-Forwar
 `X-Forwarded-Host` with what it sees itself, and removes `X-Real-IP`, `Forwarded`, `Via` and `X-Development-Access`.
 The gateway believes them from the network `edge` only.
 
+If [another proxy of the same server](server-architecture.md#name-and-certificate) stands in front, `FRONT_PROXY=host` lets
+Nginx take the address from its `X-Forwarded-For`. Only connections from this computer itself are believed.
+
 On Docker Desktop, all visitors seem to have the same address, because its own network layer is in between. They share
 one quota for launching demos. On a Linux server, Nginx normally sees the real address. This has to be checked there.
 
@@ -49,6 +52,7 @@ one quota for launching demos. On a Linux server, Nginx normally sees the real a
 | ----------------------------- | ------------------------ | ----------------------------------------------------------------- |
 | Body of a request             | 32 KB                    | The gateway allows less and explains it. Above 32 KB, Nginx answers 413 |
 | Connections from one address  | 64                       | One slow visitor must not use all of them                         |
+| Requests to `/api/` from one address | 100 in a second, and 200 more at once | [Protects the gateway](resource-protection.md)  |
 | Time for headers and body     | 10 s each                | Slow clients                                                      |
 | Waiting for the gateway       | 30 s                     | Longer than the gateway waits itself, so its answer arrives       |
 

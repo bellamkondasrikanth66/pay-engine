@@ -8,7 +8,7 @@ no banks or external payment gateways.
 
 ## Implementation status
 
-**Phases 1 to 11 are implemented, and everything runs in containers.** The account service manages customers and
+**Phases 1 to 12B are implemented. There is no public server yet.** The account service manages customers and
 accounts, the ledger service holds their balances in a double-entry ledger, and the
 payment service pays and refunds by coordinating the two. The fraud service assesses every
 payment with configurable demonstration rules before any money moves. The payment and ledger
@@ -83,7 +83,12 @@ and proves its result with the ledger.
 | Load tests in an isolated environment, with proof that all money is right | Implemented |
 | The whole application in containers with one HTTPS entrance, private networks and secrets as files | Implemented |
 | Tested recovery of the containers from killed services and outages of Kafka, Redis and PostgreSQL | Implemented |
-| CI/CD and deployment on a server                          | Planned     |
+| Automatic tests, security scans and image builds on GitHub for every change | Implemented |
+| Versioned releases by digest, with checks, automatic return and rollback | Implemented |
+| Consistent backups of all databases, and tested restoration | Implemented |
+| Limits against overload, and alerts for disk and backups   | Implemented |
+| Publishing of images and deployment from GitHub           | Prepared, switched off, never executed |
+| A public server                                           | Planned     |
 
 Demo visitors are anonymous. A session separates them from each other, but there are no user accounts. Operator
 functions are off by default and work only on the same computer, with
@@ -181,6 +186,19 @@ Further reading:
 - [Resources of the containers](docs/deployment/resources.md)
 - [Tests of the containers](docs/deployment/testing.md)
 - [Troubleshooting the containers](docs/deployment/troubleshooting.md)
+- [Server architecture](docs/deployment/server-architecture.md)
+- [Deploying a release](docs/deployment/deployment.md)
+- [Returning to an older release](docs/deployment/rollback.md)
+- [Backup, restoration and disasters](docs/deployment/backup-and-restore.md)
+- [Maintenance](docs/deployment/maintenance.md)
+- [Protection against overload](docs/deployment/resource-protection.md)
+- [Hardening and remaining threats](docs/deployment/security-hardening.md)
+- [What a server at AWS would need](docs/deployment/aws-readiness.md)
+- [CI/CD](docs/cicd/overview.md)
+- [GitHub Actions](docs/cicd/github-actions.md)
+- [Security scanning](docs/cicd/security-scanning.md)
+- [Container images for releases](docs/cicd/container-images.md)
+- [Release management](docs/cicd/release-management.md)
 - [Observability](docs/observability/overview.md)
 - [Metrics](docs/observability/metrics.md)
 - [Grafana dashboards](docs/observability/grafana-dashboards.md)
@@ -255,6 +273,11 @@ Further reading:
 - [ADR 038: One build for all service images](docs/adr/038-container-images.md)
 - [ADR 039: One entrance and private networks](docs/adr/039-single-entrance-and-private-networks.md)
 - [ADR 040: Secrets as files, and restrictions that nobody can switch off](docs/adr/040-secrets-as-files.md)
+- [ADR 041: Automatic tests that trust nobody](docs/adr/041-github-actions-without-trust.md)
+- [ADR 042: A release is a manifest with digests](docs/adr/042-releases-with-a-manifest.md)
+- [ADR 043: A rollback never touches the databases](docs/adr/043-rollback-without-changing-databases.md)
+- [ADR 044: Backups while all writers pause](docs/adr/044-backups-while-writers-pause.md)
+- [ADR 045: A limit for simultaneous requests](docs/adr/045-limit-for-simultaneous-requests.md)
 
 ## Services
 
@@ -554,7 +577,8 @@ The [tests of the containers](docs/deployment/testing.md) start a deployment of 
 | ----------------------------------------------------------- | ------------------------------------ |
 | `./scripts/test-deployment.sh configuration`                | Settings, networks, secrets and private files, without starting anything |
 | `./scripts/test-deployment.sh scenarios`                    | The application in containers, with failures |
-| `./scripts/test-deployment.sh monitoring`                   | Metrics, dashboards and an alert     |
+| `./scripts/test-deployment.sh monitoring`                   | Metrics, dashboards, and alerts that are sent and resolved |
+| `./scripts/test-deployment.sh releases`                     | Updates, failed updates, rollback, backup and restoration |
 
 The [performance tests](docs/performance/methodology.md) are not part of any build. They start a second, isolated
 PayEngine with its own databases.
@@ -620,6 +644,7 @@ pay-engine/
 │   ├── adr/            Architecture decision records
 │   ├── api/            API guides
 │   ├── architecture/   System and service documentation
+│   ├── cicd/           Workflows, scans, images and releases
 │   ├── database/       Database documentation
 │   ├── deployment/     The application in containers
 │   ├── frontend/       Design, architecture and tests of the frontend
@@ -633,6 +658,7 @@ pay-engine/
 ├── services/           One Maven module per service
 ├── docker-compose.yml         PostgreSQL, Kafka and Redis for development
 ├── docker-compose.deploy.yml  The whole application in containers
+├── docker-compose.server.yml  What a release changes in it
 ├── .env.example               Supported environment variables
 ├── .env.deploy.example        Settings of the containers
 ├── mvnw, mvnw.cmd      Maven Wrapper
@@ -657,4 +683,5 @@ pay-engine/
 | 10.1  | Simulation diagrams and visual replay               | Complete |
 | 11    | Monitoring, tracing and performance testing         | Complete |
 | 12A   | The whole application in containers                 | Complete |
-| 12B, 12C | CI/CD, deployment on a server and final documentation | Planned  |
+| 12B   | CI/CD, releases, backups and hardening              | Complete |
+| 12C   | A public server and final documentation             | Planned  |

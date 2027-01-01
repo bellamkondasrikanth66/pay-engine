@@ -55,7 +55,12 @@ emulation until it needed its database. The complete application ran on ARM only
 
 Building the same files twice gives the same image, so `start` then replaces nothing.
 
+For a release, [all eight images are built for both](../cicd/container-images.md#both-processors) and tested on both.
+
 ## Updating a base image
+
+Each build installs the corrected packages of Alpine in addition, because published images wait for weeks. The argument
+`PACKAGES_OF` is the day of these packages: another value ignores the cache. A release uses the day of its build.
 
 Change version **and** checksum. This prints the checksum for all processors:
 

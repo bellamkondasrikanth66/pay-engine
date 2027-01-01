@@ -1,0 +1,71 @@
+# Security scanning
+
+| Search                       | Tool                    | In what                                                             | When                          |
+| ---------------------------- | ----------------------- | ------------------------------------------------------------------- | ----------------------------- |
+| Known vulnerabilities        | Trivy                   | Libraries of Maven and npm                                          | Every change, every Monday    |
+| Mistakes in Dockerfiles      | Trivy                   | `infrastructure/docker`                                             | Every change, every Monday    |
+| Known vulnerabilities in images | Trivy                | All eight images for both processors, and the images of others      | Changes of containers, and each release |
+| Dangerous code               | CodeQL                  | Java, TypeScript, Python and the workflows                          | Every change, every Monday    |
+| Committed secrets            | gitleaks                | The whole history, not only the current files                       | Every change, every Monday    |
+| New libraries                | Dependency review       | Pull requests                                                       | Pull requests                 |
+| Dangerous workflows          | zizmor, actionlint      | `.github`                                                           | Every change                  |
+
+## What stops a change
+
+- A vulnerability or mistake that is **high or critical and has a correction**. Without a correction, nothing could be
+  done here, so it is only shown.
+- A finding of CodeQL with a severity of 7.0 or more.
+- Any secret.
+
+Images of others, such as Kafka and Grafana, are searched as well, but never stop anything: nobody can repair them here.
+The result is part of the run. They have no way to the internet, and none of them is reachable from there.
+
+The tools are downloaded in a fixed version and compared with a checksum. Before gitleaks searches the history, a
+[test](../../scripts/ci/test-secret-scan.sh) creates random secrets in a temporary folder and proves that it finds each
+kind. Otherwise, a search that finds nothing could simply be broken.
+
+## Exceptions
+
+An exception needs the exact component, the number of the finding, a reason, and a day at most half a year later when it
+counts again. [`scan_report.py`](../../scripts/ci/scan_report.py) refuses one without them.
+
+| File                                                     | For     | Now           |
+| -------------------------------------------------------- | ------- | ------------- |
+| [`.trivyignore.yaml`](../../.trivyignore.yaml)           | Trivy   | None          |
+| [`.codeql-accepted.yaml`](../../.codeql-accepted.yaml)   | CodeQL  | Two, until June 30, 2027 |
+
+Both exceptions concern the same class, which checks the secrets between services. CodeQL misses a protection against
+CSRF there, but services know no cookies. And it notices that a header decides about access, but this header can only take
+access away.
+
+## What was found and corrected
+
+| Finding                                                              | Correction                                         |
+| -------------------------------------------------------------------- | -------------------------------------------------- |
+| `lz4-java` and `snappy-java` of the Kafka client, high               | Newer versions, fixed in [`pom.xml`](../../pom.xml) until Kafka uses them itself |
+| 34 corrected vulnerabilities in the packages of our images, 4 of them critical in Nginx | The images install Alpine's corrected packages, because the published base images were weeks behind |
+| Regular expression that missed `<SCRIPT>`, in a build script         | Ignores upper and lower case                       |
+| Calculation with a number from outside that could overflow           | Compares in a way that cannot                      |
+| SQL put together from text, in two tests                             | Prepared statements and fixed text                 |
+
+## Updates
+
+Dependabot suggests updates once a month, in groups, and security updates at once. A new version waits for a week first,
+because a manipulated one is usually discovered within days. **Nothing is merged automatically.** New main
+versions are not suggested, because they need a decision.
+
+For each suggestion:
+
+1. Read the release notes, not only the list of versions.
+2. All three workflows have to pass. Containers also tries the update in a real deployment.
+3. Merge one group at a time, so a later problem has one possible cause.
+4. PostgreSQL, Kafka and Redis: create a [backup](../deployment/backup-and-restore.md) before the release. A new **main**
+   version of PostgreSQL cannot read the old files and needs a plan of its own.
+
+Images are different: they get Alpine's corrections with every build. So a new release, even without any change of
+the code, is the update.
+
+## What the searches do not find
+
+They know published vulnerabilities and known patterns. They do not know whether a payment is right, and they do not
+replace [a review by a person](../deployment/security-hardening.md#nobody-else-has-looked-at-this).

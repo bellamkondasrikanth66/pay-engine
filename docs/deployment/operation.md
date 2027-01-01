@@ -64,16 +64,9 @@ and is deleted one hour later. This also happens right after a start, if its tim
 
 ## Backup
 
-Nothing makes a backup automatically. This writes one file with all databases and logins:
-
-```bash
-umask 077
-./scripts/deploy-local.sh compose exec -T postgres pg_dumpall -U postgres > payengine-backup.sql
-```
-
-It contains password hashes and all records, so keep it private, and not in the folder of the repository. To restore it,
-start only `postgres` of an **empty** deployment and give the file to `psql -U postgres`. A backup that was never
-restored is only a hope. The folder `.deploy/` needs a backup as well.
+`./scripts/backup.sh create` saves all six databases at one moment, and `test` proves that the result can be used. See
+[Backup, restoration and disasters](backup-and-restore.md). The folder `.deploy/` with settings and secrets needs a backup as
+well.
 
 ## Update
 
@@ -83,6 +76,7 @@ git pull
 ./scripts/deploy-local.sh start
 ```
 
-Flyway only goes forward. To return to an older version after a migration, a backup from before is needed.
+Flyway only goes forward. This way has no return to an older version. [Releases](deployment.md) have one: they check
+everything first, create a backup before a migration, and return by themselves if the new version fails.
 
 Give a version a name with `PAYENGINE_VERSION`, for example the commit. Otherwise `local` is overwritten by each build.
