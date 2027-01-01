@@ -41,6 +41,7 @@
         <springdoc.version>3.3.1</springdoc.version>
         <wiremock.version>3.13.3</wiremock.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
+        <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
     <dependencyManagement>
@@ -114,4 +115,33 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- "./mvnw -Pcoverage clean verify" runs the same tests and records which code they use, in
+             target/jacoco.exec of each module. scripts/ci/coverage.sh makes one report of all of them. -->
+        <profile>
+            <id>coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <version>${jacoco.version}</version>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>prepare-agent</goal>
+                                </goals>
+                                <configuration>
+                                    <includes>
+                                        <include>com.payengine.*</include>
+                                    </includes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
