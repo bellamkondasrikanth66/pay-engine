@@ -66,6 +66,8 @@ case "${1:-}" in
     configuration) together test_configuration.py ComposeFiles Settings PrivateFiles ;;
     scenarios)
         start
+        # The first visitor after a start is alone. The programs are still slow then.
+        ./scripts/deploy-local.sh smoke
         s=Scenarios.test
         together test_scenarios.py \
             "${s}_01_restrictions ${s}_02_unsafe_starts ${s}_03_entrance ${s}_04_demo" \
