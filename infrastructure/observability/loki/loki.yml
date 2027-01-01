@@ -1,0 +1,57 @@
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore: {store: inmemory}
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: 2026-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index: {prefix: index_, period: 24h}
+
+limits_config:
+  retention_period: 48h
+  reject_old_samples: true
+  reject_old_samples_max_age: 48h
+  # A service that writes without end cannot fill the disk.
+  ingestion_rate_mb: 2
+  ingestion_burst_size_mb: 4
+  max_global_streams_per_user: 200
+  max_label_names_per_series: 6
+  max_line_size: 64KB
+  max_line_size_truncate: true
+  volume_enabled: false
+
+compactor:
+  working_directory: /loki/compactor
+  compaction_interval: 10m
+  retention_enabled: true
+  retention_delete_delay: 15m
+  delete_request_store: filesystem
+
+ingester:
+  chunk_idle_period: 10m
+  wal: {dir: /loki/wal}
+
+query_range:
+  results_cache:
+    cache:
+      embedded_cache: {enabled: true, max_size_mb: 16}
+
+analytics:
+  reporting_enabled: false

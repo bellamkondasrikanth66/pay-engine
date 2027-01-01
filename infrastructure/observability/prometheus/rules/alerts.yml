@@ -1,0 +1,221 @@
+# Critical means that visitors or money are affected now. Warning means that somebody should look at it
+# today. What the application decides on purpose is no alert: refused payments, fraud decisions, quotas,
+# failures of the Simulation Lab and findings that were classified as inconclusive or accepted.
+#
+# The thresholds are first assumptions; see docs/observability/alerting.md, which also has the runbooks.
+groups:
+  - name: availability
+    rules:
+      - alert: ServiceDown
+        expr: up{job="payengine"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} does not answer Prometheus"
+          runbook: docs/observability/troubleshooting.md#servicedown
+
+      - alert: ServerErrors
+        # Without the second condition, one failed request in a quiet hour would be enough.
+        expr: |
+          service:requests_failed:ratio5m > 0.05
+          and on (service) sum by (service) (increase(http_server_requests_seconds_count{uri!~"/actuator.*", status=~"5.."}[5m])) >= 5
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} answers {{ $value | humanizePercentage }} of its requests with an error"
+          runbook: docs/observability/troubleshooting.md#servererrors
+
+      - alert: VisitorsSeeErrors
+        expr: |
+          payengine:requests_failed:ratio5m > 0.1
+          and sum(increase(payengine_gateway_requests_seconds_count{status=~"5.."}[5m])) >= 10
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of all requests to the gateway fail"
+          runbook: docs/observability/troubleshooting.md#servererrors
+
+      - alert: SlowRequests
+        expr: payengine:request_duration_seconds:p95_5m > 2 and payengine:requests:rate5m > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "One of 20 requests takes longer than {{ $value | humanizeDuration }}"
+          runbook: docs/observability/troubleshooting.md#slowrequests
+
+      - alert: ServiceSuspended
+        expr: sum by (target) (increase(payengine_gateway_circuit_opened_total[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The gateway stopped sending requests to {{ $labels.target }} for a while"
+          runbook: docs/observability/troubleshooting.md#servicesuspended
+
+  - name: infrastructure
+    rules:
+      - alert: DatabasePoolExhausted
+        expr: max by (service) (hikaricp_connections_pending) > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} waits for database connections"
+          runbook: docs/observability/troubleshooting.md#databasepoolexhausted
+
+      - alert: DatabaseConnectionsRefused
+        expr: sum by (service) (increase(hikaricp_connections_timeout_total[5m])) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} got no database connection in time"
+          runbook: docs/observability/troubleshooting.md#databasepoolexhausted
+
+      - alert: RedisUnavailable
+        expr: max(payengine_redis_available) < 1
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "The gateway cannot use Redis, and refuses requests until it can"
+          runbook: docs/observability/troubleshooting.md#redisunavailable
+
+      - alert: MemoryPressure
+        # What is left in the heap after a full garbage collection, or how much time collections take.
+        expr: |
+          max by (service) (jvm_memory_usage_after_gc{area="heap"}) > 0.9
+          or max by (service) (jvm_gc_overhead) > 0.2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} hardly has any free heap left"
+          runbook: docs/observability/troubleshooting.md#memorypressure
+
+      - alert: MeasurementsMissing
+        expr: sum by (service) (increase(payengine_metrics_sampling_failures_total[5m])) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} cannot ask its database or Redis for the values of its metrics"
+          runbook: docs/observability/troubleshooting.md#measurementsmissing
+
+  - name: events
+    rules:
+      - alert: EventsNotPublished
+        expr: max by (service) (payengine_outbox_oldest_age_seconds) > 60
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "An event of {{ $labels.service }} has waited for {{ $value | humanizeDuration }}"
+          runbook: docs/observability/troubleshooting.md#eventsnotpublished
+
+      - alert: EventsNotPublished
+        expr: max by (service) (payengine_outbox_oldest_age_seconds) > 900 or max by (service) (payengine_outbox_failed) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Events of {{ $labels.service }} are not published, and others wait for them"
+          runbook: docs/observability/troubleshooting.md#eventsnotpublished
+
+      - alert: PublishingFails
+        expr: sum by (service) (increase(payengine_outbox_failures_total[5m])) > 3
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Kafka does not accept events of {{ $labels.service }}"
+          runbook: docs/observability/troubleshooting.md#eventsnotpublished
+
+      - alert: ConsumerLag
+        expr: service:consumer_lag:events > 100
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} is {{ $value | humanize }} events behind in {{ $labels.topic }}"
+          runbook: docs/observability/troubleshooting.md#consumerlag
+
+      - alert: DeadLetters
+        expr: increase(service:dead_lettered:total[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} put an event aside: {{ $labels.reason }}"
+          runbook: docs/observability/troubleshooting.md#deadletters
+
+  - name: money
+    rules:
+      - alert: LedgerIntegrityViolated
+        expr: sum(increase(payengine_ledger_integrity_checks_total{result="VIOLATED"}[30m])) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "The ledger's journal and its balances contradict each other"
+          runbook: docs/observability/troubleshooting.md#ledgerintegrityviolated
+
+      - alert: FinancialDiscrepancy
+        # Only confirmed ones. Inconclusive and accepted findings have other categories.
+        expr: max(payengine_reconciliation_findings{category="FINANCIAL_DISCREPANCY"}) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} differences between payments and ledger are confirmed"
+          runbook: docs/observability/troubleshooting.md#financialdiscrepancy
+
+      - alert: SimulationProvedWrong
+        # A run whose proof has failed, and not one whose failure was wanted. The second part is for a
+        # result that occurs for the first time, which has no increase.
+        expr: |
+          sum by (scenario) (increase(payengine_simulations_duration_seconds_count{result="FAILED"}[15m]) > 0
+            or (payengine_simulations_duration_seconds_count{result="FAILED"}
+              unless payengine_simulations_duration_seconds_count{result="FAILED"} offset 15m)) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "The simulation {{ $labels.scenario }} did not end as the accounting rules demand"
+          runbook: docs/observability/troubleshooting.md#simulationprovedwrong
+
+      - alert: RecoveryStuck
+        # Recovery gives up after about ten minutes, and asks for a review.
+        expr: max by (type) (payengine_recovery_unresolved_oldest_age_seconds{state="AUTOMATIC"}) > 1200
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "A {{ $labels.type }} has been open for {{ $value | humanizeDuration }}, and nothing continues it"
+          runbook: docs/observability/troubleshooting.md#recoverystuck
+
+      - alert: OutcomeUnresolved
+        # Payments that wait because of a fraud decision are not meant. They have another state.
+        expr: max by (type) (payengine_recovery_unresolved_oldest_age_seconds{state="MANUAL_REVIEW"}) > 3600
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "An operator should find out whether the money of a {{ $labels.type }} has moved"
+          runbook: docs/observability/troubleshooting.md#outcomeunresolved
+
+      - alert: ReconciliationOverdue
+        # An incremental run is due every 15 minutes.
+        expr: time() - max(payengine_reconciliation_last_success_seconds) > 3600
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "No reconciliation has finished for {{ $value | humanizeDuration }}"
+          runbook: docs/observability/troubleshooting.md#reconciliationoverdue
+
+  - name: visitors
+    rules:
+      - alert: DemoCapacityReached
+        expr: |
+          sum(payengine_demo_workspaces_active) >= max(payengine_demo_workspaces_limit{kind="ACTIVE"})
+          or max(payengine_demo_workspaces_stored) >= 0.9 * max(payengine_demo_workspaces_limit{kind="STORED"})
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "New visitors cannot get a workspace at the moment, or soon"
+          runbook: docs/observability/troubleshooting.md#democapacityreached
+
+      - alert: DemoPreparationFails
+        expr: increase(payengine_demo_preparation_seconds_count{outcome="FAILED"}[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "A visitor did not get a workspace"
+          runbook: docs/observability/troubleshooting.md#demopreparationfails
+
+      - alert: DemoCleanupFails
+        # A single repetition is normal, for example while a payment of the workspace is not finished.
+        expr: increase(payengine_demo_cleanup_total{outcome="POSTPONED"}[30m]) > 10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "The records of ended workspaces cannot be removed"
+          runbook: docs/observability/troubleshooting.md#democleanupfails

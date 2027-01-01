@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: payengine
+    folder: PayEngine
+    type: file
+    # The files in the repository are what counts.
+    allowUiUpdates: false
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

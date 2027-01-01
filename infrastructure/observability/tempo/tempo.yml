@@ -1,0 +1,39 @@
+server:
+  http_listen_port: 3200
+  log_level: warn
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    local: {path: /var/tempo/blocks}
+    wal: {path: /var/tempo/wal}
+
+# Traces are deleted after two days. Compaction is what deletes them.
+backend_scheduler:
+  provider:
+    compaction:
+      compaction:
+        block_retention: 48h
+
+backend_worker:
+  compaction:
+    block_retention: 48h
+
+overrides:
+  defaults:
+    ingestion:
+      # A service that records too much cannot fill the disk.
+      rate_limit_bytes: 2000000
+      burst_size_bytes: 4000000
+    global:
+      max_bytes_per_trace: 2000000
+
+usage_report:
+  reporting_enabled: false

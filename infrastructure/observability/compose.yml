@@ -1,0 +1,187 @@
+# Monitoring for local use. It is a project of its own, so starting, stopping or deleting it never
+# touches PostgreSQL, Kafka or Redis. Use ./scripts/observability.sh; see docs/observability/overview.md.
+#
+#   monitoring   Prometheus, Alertmanager and Grafana
+#   full         the same, and Tempo for traces, Loki and Alloy for logs
+name: ${OBSERVABILITY_PROJECT:-payengine-observability}
+
+# No container needs more rights than an ordinary process. Logs of the containers stay small as well.
+x-defaults: &defaults
+  restart: unless-stopped
+  networks: [observability]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: 5m, max-file: "2"}
+
+services:
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.17.0
+    profiles: [monitoring, full]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-48h}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-512MB}
+    environment:
+      GOMEMLIMIT: 220MiB
+    secrets: [metrics-token]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      # Where the services are. Another file describes another environment.
+      - ${PROMETHEUS_TARGETS:-./prometheus/targets/local.yml}:/etc/prometheus/targets.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "promtool", "check", "healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    mem_limit: 288m
+    cpus: 0.5
+
+  alertmanager:
+    <<: *defaults
+    image: prom/alertmanager:v0.35.1
+    profiles: [monitoring, full]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --data.retention=48h
+      # There is only one, so it does not look for others.
+      - --cluster.listen-address=
+    ports: ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    healthcheck:
+      test: ["CMD", "amtool", "--alertmanager.url=http://localhost:9093", "config", "show"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    mem_limit: 64m
+    cpus: 0.1
+
+  # Writes every notification to its log and sends nothing anywhere.
+  alert-receiver:
+    <<: *defaults
+    image: python:3.14.11-alpine3.25
+    profiles: [monitoring, full]
+    command: [python, -u, /receiver.py]
+    user: "65534:65534"
+    read_only: true
+    volumes:
+      - ./alertmanager/receiver.py:/receiver.py:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9095/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    mem_limit: 48m
+    cpus: 0.1
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:13.4.1
+    profiles: [monitoring, full]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?run ./scripts/init-env.sh to update .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Nothing is sent to or loaded from the internet.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      # Prometheus evaluates the alerts.
+      GF_UNIFIED_ALERTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/system-overview.json
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 10s
+      GF_LOG_LEVEL: warn
+      GOMEMLIMIT: 280MiB
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health || curl -sf http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 384m
+    cpus: 0.5
+
+  tempo:
+    <<: *defaults
+    image: grafana/tempo:3.1.2
+    profiles: [full]
+    command: [-config.file=/etc/tempo/tempo.yml]
+    environment:
+      GOMEMLIMIT: 220MiB
+    # The services send their traces here. Only Grafana can read them.
+    ports: ["127.0.0.1:${TEMPO_OTLP_PORT:-4318}:4318"]
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
+    mem_limit: 288m
+    cpus: 0.5
+
+  loki:
+    <<: *defaults
+    image: grafana/loki:3.7.11
+    profiles: [full]
+    command: [-config.file=/etc/loki/loki.yml]
+    environment:
+      GOMEMLIMIT: 200MiB
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    mem_limit: 256m
+    cpus: 0.5
+
+  alloy:
+    <<: *defaults
+    image: grafana/alloy:v1.23.0
+    profiles: [full]
+    # The user that the image creates, and not root.
+    user: "473:473"
+    command: [run, --storage.path=/var/lib/alloy/data, --disable-reporting, --server.http.listen-addr=127.0.0.1:12345, /etc/alloy/config.alloy]
+    depends_on: [loki]
+    environment:
+      GOMEMLIMIT: 130MiB
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # Only PayEngine's own folder, and only for reading. Docker's socket is not needed.
+      - ${LOG_DIRECTORY:-../../logs}:/logs:ro
+      - alloy-data:/var/lib/alloy/data
+    mem_limit: 176m
+    cpus: 0.25
+
+networks:
+  observability:
+
+secrets:
+  metrics-token:
+    environment: METRICS_TOKEN
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
+  tempo-data:
+  loki-data:
+  alloy-data:

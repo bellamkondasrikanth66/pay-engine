@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+scrape_configs:
+  - job_name: payengine
+    metrics_path: /actuator/prometheus
+    authorization:
+      credentials_file: /run/secrets/metrics-token
+    # A service with many more series than usual has a label with too many values. Its metrics are then
+    # refused as a whole, which the alert ServiceDown reports.
+    sample_limit: 6000
+    label_value_length_limit: 200
+    file_sd_configs:
+      - files: [/etc/prometheus/targets.yml]
+    relabel_configs:
+      # The address is the same for all services on this computer and says nothing.
+      - source_labels: [service]
+        target_label: instance
+
+  - job_name: monitoring
+    scrape_interval: 30s
+    static_configs:
+      - targets: [localhost:9090]
+        labels: {service: prometheus}
+      - targets: [alertmanager:9093]
+        labels: {service: alertmanager}
+    metric_relabel_configs:
+      # Only what shows whether monitoring itself works.
+      - source_labels: [__name__]
+        regex: up|process_resident_memory_bytes|prometheus_tsdb_(head_series|storage_blocks_bytes)|prometheus_rule_evaluation_failures_total|prometheus_notifications_(errors|dropped)_total|alertmanager_notifications(_failed)?_total
+        action: keep

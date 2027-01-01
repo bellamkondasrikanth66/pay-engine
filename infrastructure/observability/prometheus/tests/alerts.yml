@@ -1,0 +1,192 @@
+# Run with ./scripts/observability.sh check
+rule_files:
+  - ../rules/recording.yml
+  - ../rules/alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: a service that stops is reported after a minute, and not at once
+    interval: 15s
+    input_series:
+      - series: 'up{job="payengine", service="payment-service", instance="payment-service"}'
+        values: '1x4 0x12 1x20'
+      - series: 'up{job="payengine", service="ledger-service", instance="ledger-service"}'
+        values: '1x40'
+    alert_rule_test:
+      - {eval_time: 90s, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 3m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: payengine, service: payment-service, instance: payment-service}
+            exp_annotations:
+              summary: payment-service does not answer Prometheus
+              runbook: docs/observability/troubleshooting.md#servicedown
+      - {eval_time: 5m, alertname: ServiceDown, exp_alerts: []}
+
+  - name: refused payments, fraud decisions, quotas and wanted failures are no alerts
+    interval: 1m
+    input_series:
+      - series: 'up{job="payengine", service="api-gateway", instance="api-gateway"}'
+        values: '1x60'
+      - series: 'payengine_gateway_requests_seconds_count{service="api-gateway", category="PAYMENT_CREATION", status="201"}'
+        values: '0+30x60'
+      - series: 'payengine_gateway_requests_seconds_count{service="api-gateway", category="PAYMENT_CREATION", status="429"}'
+        values: '0+30x60'
+      - series: 'payengine_ledger_requests_refused_total{service="ledger-service", code="INSUFFICIENT_FUNDS"}'
+        values: '0+10x60'
+      - series: 'payengine_fraud_assessments_seconds_count{service="fraud-service", decision="BLOCK"}'
+        values: '0+10x60'
+      - series: 'payengine_payments_status_changes_total{service="payment-service", status="PENDING_CONFIRMATION", controlled_failure="true"}'
+        values: '0+2x60'
+      - series: 'payengine_simulations_duration_seconds_count{service="account-service", scenario="lost-response", execution="CONTROLLED_FAILURE", result="PASSED"}'
+        values: '0+1x60'
+      - series: 'payengine_simulations_duration_seconds_count{service="account-service", scenario="lost-response", execution="CONTROLLED_FAILURE", result="INCONCLUSIVE"}'
+        values: '0+1x60'
+      # Held payments wait for days, and old findings stay.
+      - series: 'payengine_recovery_unresolved_oldest_age_seconds{service="payment-service", type="PAYMENT", state="FRAUD_REVIEW"}'
+        values: '100000+60x60'
+      - series: 'payengine_reconciliation_findings{service="reconciliation-service", category="INCONCLUSIVE"}'
+        values: '31x60'
+      - series: 'payengine_reconciliation_findings{service="reconciliation-service", category="HISTORICAL_EXCEPTION"}'
+        values: '2x60'
+      - series: 'payengine_reconciliation_findings{service="reconciliation-service", category="FINANCIAL_DISCREPANCY"}'
+        values: '0x60'
+      - series: 'payengine_ledger_integrity_checks_total{service="ledger-service", result="CONSISTENT"}'
+        values: '0+1x60'
+      - series: 'payengine_ledger_integrity_checks_total{service="ledger-service", result="VIOLATED"}'
+        values: '0x60'
+    promql_expr_test:
+      - expr: count(ALERTS) or vector(0)
+        eval_time: 55m
+        exp_samples: [{labels: '{}', value: 0}]
+
+  - name: a confirmed discrepancy and a damaged journal are critical
+    interval: 1m
+    input_series:
+      - series: 'payengine_reconciliation_findings{service="reconciliation-service", category="FINANCIAL_DISCREPANCY"}'
+        values: '0x4 1x20'
+      - series: 'payengine_ledger_integrity_checks_total{service="ledger-service", result="VIOLATED"}'
+        values: '0x4 1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FinancialDiscrepancy
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: 1 differences between payments and ledger are confirmed
+              runbook: docs/observability/troubleshooting.md#financialdiscrepancy
+      - eval_time: 10m
+        alertname: LedgerIntegrityViolated
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: The ledger's journal and its balances contradict each other
+              runbook: docs/observability/troubleshooting.md#ledgerintegrityviolated
+
+  - name: a simulation whose proof failed is reported even if it is the first one
+    interval: 1m
+    input_series:
+      - series: 'payengine_simulations_duration_seconds_count{service="account-service", scenario="duplicate-payment", execution="LIVE", result="FAILED"}'
+        values: '_x9 1x40'
+    alert_rule_test:
+      - {eval_time: 8m, alertname: SimulationProvedWrong, exp_alerts: []}
+      - eval_time: 12m
+        alertname: SimulationProvedWrong
+        exp_alerts:
+          - exp_labels: {severity: critical, scenario: duplicate-payment}
+            exp_annotations:
+              summary: The simulation duplicate-payment did not end as the accounting rules demand
+              runbook: docs/observability/troubleshooting.md#simulationprovedwrong
+      - {eval_time: 45m, alertname: SimulationProvedWrong, exp_alerts: []}
+
+  - name: recovery that nobody continues is critical, and an open outcome is a warning
+    interval: 1m
+    input_series:
+      - series: 'payengine_recovery_unresolved_oldest_age_seconds{service="payment-service", type="PAYMENT", state="AUTOMATIC"}'
+        values: '0+60x40'
+      - series: 'payengine_recovery_unresolved_oldest_age_seconds{service="payment-service", type="REFUND", state="MANUAL_REVIEW"}'
+        values: '3000+60x40'
+    alert_rule_test:
+      - {eval_time: 19m, alertname: RecoveryStuck, exp_alerts: []}
+      - eval_time: 30m
+        alertname: RecoveryStuck
+        exp_alerts:
+          - exp_labels: {severity: critical, type: PAYMENT}
+            exp_annotations:
+              summary: A PAYMENT has been open for 30m 0s, and nothing continues it
+              runbook: docs/observability/troubleshooting.md#recoverystuck
+      - eval_time: 30m
+        alertname: OutcomeUnresolved
+        exp_alerts:
+          - exp_labels: {severity: warning, type: REFUND}
+            exp_annotations:
+              summary: An operator should find out whether the money of a REFUND has moved
+              runbook: docs/observability/troubleshooting.md#outcomeunresolved
+
+  - name: events that wait become a warning and then critical
+    interval: 1m
+    input_series:
+      - series: 'payengine_outbox_oldest_age_seconds{service="payment-service"}'
+        values: '0x5 60+60x30'
+      - series: 'payengine_outbox_failed{service="payment-service"}'
+        values: '0x40'
+    promql_expr_test:
+      - expr: count by (severity) (ALERTS{alertname="EventsNotPublished", alertstate="firing"})
+        eval_time: 12m
+        exp_samples: [{labels: '{severity="warning"}', value: 1}]
+      - expr: count by (severity) (ALERTS{alertname="EventsNotPublished", alertstate="firing"})
+        eval_time: 30m
+        exp_samples: [{labels: '{severity="critical"}', value: 1}, {labels: '{severity="warning"}', value: 1}]
+
+  - name: errors count as a share of the requests, and a single one does not count
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{service="ledger-service", uri="/internal/v1/ledger/transfers", status="201"}'
+        values: '0+30x30'
+      - series: 'http_server_requests_seconds_count{service="ledger-service", uri="/internal/v1/ledger/transfers", status="500"}'
+        values: '0x5 0+10x25'
+      - series: 'http_server_requests_seconds_count{service="fraud-service", uri="/internal/v1/fraud/assessments", status="200"}'
+        values: '0+1x30'
+      - series: 'http_server_requests_seconds_count{service="fraud-service", uri="/internal/v1/fraud/assessments", status="503"}'
+        values: '0x5 1x25'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ServerErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, service: ledger-service}
+            exp_annotations:
+              summary: ledger-service answers 25% of its requests with an error
+              runbook: docs/observability/troubleshooting.md#servererrors
+
+  - name: the lag of all partitions counts
+    interval: 1m
+    input_series:
+      - series: 'kafka_consumer_fetch_manager_records_lag{service="fraud-service", topic="payengine_payment_events_v1", partition="0"}'
+        values: '90x20'
+      - series: 'kafka_consumer_fetch_manager_records_lag{service="fraud-service", topic="payengine_payment_events_v1", partition="1"}'
+        values: '60x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ConsumerLag
+        exp_alerts:
+          - exp_labels: {severity: warning, service: fraud-service, topic: payengine_payment_events_v1}
+            exp_annotations:
+              summary: fraud-service is 150 events behind in payengine_payment_events_v1
+              runbook: docs/observability/troubleshooting.md#consumerlag
+
+  - name: an outage of Redis is reported and resolved
+    interval: 15s
+    input_series:
+      - series: 'payengine_redis_available{service="api-gateway"}'
+        values: '1x8 0x20 1x10'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: RedisUnavailable, exp_alerts: []}
+      - eval_time: 5m
+        alertname: RedisUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: The gateway cannot use Redis, and refuses requests until it can
+              runbook: docs/observability/troubleshooting.md#redisunavailable
+      - {eval_time: 9m, alertname: RedisUnavailable, exp_alerts: []}

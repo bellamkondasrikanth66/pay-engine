@@ -1,0 +1,46 @@
+// Reads the JSON files that the services write with the profile "observability", and nothing else.
+livedebugging {
+  enabled = false
+}
+
+local.file_match "services" {
+  path_targets = [{__path__ = "/logs/*.json", job = "payengine"}]
+}
+
+loki.source.file "services" {
+  targets    = local.file_match.services.targets
+  forward_to = [loki.process.services.receiver]
+}
+
+loki.process "services" {
+  stage.json {
+    expressions = {
+      time    = "\"@timestamp\"",
+      level   = "log.level",
+      service = "service.name",
+    }
+  }
+
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+  }
+
+  // Both have only a few values. IDs of requests and traces stay in the text, where a search finds them.
+  // As labels, each of them would be a stream of its own.
+  stage.labels {
+    values = {level = "", service = ""}
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
