@@ -79,6 +79,20 @@ together() {
     return $failed
 }
 
+# What is needed to understand a failure on a computer that disappears afterwards
+diagnose() {
+    local one
+    echo "The containers after the failure:"
+    docker ps --all --filter "label=com.docker.compose.project=payengine-deploy-test" --format '{{.Names}}: {{.Status}}'
+    for one in $(docker ps --all --quiet --filter "label=com.docker.compose.project=payengine-deploy-test"); do
+        case "$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.State.ExitCode}}' "$one")" in
+            "running healthy 0" | "exited  0") continue ;;
+        esac
+        docker inspect --format '{{.Name}}: exit code {{.State.ExitCode}}, without memory: {{.State.OOMKilled}}, {{.State.Error}}' "$one"
+        docker logs --tail 12 "$one" 2>&1 | cut -c 1-400
+    done
+}
+
 case "${1:-}" in
     configuration)
         python3 infrastructure/operations/tests/test_rules.py
@@ -100,11 +114,11 @@ case "${1:-}" in
         # Each of these disturbs everything else.
         python3 "$tests/test_scenarios.py" ${s}_11_payment_service_is_killed \
             ${s}_12_docker_restarts_a_crashed_service ${s}_13_kafka_outage ${s}_14_redis_outage \
-            ${s}_15_postgres_restart ${s}_16_restart_of_everything
+            ${s}_15_postgres_restart ${s}_16_restart_of_everything || { diagnose; exit 1; }
         ;;
     monitoring)
         start
-        python3 "$tests/test_monitoring.py" Monitoring
+        python3 "$tests/test_monitoring.py" Monitoring || { diagnose; exit 1; }
         ;;
     full-monitoring)
         start
@@ -123,7 +137,7 @@ case "${1:-}" in
         # Only for this processor, unless the workflow asks for both.
         RELEASE_PLATFORMS=${RELEASE_PLATFORMS:-$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')} \
             ./scripts/release.sh build 0.1.0-test.1
-        python3 "$tests/test_releases.py"
+        python3 "$tests/test_releases.py" || { diagnose; exit 1; }
         ;;
     delete)
         ./scripts/deploy-delete.sh payengine-deploy-test --yes

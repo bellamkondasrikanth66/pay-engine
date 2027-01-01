@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -319,7 +320,7 @@ class Backups(unittest.TestCase):
         names = ["2027010%dT000000Z" % day for day in range(1, 6)]
         places = [self.backup(name) for name in names]
         other = self.backup("20260101T000000Z", project="another")
-        (places[0] / "tested.json").write_text("{}")
+        (places[0] / "tested.json").write_text(json.dumps({"time": "2027-01-01T01:00:00Z"}))
         (places[1] / "notes.txt").write_text("mine")
         self.assertIn("Nothing was deleted", quiet(backup.prune, []))
         self.assertTrue(all(one.exists() for one in places))
@@ -332,6 +333,37 @@ class Backups(unittest.TestCase):
             backup.prune([])
 
 
+class Status(unittest.TestCase):
+    """What Prometheus learns about backups."""
+
+    def read(self):
+        return dict(line.rsplit(" ", 1) for line in (HOME / "status/operations.prom").read_text().splitlines() if line[0] != "#")
+
+    def test_says_nothing_about_backups_that_nobody_wants(self):
+        reset(DISK_WARNING_PERCENT="20")
+        backup.publish()
+        self.assertEqual(self.read(), {'payengine_disk_free_limit_ratio{severity="warning"}': "0.2",
+                                       'payengine_disk_free_limit_ratio{severity="critical"}': "0.05"})
+
+    def test_reports_the_newest_backup_and_a_failure_until_the_next_success(self):
+        reset()
+        with mock.patch.object(backup, "save", side_effect=AssertionError("no space")):
+            with self.assertRaisesRegex(AssertionError, "no space"):
+                backup.create("")
+        self.assertEqual(self.read()["payengine_backup_last_attempt_failed"], "1")
+        self.assertEqual(self.read()["payengine_backup_last_success_timestamp_seconds"], "0")
+        backup.publish()
+        self.assertEqual(self.read()["payengine_backup_last_attempt_failed"], "1")
+        with mock.patch.object(backup, "save", side_effect=lambda *_: Backups.backup(self)):
+            backup.create("")
+        self.assertEqual(self.read()["payengine_backup_last_attempt_failed"], "0")
+        self.assertEqual(self.read()["payengine_backup_last_success_timestamp_seconds"], "1798761600")
+        self.assertEqual(self.read()["payengine_backup_stored_bytes"], "60")
+        self.assertEqual(oct((HOME / "status/operations.prom").stat().st_mode)[-3:], "644")
+
+    sign = staticmethod(Backups.sign)
+
+
 class Locks(unittest.TestCase):
     def test_only_one_at_a_time(self):
         reset()
@@ -342,6 +374,69 @@ class Locks(unittest.TestCase):
             self.assertIn("Another program is working on this deployment: the first", done.stderr)
         with common.lock("the next one"):
             pass
+
+
+class Workflows(unittest.TestCase):
+    """What GitHub may do by itself"""
+
+    def workflow(self, name):
+        text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+        return re.sub(r"(?m)^ *#.*$", "", text)
+
+    def job(self, name, job):
+        return re.search(r"(?ms)^  %s:\n(.*?)(?=^  \w[\w-]*:\n|\Z)" % job, self.workflow(name)).group(1)
+
+    def test_only_a_person_starts_a_deployment(self):
+        text = self.workflow("deploy.yml")
+        started_by = re.search(r"(?ms)^on:\n(.*?)(?=^\S)", text).group(1)
+        self.assertEqual(re.findall(r"(?m)^  (\w+):", started_by), ["workflow_dispatch"])
+        deploy = self.job("deploy.yml", "deploy")
+        self.assertIn("if: vars.DEPLOYMENT_ENABLED == 'true' && github.ref == 'refs/heads/main'", deploy)
+        self.assertIn("environment: production", deploy)
+        self.assertIn("needs: check", deploy)
+
+    def test_publishing_is_switched_off(self):
+        publish = self.job("release.yml", "publish")
+        self.assertIn("if: github.event_name == 'push' && github.ref_type == 'tag' && vars.RELEASE_PUBLISHING == 'enabled'", publish)
+        self.assertIn("environment: release", publish)
+        for file in (ROOT / ".github/workflows").glob("*.yml"):
+            text = self.workflow(file.name)
+            if file.name == "release.yml":
+                text = text.replace(publish, "")
+            self.assertNotRegex(text, r"(packages|contents|attestations): write|ghcr\.io", file.name)
+            self.assertNotRegex(text, r"pull_request_target|workflow_run|self-hosted|secrets\.|secrets: inherit", file.name)
+            self.assertIn("\npermissions: {}\n", text, file.name)
+            for action in re.findall(r"uses: (\S+)", text):
+                self.assertRegex(action, r"@[0-9a-f]{40}$", file.name)
+
+    def test_only_a_tag_of_main_is_a_release(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(folder))
+
+        def git(*command):
+            return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+                                   "-c", "tag.gpgsign=false"] + list(command), cwd=str(folder), check=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True).stdout.strip()
+
+        def release_commit(version):
+            done = subprocess.run([str(ROOT / "scripts/ci/release_commit.sh"), version, "main"], cwd=str(folder),
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+            return done.stdout.strip() if done.returncode == 0 else done.stderr.strip()
+        git("init", "--quiet")
+        git("checkout", "--quiet", "-b", "main")
+        git("commit", "--quiet", "--allow-empty", "-m", "one")
+        git("tag", "v1.2.0")
+        git("tag", "-a", "v1.2.1-rc.1", "-m", "with a description")
+        first = git("rev-parse", "HEAD")
+        git("checkout", "--quiet", "-b", "other")
+        git("commit", "--quiet", "--allow-empty", "-m", "never examined")
+        git("tag", "v1.3.0")
+        self.assertEqual(release_commit("1.2.0"), first)
+        self.assertEqual(release_commit("1.2.1-rc.1"), first)
+        self.assertIn("not part of main", release_commit("1.3.0"))
+        self.assertIn("no tag", release_commit("1.2.9"))
+        for version in ("", "latest", "v1.2.0", "1.2", "01.2.0", "1.2.0 ", "1.2.0;id", "$(id)", "main", "1.2.0\nx"):
+            self.assertIn("not a version", release_commit(version), version)
 
 
 if __name__ == "__main__":

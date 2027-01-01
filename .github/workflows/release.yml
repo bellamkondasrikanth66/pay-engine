@@ -1,0 +1,150 @@
+# Makes a release from a tag such as v1.2.0. See docs/cicd/release-management.md.
+#
+# The first job builds and examines everything with a registry that disappears with it. It also runs for changes of this
+# workflow on a branch "ci/...". The second job is the only one in this repository that publishes something, and it is
+# switched off until the variable RELEASE_PUBLISHING of the repository has the value "enabled".
+name: Release
+
+on:
+  push:
+    # Only a complete version. Everything else is refused in the first step.
+    tags: ["v*.*.*"]
+    branches: ["ci/**"]
+    # Not used for tags
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/ci/build-release.sh"
+      - "scripts/ci/release_commit.sh"
+      - "infrastructure/operations/release.py"
+      - "infrastructure/docker/**"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A version for trying out. Nothing is published
+        required: true
+        default: 0.0.0-try.1
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Build and examine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Reads the results of the other workflows
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # For the notes, and to see whether main contains the commit
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Which version
+        env:
+          WANTED: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || format('0.0.0-ci.{0}', github.run_number) }}
+        run: |
+          version=${WANTED#v}
+          [ "$GITHUB_REF_TYPE" != tag ] || [ "$(./scripts/ci/release_commit.sh "$version")" = "$GITHUB_SHA" ]
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z.]+)?$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The same commit has passed all tests and searches
+        if: github.ref_type == 'tag'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/check_runs.py "$GITHUB_SHA" ci.yml security.yml containers.yml
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: network=host
+      - run: ./scripts/ci/install-tools.sh "$RUNNER_TEMP/tools" trivy && echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Start a registry for this job
+        run: ./scripts/test-deployment.sh registry
+      - name: Build, search for vulnerabilities and package
+        env:
+          RELEASE_REGISTRY: localhost:5055/payengine
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./scripts/ci/explain.sh Release ./scripts/ci/build-release.sh "$VERSION"
+      - name: Describe the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          { echo '```'; ./scripts/release.sh validate "target/release/payengine-$VERSION.tar.gz"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          size=$(du -k "target/release/payengine-$VERSION.tar.gz" | cut -f 1)
+          echo "::notice title=Release $VERSION::complete and examined, bundle of $size KB, not published"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: |
+            target/release/*.tar.gz
+            target/release/scan-summary.json
+            target/release/sbom
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: validate
+    # A tag alone is not enough, and neither is a start by hand.
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.RELEASE_PUBLISHING == 'enabled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Should ask a person before it continues. Who may agree is a setting of the repository.
+    environment: release
+    permissions:
+      # A draft of the release on GitHub, which a person publishes
+      contents: write
+      packages: write
+      # Signs the bundle with the identity of this workflow, without a key that could be stolen
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: ./scripts/ci/install-tools.sh "$RUNNER_TEMP/tools" trivy && echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: A published version never changes
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          if docker buildx imagetools inspect "ghcr.io/${GITHUB_REPOSITORY,,}/web:$VERSION" > /dev/null 2>&1; then
+            echo "::error::Version $VERSION was already published. Use a new one"
+            exit 1
+          fi
+      - name: Build, search for vulnerabilities and package
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          export RELEASE_REGISTRY="ghcr.io/${GITHUB_REPOSITORY,,}"
+          ./scripts/ci/explain.sh Release ./scripts/ci/build-release.sh "$VERSION"
+      # The bundle names each image by its digest, so this is also a proof for the images.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/release/payengine-${{ needs.validate.outputs.version }}.tar.gz
+      - name: Draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          tar -xzOf "target/release/payengine-$VERSION.tar.gz" release.json | jq -r '.notes[] | "- " + .' > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --draft --verify-tag --title "PayEngine $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "target/release/payengine-$VERSION.tar.gz"

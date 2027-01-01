@@ -1,0 +1,104 @@
+# Deploys a published release to a server, or returns to an older one. See docs/cicd/release-management.md.
+#
+# THERE IS NO SERVER YET, and nothing here can reach one. The second job is switched off until the variable
+# DEPLOYMENT_ENABLED of the repository has the value "true", and even then it ends with an explanation.
+# No push and no pull request starts this workflow, only a person with write access.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A published release, such as 1.2.0
+        required: true
+      action:
+        description: What should be done
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+
+permissions: {}
+
+# Two deployments at the same time would disturb each other, and none may be interrupted in the middle.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Is this a release that has passed everything
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Only from main
+        run: '[ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Start this workflow from main"; exit 1; }'
+      - name: The commit has passed all tests and searches
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          commit=$(./scripts/ci/release_commit.sh "$VERSION")
+          python3 scripts/ci/check_runs.py "$commit" ci.yml security.yml containers.yml release.yml
+          echo "COMMIT=$commit" >> "$GITHUB_ENV"
+      - name: The bundle comes from the release workflow and is complete
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          bundle=payengine-$VERSION.tar.gz
+          gh release download "v$VERSION" --pattern "$bundle" --dir "$RUNNER_TEMP"
+          gh attestation verify "$RUNNER_TEMP/$bundle" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$COMMIT"
+          ./scripts/release.sh validate "$RUNNER_TEMP/$bundle"
+          tar -xzOf "$RUNNER_TEMP/$bundle" release.json |
+            jq -e --arg commit "$COMMIT" --arg version "$VERSION" '.commit == $commit and .version == $version' > /dev/null
+
+  deploy:
+    name: Deploy
+    needs: check
+    if: vars.DEPLOYMENT_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Should ask a person before it continues. Who may agree is a setting of the repository.
+    environment: production
+    permissions:
+      contents: read
+      # For a role at AWS that lasts minutes, instead of a stored key
+      id-token: write
+    steps:
+      - name: No server is connected
+        # The next phase replaces this step: take on the role with OIDC, and let the server itself run
+        # "release.sh prepare" and "release.sh deploy" or "rollback" through AWS Systems Manager. The server needs no
+        # open port for that, and nobody an SSH key.
+        run: |
+          echo "::error::There is no server. Connecting one needs a decision, see docs/deployment/aws-readiness.md"
+          exit 1
+
+  record:
+    name: Result
+    if: always()
+    needs: [check, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Write down what happened
+        env:
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ inputs.version }}
+          CHECK: ${{ needs.check.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+        run: |
+          [ "$DEPLOY" != skipped ] || DEPLOY="nothing was deployed"
+          {
+            echo "| Wanted | Version | Started by | Checks | Deployment |"
+            echo "| --- | --- | --- | --- | --- |"
+            echo "| $ACTION | ${VERSION//[^0-9a-z.-]/?} | $GITHUB_ACTOR | $CHECK | $DEPLOY |"
+          } >> "$GITHUB_STEP_SUMMARY"

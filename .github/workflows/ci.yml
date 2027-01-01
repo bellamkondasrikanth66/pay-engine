@@ -68,7 +68,7 @@ jobs:
       - name: Settings, networks and secrets of the containers
         run: ./scripts/ci/explain.sh Settings ./scripts/test-deployment.sh configuration
       - name: Alert rules and dashboards
-        run: ./scripts/ci/explain.sh Monitoring python3 infrastructure/observability/tests/check_definitions.py
+        run: ./scripts/ci/explain.sh Monitoring ./scripts/observability.sh check
 
   backend:
     name: Backend
