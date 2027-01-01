@@ -1,24 +1,33 @@
 package com.payengine.ledger;
 
 import java.net.InetAddress;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
 import com.payengine.ledger.support.IntegrationTest;
 import com.payengine.ledger.support.LedgerTestClient;
 import com.payengine.ledger.support.LedgerTestClient.Response;
+import com.payengine.workspace.WorkspaceContext;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @IntegrationTest
 class LedgerServiceApplicationIT {
 
     @Autowired
     private LedgerTestClient ledger;
+
+    @Autowired
+    private MockMvc mvc;
 
     @Test
     void listensOnThisComputerOnly(@Value("${server.address}") InetAddress address) {
@@ -31,6 +40,20 @@ class LedgerServiceApplicationIT {
 
         assertThat(health.status()).isEqualTo(200);
         assertThat(health.<String>get("$.status")).isEqualTo("UP");
+    }
+
+    /** The Simulation Lab reads what its payments did. Only the payment service can move money. */
+    @Test
+    void accountServiceCanReadPostingsButNotTransfer() throws Exception {
+        String credentials = "Basic " + Base64.getEncoder().encodeToString(
+                "account-service:test-only-0123456789-ACCOUNT_SERVICE_SECRET".getBytes());
+        for (String readable : List.of("/internal/v1/ledger/verification/integrity", "/api/v1/ledger/balances"
+                + "?accountId=7c9e6679-7425-40de-944b-e07fc1f90ae7")) {
+            mvc.perform(get(readable).header("Authorization", credentials)
+                    .header("X-Workspace-Id", WorkspaceContext.DEVELOPMENT)).andExpect(status().isOk());
+        }
+        mvc.perform(post("/internal/v1/ledger/transfers").header("Authorization", credentials)
+                .header("X-Workspace-Id", WorkspaceContext.DEVELOPMENT)).andExpect(status().isForbidden());
     }
 
     @Test

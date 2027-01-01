@@ -24,7 +24,7 @@ class EndpointAccessConfiguration {
                 .allow(POST, "/internal/v1/ledger/transfers", PAYMENT_SERVICE)
                 .allow(POST, "/internal/v1/ledger/transactions/{id}/reverse", PAYMENT_SERVICE)
                 .allow(GET, "/internal/v1/ledger/postings/{referenceId}", PAYMENT_SERVICE)
-                .allow(GET, "/internal/v1/ledger/verification/**", RECONCILIATION_SERVICE)
-                .allow(GET, "/api/v1/ledger/**", API_GATEWAY);
+                .allow(GET, "/internal/v1/ledger/verification/**", RECONCILIATION_SERVICE, ACCOUNT_SERVICE)
+                .allow(GET, "/api/v1/ledger/**", API_GATEWAY, ACCOUNT_SERVICE);
     }
 }
