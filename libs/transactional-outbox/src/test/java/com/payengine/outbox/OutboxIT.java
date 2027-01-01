@@ -24,6 +24,7 @@ import java.util.stream.LongStream;
 
 import com.jayway.jsonpath.JsonPath;
 import com.payengine.workspace.WorkspaceContext;
+import com.payengine.observability.SampledGauges;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.kafka.clients.admin.Admin;
@@ -94,6 +95,9 @@ class OutboxIT {
     private MeterRegistry meters;
 
     @Autowired
+    private SampledGauges gauges;
+
+    @Autowired
     private JdbcConnectionDetails connection;
 
     private TransactionTemplate transaction;
@@ -151,7 +155,7 @@ class OutboxIT {
             status.setRollbackOnly();
         });
 
-        assertThat(store.count("PENDING")).isZero();
+        assertThat(store.backlog().pending()).isZero();
     }
 
     @Test
@@ -255,7 +259,7 @@ class OutboxIT {
         try {
             IntStream.range(0, 20).forEach(i -> append(aggregate, "EVENT_" + i));
             assertThat(publisher.publishDueEvents()).isZero();
-            assertThat(store.count("PENDING")).isEqualTo(20);
+            assertThat(store.backlog().pending()).isEqualTo(20);
         }
         finally {
             kafka.getDockerClient().unpauseContainerCmd(kafka.getContainerId()).exec();
@@ -264,7 +268,7 @@ class OutboxIT {
         clock.advance(properties.maxDelay());
         assertThat(publisher.publishDueEvents()).isEqualTo(20);
 
-        assertThat(store.count("PENDING")).isZero();
+        assertThat(store.backlog().pending()).isZero();
         // The send that timed out may have arrived as well, so duplicates are allowed here.
         assertThat(consumeAll().stream().map(OutboxIT::sequenceOf).distinct())
                 .containsExactlyElementsOf(LongStream.rangeClosed(1, 21).boxed().toList());
@@ -456,7 +460,7 @@ class OutboxIT {
             start.await(10, TimeUnit.SECONDS);
             int published = 0;
             // An event may be unavailable because another instance holds the one before it.
-            while (store.count("PENDING") > 0) {
+            while (store.backlog().pending() > 0) {
                 published += instance.publishDueEvents();
             }
             return published;
@@ -484,15 +488,18 @@ class OutboxIT {
         append(UUID.randomUUID(), "ONE");
         append(UUID.randomUUID(), "ONE");
         clock.advance(Duration.ofSeconds(90));
+        gauges.sample();
 
         assertThat(meters.get("payengine.outbox.pending").gauge().value()).isEqualTo(2);
-        assertThat(meters.get("payengine.outbox.oldest.age").timeGauge().value(TimeUnit.SECONDS)).isEqualTo(90);
+        assertThat(meters.get("payengine.outbox.oldest.age").gauge().value()).isEqualTo(90);
 
         publisher.publishDueEvents();
+        gauges.sample();
 
         assertThat(meters.get("payengine.outbox.pending").gauge().value()).isZero();
-        assertThat(meters.get("payengine.outbox.oldest.age").timeGauge().value(TimeUnit.SECONDS)).isZero();
+        assertThat(meters.get("payengine.outbox.oldest.age").gauge().value()).isZero();
         assertThat(meters.get("payengine.outbox.published").counter().count()).isEqualTo(publishedBefore + 2);
+        assertThat(meters.get("payengine.outbox.publication").timer().count()).isGreaterThanOrEqualTo(2);
     }
 
     @Test
@@ -521,8 +528,8 @@ class OutboxIT {
     private OutboxPublisher publisherFor(String servers, MeterRegistry registry) {
         OutboxStore ownStore = new OutboxStore(jdbc, clock, properties.leaseDuration());
         EventSender sender = new EventSender(new java.util.HashMap<>(Map.of("bootstrap.servers", servers)),
-                JsonMapper.builder().build(), "test-service");
-        return new OutboxPublisher(ownStore, sender, properties, new OutboxMetrics(registry, ownStore));
+                JsonMapper.builder().build(), "test-service", registry);
+        return new OutboxPublisher(ownStore, sender, properties, new OutboxMetrics(registry));
     }
 
     private UUID append(UUID aggregate, String type) {

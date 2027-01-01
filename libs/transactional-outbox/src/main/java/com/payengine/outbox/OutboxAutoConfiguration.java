@@ -3,6 +3,7 @@ package com.payengine.outbox;
 import java.time.Clock;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.payengine.observability.SampledGauges;
 import io.micrometer.core.instrument.MeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -26,7 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @AutoConfiguration(afterName = {
         "org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration",
         "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
-        "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration"})
+        "com.payengine.observability.ObservabilityAutoConfiguration"})
 @EnableConfigurationProperties({OutboxProperties.class, KafkaProperties.class})
 public class OutboxAutoConfiguration {
 
@@ -47,15 +48,16 @@ public class OutboxAutoConfiguration {
 
     @Bean
     EventSender outboxEventSender(KafkaProperties kafka, KafkaConnectionDetails connection,
-            @Value("${spring.application.name}") String source) {
+            @Value("${spring.application.name}") String source, MeterRegistry registry) {
         return new EventSender(KafkaConfigBuilder.of(kafka).producer().withConnectionDetails(connection).build(),
-                json, source);
+                json, source, registry);
     }
 
     @Bean
     OutboxPublisher outboxPublisher(OutboxStore store, EventSender sender, OutboxProperties properties,
-            MeterRegistry registry) {
-        return new OutboxPublisher(store, sender, properties, new OutboxMetrics(registry, store));
+            MeterRegistry registry, SampledGauges gauges) {
+        OutboxMetrics.describeBacklog(gauges, store);
+        return new OutboxPublisher(store, sender, properties, new OutboxMetrics(registry));
     }
 
     @Configuration(proxyBeanMethods = false)

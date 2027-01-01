@@ -105,20 +105,23 @@ class OutboxStore {
         }
     }
 
-    long count(String status) {
-        return WorkspaceContext.acrossAll(() -> jdbc.sql("SELECT count(*) FROM outbox_events WHERE status = :status")
-                .param("status", status).query(Long.class).single());
+    /** @param oldestAge zero if nothing is waiting */
+    record Backlog(long pending, long failed, Duration oldestAge) {
     }
 
-    /** Zero if nothing is waiting. */
-    Duration ageOfOldestUnpublished() {
-        return WorkspaceContext.acrossAll(() -> jdbc
-                .sql("SELECT min(created_at) AS oldest FROM outbox_events WHERE status <> 'PUBLISHED'")
-                .query((row, number) -> Optional.ofNullable(row.getObject("oldest", OffsetDateTime.class)))
-                .single())
-                .map(oldest -> Duration.between(oldest.toInstant(), clock.instant()))
-                .filter(Duration::isPositive)
-                .orElse(Duration.ZERO);
+    /** Of all workspaces. Only unpublished events are read, and an index contains exactly those. */
+    Backlog backlog() {
+        return WorkspaceContext.acrossAll(() -> jdbc.sql("""
+                SELECT count(*) FILTER (WHERE status = 'PENDING') AS pending,
+                    count(*) FILTER (WHERE status = 'FAILED') AS failed, min(created_at) AS oldest
+                FROM outbox_events WHERE status <> 'PUBLISHED'
+                """).query((row, number) -> new Backlog(row.getLong("pending"), row.getLong("failed"),
+                        ageOf(row.getObject("oldest", OffsetDateTime.class)))).single());
+    }
+
+    private Duration ageOf(OffsetDateTime oldest) {
+        Duration age = oldest == null ? Duration.ZERO : Duration.between(oldest.toInstant(), clock.instant());
+        return age.isPositive() ? age : Duration.ZERO;
     }
 
     private static OutboxEvent toEvent(ResultSet row, int number) throws SQLException {

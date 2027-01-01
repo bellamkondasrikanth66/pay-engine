@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.errors.AuthorizationException;
 import org.apache.kafka.common.errors.InvalidTopicException;
@@ -16,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.MicrometerProducerListener;
 import org.springframework.kafka.support.ProducerListener;
 
 /** Sends one event and returns only after Kafka has acknowledged it. */
@@ -39,7 +41,7 @@ class EventSender implements DisposableBean {
 
     private final String source;
 
-    EventSender(Map<String, Object> connection, JsonMapper json, String source) {
+    EventSender(Map<String, Object> connection, JsonMapper json, String source, MeterRegistry registry) {
         // Set here and not in each service's configuration, so that no service can publish
         // financial events with weaker guarantees.
         connection.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
@@ -51,6 +53,7 @@ class EventSender implements DisposableBean {
         connection.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, (int) LONGEST_DELIVERY.toMillis());
         connection.put(ProducerConfig.LINGER_MS_CONFIG, 0);
         this.producers = new DefaultKafkaProducerFactory<>(connection);
+        producers.addListener(new MicrometerProducerListener<>(registry));
         this.kafka = new KafkaTemplate<>(producers);
         // The default listener would write the content of failed events to the log. The
         // publisher reports failures itself.

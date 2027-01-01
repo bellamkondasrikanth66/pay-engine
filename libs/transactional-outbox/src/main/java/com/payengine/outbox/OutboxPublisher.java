@@ -1,5 +1,6 @@
 package com.payengine.outbox;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -46,6 +47,7 @@ public class OutboxPublisher {
             if (event.attemptCount() > 1) {
                 metrics.retried();
             }
+            long start = System.nanoTime();
             try {
                 sender.send(event);
             }
@@ -57,6 +59,9 @@ public class OutboxPublisher {
                 }
                 // Kafka is probably unavailable. The next poll tries another event.
                 break;
+            }
+            finally {
+                metrics.took(Duration.ofNanos(System.nanoTime() - start));
             }
             published++;
             metrics.published();
