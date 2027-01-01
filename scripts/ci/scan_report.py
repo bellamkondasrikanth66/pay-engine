@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Shows the findings of Trivy or CodeQL in the summary of a workflow, and decides whether they stop it.
 
-    scan_report.py <title> <report.json or report.sarif>...
+    scan_report.py <title> [--summary <file>] [--only-show] <report.json or report.sarif>...
 
 - Trivy: a vulnerability or misconfiguration that is HIGH or CRITICAL stops the workflow if there is a fix for it.
   Everything else is only shown, because nobody could do anything about it here.
 - CodeQL: a security finding with a severity of 7 or more stops it, and everything else is only shown.
+- "--only-show" stops nothing, for images of others, which nobody can repair here. "--summary" writes the numbers for
+  the manifest of a release.
 """
 import datetime
 import json
@@ -68,19 +70,32 @@ def codeql(report):
 
 
 def main():
-    title = sys.argv[1]
+    title = sys.argv.pop(1)
+    only_show = "--only-show" in sys.argv
+    if only_show:
+        sys.argv.remove("--only-show")
+    summary = None
+    if "--summary" in sys.argv:
+        at = sys.argv.index("--summary")
+        summary = Path(sys.argv[at + 1])
+        del sys.argv[at:at + 2]
     found = set()
-    for file in sys.argv[2:]:
+    for file in sys.argv[1:]:
         report = json.loads(Path(file).read_text(encoding="utf-8"))
         found.update(codeql(report) if "runs" in report else trivy(report))
-    code = any(file.endswith(".sarif") for file in sys.argv[2:])
+    code = any(file.endswith(".sarif") for file in sys.argv[1:])
     file = ".codeql-accepted.yaml" if code else ".trivyignore.yaml"
     entries, problems = accepted(file)
     if code:
         found = without_accepted(found, entries)
     findings = sorted(found, key=lambda one: (ORDER.index(one[0]), one[1:]))
     counts = ", ".join("%d %s" % (sum(one[0] == name for one in findings), name.lower()) for name in ORDER if any(one[0] == name for one in findings))
-    stopping = [one for one in findings if one[4]]
+    stopping = [] if only_show else [one for one in findings if one[4]]
+    if summary:
+        summary.write_text(json.dumps({
+            "scanned": True, "scanner": "trivy", "date": datetime.date.today().isoformat(),
+            "findings": {name: sum(one[0] == name for one in findings) for name in ORDER},
+            "withRepair": sum(one[4] for one in findings), "accepted": [one[0] for one in entries]}) + "\n")
     lines = ["### %s" % title, "", "%s. %d of them have to be fixed. Accepted by %s: %s" % (
         counts or "No findings", len(stopping), file, ", ".join(one[0] for one in entries) or "nothing"), ""]
     if findings:
