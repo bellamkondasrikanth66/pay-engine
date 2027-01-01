@@ -92,7 +92,7 @@ class PaymentRecovery implements Simulation {
                     List.of("The payment waits for proof, and is not repeated blindly",
                             "Recovery finds the transfer by its reference", "The payment is completed",
                             "The ledger has exactly one transfer"),
-                    Duration.ofMillis(7000)), ControlledFailure.LEDGER_RESPONSE_LOST);
+                    Duration.ofMillis(5300)), ControlledFailure.LEDGER_RESPONSE_LOST);
         }
 
         @Bean
@@ -106,7 +106,7 @@ class PaymentRecovery implements Simulation {
                     1, 1,
                     List.of("The payment is not called completed during the outage", "A retry is stored and scheduled",
                             "The retry completes the payment", "The ledger has exactly one transfer"),
-                    Duration.ofMillis(7000)), ControlledFailure.LEDGER_UNAVAILABLE);
+                    Duration.ofMillis(5300)), ControlledFailure.LEDGER_UNAVAILABLE);
         }
     }
 }

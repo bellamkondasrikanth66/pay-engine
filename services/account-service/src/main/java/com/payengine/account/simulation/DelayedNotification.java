@@ -33,7 +33,7 @@ class DelayedNotification implements Simulation {
             new BigDecimal("500.00"), new BigDecimal("100.00"), 1, 1,
             List.of("The payment completes without waiting", "The event is stored together with the payment",
                     "The event is published later", "Each account gets exactly one notification"),
-            Duration.ofMillis(8000));
+            Duration.ofMillis(6500));
 
     private final Support support;
 

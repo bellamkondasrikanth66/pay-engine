@@ -29,7 +29,7 @@ class ConcurrentPayments implements Simulation {
             List.of("Five different payments are attempted", "Two payments succeed",
                     "Three are rejected for insufficient funds", "The paying account keeps $50.00",
                     "No balance becomes negative"),
-            Duration.ofMillis(2000));
+            Duration.ofMillis(1200));
 
     private final Support support;
 

@@ -80,7 +80,7 @@ class FraudScreening implements Simulation {
                     new BigDecimal("8000.00"), new BigDecimal("6000.00"), 1, 1,
                     List.of("The fraud rules ask for a review", "The payment is held, and not rejected",
                             "No transfer is posted", "Both balances stay the same"),
-                    Duration.ofMillis(1500)), "FRAUD_REVIEW", "FRAUD_REVIEW_REQUIRED", "MEDIUM");
+                    Duration.ofMillis(700)), "FRAUD_REVIEW", "FRAUD_REVIEW_REQUIRED", "MEDIUM");
         }
 
         @Bean
@@ -94,7 +94,7 @@ class FraudScreening implements Simulation {
                     new BigDecimal("12000.00"), new BigDecimal("10000.00"), 1, 1,
                     List.of("The account has enough money", "The fraud rules decline the payment",
                             "The ledger never receives a request", "Both balances stay the same"),
-                    Duration.ofMillis(1500)), "REJECTED", "PAYMENT_DECLINED", "HIGH");
+                    Duration.ofMillis(600)), "REJECTED", "PAYMENT_DECLINED", "HIGH");
         }
     }
 }

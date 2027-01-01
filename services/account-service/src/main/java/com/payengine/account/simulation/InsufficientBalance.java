@@ -26,7 +26,7 @@ class InsufficientBalance implements Simulation {
             new BigDecimal("100.00"), new BigDecimal("500.00"), 1, 1,
             List.of("The payment passes the account and fraud checks", "The ledger refuses it for insufficient funds",
                     "No transfer is posted", "Both balances stay the same"),
-            Duration.ofMillis(1500));
+            Duration.ofMillis(600));
 
     private final Support support;
 

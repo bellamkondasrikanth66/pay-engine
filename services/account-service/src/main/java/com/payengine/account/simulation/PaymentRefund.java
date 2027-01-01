@@ -33,7 +33,7 @@ class PaymentRefund implements Simulation {
             List.of("The payment moves $200.00", "The refund posts one compensating reversal",
                     "The original transfer stays in the ledger", "A repeated refund has no second effect",
                     "Both balances are restored"),
-            Duration.ofMillis(2500));
+            Duration.ofMillis(1000));
 
     private final Support support;
 

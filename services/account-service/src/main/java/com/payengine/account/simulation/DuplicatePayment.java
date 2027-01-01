@@ -31,7 +31,7 @@ class DuplicatePayment implements Simulation {
             new BigDecimal("500.00"), AMOUNT, REQUESTS, 1,
             List.of("Five identical requests are answered", "One payment is stored", "One ledger transfer is posted",
                     "Four requests are recognized as duplicates", "Exactly $100.00 moves"),
-            Duration.ofMillis(1500));
+            Duration.ofMillis(700));
 
     private final Support support;
 

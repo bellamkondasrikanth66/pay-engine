@@ -30,7 +30,7 @@ class FinancialIntegrity implements Simulation {
             List.of("Debits equal credits", "Every balance matches its ledger entries",
                     "No customer balance is negative", "Every completed payment and refund has its posting",
                     "Held and rejected payments have none"),
-            Duration.ofMillis(1000));
+            Duration.ofMillis(700));
 
     private final LabServices services;
 
