@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Tests the containers in a deployment that exists only for this, with its own settings, secrets, ports,
+# networks and volumes. See docs/deployment/testing.md.
+#
+#   configuration    the settings, the Compose files and what reaches an image; starts nothing (1 minute)
+#   scenarios        builds and starts everything, uses it, and breaks its parts (about 25 minutes)
+#   monitoring       the same deployment with Prometheus, Alertmanager and Grafana (about 10 minutes)
+#   browser          the browser tests for visitors and simulations against the deployment (about 5 minutes)
+#   delete           deletes the test deployment
+#
+# About 3 GB of memory must be free for Docker, so stop another deployment first. TEST_HOME chooses the
+# folder of the settings, by default .deploy-test/. The deployment remains until "delete".
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export DEPLOY_HOME=${TEST_HOME:-$PWD/.deploy-test}
+tests=infrastructure/deploy/tests
+
+# A quota for visitors of one address would end these tests after a few minutes.
+prepare() {
+    if [ ! -e "$DEPLOY_HOME/settings.env" ]; then
+        mkdir -p "$DEPLOY_HOME"
+        chmod 700 "$DEPLOY_HOME"
+        sed -E \
+            -e 's/^(DEPLOY_PROJECT)=.*/\1=payengine-deploy-test/' \
+            -e 's/^(WEB_PORT)=.*/\1=18443/' \
+            -e 's#^(PUBLIC_ORIGIN)=.*#\1=https://localhost:18443#' \
+            -e 's#^(EDGE_SUBNET)=.*#\1=172.31.84.0/28#' \
+            -e 's/^(DEMO_(LAUNCHES|RESETS)_PER_HOUR)=.*/\1=2000/' \
+            -e 's/^(GRAFANA_PORT)=.*/\1=13001/' \
+            -e 's/^(PROMETHEUS_PORT)=.*/\1=19091/' \
+            -e 's/^(ALERTMANAGER_PORT)=.*/\1=19094/' \
+            .env.deploy.example > "$DEPLOY_HOME/settings.env"
+    fi
+    ./scripts/deploy-local.sh init
+}
+
+start() {
+    prepare
+    ./scripts/deploy-local.sh build
+    ./scripts/deploy-local.sh start
+}
+
+# Runs parts that do not influence each other at the same time, and shows their output in order.
+together() {
+    local file=$1 folder one failed=0 processes=()
+    shift
+    folder=$(mktemp -d)
+    for one in "$@"; do
+        # shellcheck disable=SC2086
+        python3 "$tests/$file" $one > "$folder/${#processes[@]}" 2>&1 &
+        processes+=($!)
+    done
+    for one in "${!processes[@]}"; do
+        wait "${processes[$one]}" || failed=1
+        cat "$folder/$one"
+    done
+    rm -r "$folder"
+    return $failed
+}
+
+case "${1:-}" in
+    configuration) together test_configuration.py ComposeFiles Settings PrivateFiles ;;
+    scenarios)
+        start
+        s=Scenarios.test
+        together test_scenarios.py \
+            "${s}_01_restrictions ${s}_02_unsafe_starts ${s}_03_entrance ${s}_04_demo" \
+            "${s}_05_payment ${s}_06_idempotency" \
+            "${s}_07_fraud ${s}_08_refund ${s}_09_simulations ${s}_10_isolation"
+        # Each of these disturbs everything else.
+        python3 "$tests/test_scenarios.py" ${s}_11_payment_service_is_killed \
+            ${s}_12_docker_restarts_a_crashed_service ${s}_13_kafka_outage ${s}_14_redis_outage \
+            ${s}_15_postgres_restart ${s}_16_restart_of_everything
+        ;;
+    monitoring)
+        start
+        python3 "$tests/test_monitoring.py"
+        ;;
+    browser)
+        start
+        cd frontend
+        E2E_DEPLOYMENT_URL=$(sed -n 's/^PUBLIC_ORIGIN=//p' "$DEPLOY_HOME/settings.env") \
+            npx playwright test --config playwright.backend.config.ts visitors simulations
+        ;;
+    delete) ./scripts/deploy-delete.sh payengine-deploy-test --yes ;;
+    *)
+        sed -n '5,13p' "$0" | sed 's/^# \{0,1\}//'
+        exit 1
+        ;;
+esac

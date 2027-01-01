@@ -3,8 +3,15 @@
 
 Waits for recovery, events and verification to finish, because a check before that would be incomplete.
 Every statement reads; nothing is corrected. Usage: finances.py [folder for the result]
+
+With "--without-verification" it does not wait for the reconciliation, which begins two minutes after a payment.
+
+FINANCES_SQL names another command that runs a query, given as "<command> <database> <query>". The tests of the
+containers use it, see docs/deployment/testing.md.
 """
 import json
+import os
+import shlex
 import subprocess
 import sys
 import time
@@ -12,10 +19,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LIMIT = 300
+SQL = shlex.split(os.environ.get("FINANCES_SQL", "")) or [str(HERE / "environment.sh"), "sql"]
 
 
 def query(database, sql):
-    done = subprocess.run([str(HERE / "environment.sh"), "sql", database, sql], stdout=subprocess.PIPE,
+    done = subprocess.run([*SQL, database, sql], stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, universal_newlines=True)
     if done.returncode:
         sys.exit("The query failed: " + done.stderr.strip()[:400])
@@ -35,6 +43,11 @@ OPEN_WORK = {
     "simulations": ("account_db", "SELECT count(*) FROM simulation_runs WHERE next_attempt_at IS NOT NULL"),
     "records to verify": ("reconciliation_db", "SELECT count(*) FROM verification_queue"),
 }
+
+
+if "--without-verification" in sys.argv:
+    sys.argv.remove("--without-verification")
+    del OPEN_WORK["records to verify"]
 
 
 def wait_for_open_work():
