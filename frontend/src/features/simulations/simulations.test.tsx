@@ -221,6 +221,10 @@ describe('a run', () => {
     expect(router.state.location.search).toMatch(/^\?run=/);
 
     const result = await screen.findByRole('heading', { name: 'Result' }, SECONDS);
+    expect(summary()).toHaveTextContent('Requests sent5Duplicates recognized4Ledger transfers1');
+    expect(summary()).toHaveTextContent(
+      'Five requests resulted in one payment. Only $100.00 was transferred.',
+    );
     await seesStatus('Passed');
     await waitFor(() => expect(result).toHaveFocus());
     const balances = screen.getByRole('table', { name: 'Balances before and after' });
@@ -288,7 +292,7 @@ describe('a run', () => {
     const { id } = gateway.simulations.add('duplicate-payment', 'FAILED');
     renderApp(`/simulations/duplicate-payment?run=${id}`, gateway);
     await seesStatus('Failed');
-    expect(screen.getByText(/contradict at least one expectation/)).toBeVisible();
+    expect(summary()).toHaveTextContent('1 of 8 checks failed. Ledger transfers: expected 1, found 2.');
     expect(screen.getByRole('region', { name: 'Expected and actual' })).toHaveTextContent(
       'Transfers in the ledger : ContradictedExpected 1 · Actual 2',
     );
@@ -300,7 +304,7 @@ describe('a run', () => {
     gateway.simulations.result = 'PENDING_RECOVERY';
     await openAndConfirm(gateway, 'lost-response');
     await seesStatus('Pending recovery', SECONDS);
-    expect(screen.getByText(/It waits for the payment service to finish the payment/)).toBeVisible();
+    expect(screen.getByText(/Waiting for the payment service to finish the payment/)).toBeVisible();
     expect(screen.getByText(/The result is not known yet/)).toBeVisible();
     expect(within(summary()).queryByText('Passed')).toBeNull();
     expect(screen.getByRole('button', { name: /^Run/ })).toBeDisabled();
@@ -387,7 +391,7 @@ describe('the tabs of a run', () => {
     await user.keyboard('{ArrowRight}');
     const explanation = screen.getByRole('tab', { name: 'How It Works' });
     expect(explanation).toHaveFocus();
-    expect(explanation).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(explanation).toHaveAttribute('aria-selected', 'true'));
     expect(screen.getByRole('tabpanel', { name: 'How It Works' })).toBeVisible();
   });
 

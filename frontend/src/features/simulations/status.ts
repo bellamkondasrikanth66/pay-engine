@@ -12,27 +12,27 @@ const STATUSES: Record<string, Description> = {
   VERIFYING: {
     label: 'Verifying',
     tone: 'info',
-    text: 'The records of the services are being compared with the expected result.',
+    text: 'The records of the services are being compared with the expected results.',
   },
   PENDING_RECOVERY: {
     label: 'Pending recovery',
     tone: 'warning',
-    text: 'The result is not known yet. PayEngine continues on its own, and nothing is sent again from here.',
+    text: 'The result is not known yet. PayEngine recovers on its own, and this page sends nothing again.',
   },
   PASSED: {
     label: 'Passed',
     tone: 'success',
-    text: 'The records of the services confirm every expectation.',
+    text: 'All verification checks passed.',
   },
   FAILED: {
     label: 'Failed',
     tone: 'error',
-    text: 'The records of the services contradict at least one expectation.',
+    text: 'At least one verification check failed.',
   },
   INCONCLUSIVE: {
     label: 'Inconclusive',
     tone: 'warning',
-    text: 'The simulation ended without a proof, so it counts neither as passed nor as failed.',
+    text: 'The result could not be fully verified, so this run counts neither as passed nor as failed.',
   },
 };
 
