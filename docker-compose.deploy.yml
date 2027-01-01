@@ -21,7 +21,7 @@ x-service: &service
   tmpfs: ["/tmp:size=64m,mode=1777"]
   # A service finishes its requests first, for at most 30 seconds.
   stop_grace_period: 45s
-  mem_limit: ${SERVICE_MEMORY:-384m}
+  mem_limit: ${SERVICE_MEMORY:-448m}
   pids_limit: 256
   volumes: ["logs:/var/log/payengine"]
 

@@ -44,7 +44,7 @@ secret_names() {
 # only what it needs to work.
 clean() {
     local variables=("PATH=$PATH" "HOME=$HOME" "DEPLOY_HOME=$home") name
-    for name in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG XDG_RUNTIME_DIR TMPDIR TERM COMPOSE_PARALLEL_LIMIT SERVICE_PROFILE; do
+    for name in DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG DOCKER_DEFAULT_PLATFORM XDG_RUNTIME_DIR TMPDIR TERM COMPOSE_PARALLEL_LIMIT SERVICE_PROFILE; do
         [ -z "${!name:-}" ] || variables+=("$name=${!name}")
     done
     env -i "${variables[@]}" "$@"

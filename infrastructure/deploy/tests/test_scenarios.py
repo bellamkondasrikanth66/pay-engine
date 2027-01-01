@@ -141,7 +141,7 @@ class Scenarios(unittest.TestCase):
         }
         for what, (one, arguments, reason) in attempts.items():
             with self.subTest(what):
-                done = run("docker", "run", "--rm", "--network", "none", "--memory", "384m", *arguments, one, check=False)
+                done = run("docker", "run", "--rm", "--network", "none", "--memory", "448m", *arguments, one, check=False)
                 self.assertNotEqual(done.returncode, 0, "It started")
                 self.assertRegex(done.stdout + done.stderr, reason)
 
