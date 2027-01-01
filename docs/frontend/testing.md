@@ -79,7 +79,8 @@ rules are real too: they hold large daily totals, so every run needs new demo da
 ## Pictures
 
 `npm run screenshots` renews the pictures in `docs/frontend/images` and the one on the welcome page. They show
-the data of the fake gateway.
+the data of the fake gateway. The picture on the welcome page is the complete overview in both themes. If its size
+changes, change `width` and `height` in `DashboardPreview.tsx` too.
 
 | Page | Picture |
 | ---- | ------- |

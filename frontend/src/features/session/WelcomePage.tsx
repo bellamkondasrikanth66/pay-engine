@@ -9,12 +9,10 @@ import {
   ShieldAlertIcon,
 } from 'lucide-react';
 
-import { useTheme } from '@/app/providers/theme';
 import { Notice } from '@/components/shared/Notice';
 import { Button } from '@/components/ui/button';
 
-import darkPreview from './images/dashboard-dark.jpg';
-import lightPreview from './images/dashboard-light.jpg';
+import { DashboardPreview } from './DashboardPreview';
 import { EntryHeader } from './EntryHeader';
 import { launchDemo, openDevelopmentWorkspace, type Session } from './session';
 import { describeDemoError, REPOSITORY_URL } from './text';
@@ -59,18 +57,17 @@ const ENDINGS = {
 
 export function WelcomePage({ session }: { session: Extract<Session, { kind: 'none' }> }) {
   const client = useQueryClient();
-  const { theme } = useTheme();
   const launch = useMutation({ mutationFn: () => launchDemo(client) });
 
   return (
     <>
       <EntryHeader />
-      <main id="content" className="page-width overflow-x-clip pt-10 pb-14 sm:pt-14 wide:pt-18">
+      <main id="content" className="page-width pt-10 pb-14 sm:pt-14 lg:pt-10 wide:pt-12">
         <title>PayEngine</title>
-        <div className="grid items-center gap-x-14 gap-y-10 wide:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
-          <div>
+        <div className="grid items-center gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,35fr)_minmax(0,65fr)] wide:gap-x-12">
+          <div className="@container">
             <p className="font-semibold text-brand-text">Interactive Sandbox</p>
-            <h1 className="mt-3 text-[2.5rem] leading-[1.08] font-bold tracking-[-0.045em] sm:text-[3.25rem]">
+            <h1 className="mt-3 text-[clamp(2.25rem,11.5cqi,3.25rem)] leading-[1.08] font-bold tracking-[-0.045em]">
               Explore PayEngine
             </h1>
             <p className="mt-4 max-w-lg text-lg leading-7 text-muted-foreground">
@@ -78,10 +75,14 @@ export function WelcomePage({ session }: { session: Extract<Session, { kind: 'no
               virtual money.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Button className="h-11.5 px-5.5" disabled={launch.isPending} onClick={() => launch.mutate()}>
+              <Button
+                className="h-11.5 px-4.5 @md:px-5.5"
+                disabled={launch.isPending}
+                onClick={() => launch.mutate()}
+              >
                 {launch.isPending ? 'Launching' : 'Launch Interactive Demo'}
               </Button>
-              <Button variant="outline" className="h-11.5 px-5.5" asChild>
+              <Button variant="outline" className="h-11.5 px-4.5 @md:px-5.5" asChild>
                 <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
                   View Source Code
                 </a>
@@ -116,16 +117,7 @@ export function WelcomePage({ session }: { session: Extract<Session, { kind: 'no
             )}
           </div>
 
-          {/* On wide screens, the picture runs out of the page. Only its beginning has to be readable. */}
-          <div className="animate-in overflow-hidden rounded-xl border bg-card shadow-overlay duration-500 fade-in slide-in-from-bottom-3 wide:-mr-24">
-            <img
-              src={theme === 'dark' ? darkPreview : lightPreview}
-              width={2040}
-              height={1260}
-              alt="The PayEngine dashboard with payment volume, balances, recent payments and fraud alerts"
-              className="block h-auto w-full"
-            />
-          </div>
+          <DashboardPreview />
         </div>
 
         <ul className="mt-12 grid gap-px overflow-hidden rounded-xl border bg-border shadow-card sm:grid-cols-2 wide:mt-16 wide:grid-cols-3">

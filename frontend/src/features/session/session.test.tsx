@@ -73,6 +73,25 @@ describe('the welcome page', () => {
     expect(dataRequests(gateway)).toEqual([]);
   });
 
+  it('shows the picture of the dashboard larger, until it is closed', async () => {
+    const { user } = renderApp('/', newVisitor());
+    await welcome();
+    const enlarge = screen.getByRole('button', { name: /^Enlarge the picture:\s*The PayEngine dashboard/ });
+
+    await user.click(enlarge);
+    const dialog = await screen.findByRole('dialog', { name: 'Dashboard preview' });
+    expect(within(dialog).getByRole('img', { name: /^The PayEngine dashboard/ })).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(enlarge).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Dashboard preview' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(enlarge).toHaveFocus();
+  });
+
   it('answers the address of any page of the dashboard', async () => {
     const { router, gateway } = renderApp('/payments', newVisitor());
     await welcome();
