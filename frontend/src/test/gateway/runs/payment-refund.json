@@ -1,0 +1,280 @@
+{
+  "createdAt": "2027-01-01T01:04:36.746554Z",
+  "completedAt": "2027-01-01T01:04:37.615618Z",
+  "durationMs": 869,
+  "steps": [
+    {
+      "title": "Accounts opened",
+      "detail": "Two new accounts that only this simulation uses",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:36.966164Z",
+      "recordedAt": "2027-01-01T01:04:36.966228Z"
+    },
+    {
+      "title": "Virtual balance deposited",
+      "detail": "$500.00 for the paying account",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:37.046266Z",
+      "recordedAt": "2027-01-01T01:04:37.046281Z"
+    },
+    {
+      "title": "Balances recorded: before",
+      "detail": "Paying account $500.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:37.061774Z",
+      "recordedAt": "2027-01-01T01:04:37.061925Z"
+    },
+    {
+      "title": "Payment request sent",
+      "detail": "$200.00",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:37.067859Z",
+      "recordedAt": "2027-01-01T01:04:37.195063Z"
+    },
+    {
+      "title": "Payment stored",
+      "detail": "The payment was requested.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:37.073536Z",
+      "recordedAt": "2027-01-01T01:04:37.233722Z"
+    },
+    {
+      "title": "Checks started",
+      "detail": "The accounts are being checked.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:37.087333Z",
+      "recordedAt": "2027-01-01T01:04:37.235463Z"
+    },
+    {
+      "title": "Checks passed, transfer requested",
+      "detail": "The request is being sent to the ledger.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:37.150284Z",
+      "recordedAt": "2027-01-01T01:04:37.236679Z"
+    },
+    {
+      "title": "Ledger committed the transfer",
+      "detail": "$200.00, with one debit and one credit entry",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:37.174858Z",
+      "recordedAt": "2027-01-01T01:04:37.239209Z"
+    },
+    {
+      "title": "Payment completed",
+      "detail": "The ledger confirmed transaction b7636391-cea2-4442-aa29-2a7399d028a9.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:37.186185Z",
+      "recordedAt": "2027-01-01T01:04:37.237923Z"
+    },
+    {
+      "title": "Balances recorded: after the payment",
+      "detail": "Paying account $300.00, receiving account $200.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:37.249400Z",
+      "recordedAt": "2027-01-01T01:04:37.249485Z"
+    },
+    {
+      "title": "Refund requested",
+      "detail": "In full",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:37.257123Z",
+      "recordedAt": "2027-01-01T01:04:37.432122Z"
+    },
+    {
+      "title": "Refund started",
+      "detail": "A refund was requested.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:37.263249Z",
+      "recordedAt": "2027-01-01T01:04:37.473775Z"
+    },
+    {
+      "title": "Ledger committed the reversal",
+      "detail": "$200.00, with one debit and one credit entry",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:37.325236Z",
+      "recordedAt": "2027-01-01T01:04:37.478749Z"
+    },
+    {
+      "title": "Payment refunded",
+      "detail": "Refund REF-NGCKX3KPJVZN completed. The ledger confirmed transaction 4aeb16d1-007e-4418-9979-0f686d4b43d2.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:37.401106Z",
+      "recordedAt": "2027-01-01T01:04:37.476211Z"
+    },
+    {
+      "title": "The same refund requested again",
+      "detail": "Recognized as a repetition",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:37.489468Z",
+      "recordedAt": "2027-01-01T01:04:37.499240Z"
+    },
+    {
+      "title": "Another refund requested",
+      "detail": "Refused: ALREADY_REFUNDED",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:37.531707Z",
+      "recordedAt": "2027-01-01T01:04:37.538526Z"
+    },
+    {
+      "title": "Balances recorded: after the refund",
+      "detail": "Paying account $500.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:37.588311Z",
+      "recordedAt": "2027-01-01T01:04:37.588399Z"
+    }
+  ],
+  "evidence": {
+    "source": {
+      "accountId": "593e93e7-9836-4533-94f3-48992bc90ca3",
+      "name": "Simulation Payer",
+      "accountNumber": "PE888855674822"
+    },
+    "destination": {
+      "accountId": "0d5407c3-898f-4c06-aba3-846343e84986",
+      "name": "Simulation Receiver",
+      "accountNumber": "PE953451088071"
+    },
+    "balances": [
+      {
+        "moment": "Before",
+        "source": "500.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:37.061774Z"
+      },
+      {
+        "moment": "After the payment",
+        "source": "300.00",
+        "destination": "200.00",
+        "observedAt": "2027-01-01T01:04:37.249400Z"
+      },
+      {
+        "moment": "After the refund",
+        "source": "500.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:37.588311Z"
+      }
+    ],
+    "requests": [
+      {
+        "number": 1,
+        "action": "Payment",
+        "httpStatus": 201,
+        "duplicate": false,
+        "code": null,
+        "durationMs": 127,
+        "sentAt": "2027-01-01T01:04:37.067859Z"
+      },
+      {
+        "number": 1,
+        "action": "Refund",
+        "httpStatus": 201,
+        "duplicate": false,
+        "code": null,
+        "durationMs": 174,
+        "sentAt": "2027-01-01T01:04:37.257123Z"
+      },
+      {
+        "number": 2,
+        "action": "Refund",
+        "httpStatus": 200,
+        "duplicate": true,
+        "code": null,
+        "durationMs": 9,
+        "sentAt": "2027-01-01T01:04:37.489468Z"
+      },
+      {
+        "number": 3,
+        "action": "Refund",
+        "httpStatus": 409,
+        "duplicate": false,
+        "code": "ALREADY_REFUNDED",
+        "durationMs": 6,
+        "sentAt": "2027-01-01T01:04:37.531707Z"
+      }
+    ],
+    "payments": [
+      {
+        "id": "fba8785b-3aaf-423d-a054-e92c5563cbb2",
+        "reference": "PAY-1WAHZYFMGNQ5",
+        "amount": "200.00",
+        "status": "REFUNDED",
+        "failureCode": null,
+        "ledgerTransactionId": "b7636391-cea2-4442-aa29-2a7399d028a9",
+        "createdAt": "2027-01-01T01:04:37.073536Z"
+      }
+    ],
+    "ledgerTransactions": [
+      {
+        "id": "b7636391-cea2-4442-aa29-2a7399d028a9",
+        "type": "TRANSFER",
+        "amount": "200.00",
+        "reversalOf": null,
+        "createdAt": "2027-01-01T01:04:37.174858Z"
+      },
+      {
+        "id": "4aeb16d1-007e-4418-9979-0f686d4b43d2",
+        "type": "REVERSAL",
+        "amount": "200.00",
+        "reversalOf": "b7636391-cea2-4442-aa29-2a7399d028a9",
+        "createdAt": "2027-01-01T01:04:37.325236Z"
+      }
+    ],
+    "expectations": [
+      {
+        "title": "Moved by the payment",
+        "expected": "$200.00",
+        "actual": "$200.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Status of the payment",
+        "expected": "REFUNDED",
+        "actual": "REFUNDED",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Transfers in the ledger",
+        "expected": "1",
+        "actual": "1",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Reversals in the ledger",
+        "expected": "1",
+        "actual": "1",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "The reversal refers to",
+        "expected": "The original transfer",
+        "actual": "The original transfer",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "The repeated request returned",
+        "expected": "The same refund",
+        "actual": "The same refund",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Answer to another refund",
+        "expected": "ALREADY_REFUNDED",
+        "actual": "ALREADY_REFUNDED",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the paying account",
+        "expected": "$500.00",
+        "actual": "$500.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the receiving account",
+        "expected": "$0.00",
+        "actual": "$0.00",
+        "outcome": "CONFIRMED"
+      }
+    ],
+    "notes": []
+  }
+}

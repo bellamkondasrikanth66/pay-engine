@@ -12,9 +12,9 @@ import { explain } from '../scenarios';
 import { formatDuration } from '../status';
 import { runPath } from '../useStartSimulation';
 
-type OverviewCardsProps = { simulation: Simulation; showLatest: boolean };
+type ScenarioSetupProps = { simulation: Simulation; showLatest?: boolean };
 
-export function OverviewCards({ simulation, showLatest }: OverviewCardsProps) {
+export function ScenarioSetup({ simulation, showLatest = false }: ScenarioSetupProps) {
   const { concept, services, expectedResults, initialBalance, amount, requests, payments, latestRun } =
     simulation;
   const explanation = explain(simulation.id);
@@ -42,7 +42,7 @@ export function OverviewCards({ simulation, showLatest }: OverviewCardsProps) {
         </div>
       </Card>
       <Card aria-labelledby="setup-title">
-        <CardHeader title="Setup" id="setup-title" description="Always the same, and chosen by PayEngine" />
+        <CardHeader title="Setup" id="setup-title" description="Preconfigured simulation parameters" />
         <DetailList className="border-t px-4 sm:px-6">
           {showLatest && latestRun && (
             <Detail label="Last run">

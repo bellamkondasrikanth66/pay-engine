@@ -10,10 +10,38 @@ import { fromCents, toCents } from '@/lib/money';
 
 import { NOW, uuid } from './data';
 import type { Answer, FakeRequest, FakeResponse } from './fakeGateway';
+import concurrentPayments from './runs/concurrent-payments.json' with { type: 'json' };
+import delayedNotification from './runs/delayed-notification.json' with { type: 'json' };
+import duplicatePayment from './runs/duplicate-payment.json' with { type: 'json' };
+import financialIntegrity from './runs/financial-integrity.json' with { type: 'json' };
+import fraudulentPayment from './runs/fraudulent-payment.json' with { type: 'json' };
+import highValuePayment from './runs/high-value-payment.json' with { type: 'json' };
+import insufficientBalance from './runs/insufficient-balance.json' with { type: 'json' };
+import lostResponse from './runs/lost-response.json' with { type: 'json' };
+import paymentRefund from './runs/payment-refund.json' with { type: 'json' };
+import serviceOutage from './runs/service-outage.json' with { type: 'json' };
+
+/** What the real services have answered in a test environment. Only the time is moved, see {@link move}. */
+const CAPTURED: Record<string, unknown> = {
+  'duplicate-payment': duplicatePayment,
+  'concurrent-payments': concurrentPayments,
+  'insufficient-balance': insufficientBalance,
+  'high-value-payment': highValuePayment,
+  'fraudulent-payment': fraudulentPayment,
+  'lost-response': lostResponse,
+  'service-outage': serviceOutage,
+  'delayed-notification': delayedNotification,
+  'payment-refund': paymentRefund,
+  'financial-integrity': financialIntegrity,
+};
+
+type Captured = Pick<Run, 'createdAt' | 'completedAt' | 'durationMs' | 'steps' | 'evidence'>;
 
 type Definition = Omit<Simulation, 'available' | 'unavailableReason' | 'hasRecording' | 'latestRun'>;
 
 const PAYMENT_SERVICES = ['Payment Service', 'Account Service', 'Fraud Service', 'Ledger Service'];
+
+const RECOVERY_SERVICES = ['Payment Service', 'Ledger Service'];
 
 function define(
   id: string,
@@ -24,6 +52,7 @@ function define(
   numbers: { balance: number | null; amount: number | null; requests: number; payments: number },
   expectedResults: string[],
   executionType: ExecutionType = 'LIVE',
+  services = PAYMENT_SERVICES,
 ): Definition {
   const money = (dollars: number | null) => (dollars === null ? null : `${dollars}.00`);
   return {
@@ -33,13 +62,13 @@ function define(
     category,
     concept,
     executionType,
-    services: PAYMENT_SERVICES,
+    services,
     initialBalance: money(numbers.balance),
     amount: money(numbers.amount),
     requests: numbers.requests,
     payments: numbers.payments,
     expectedResults,
-    typicalDurationMs: executionType === 'LIVE' ? 1500 : 7000,
+    typicalDurationMs: executionType === 'LIVE' ? 700 : 5300,
   };
 }
 
@@ -53,7 +82,13 @@ const DEFINITIONS: Definition[] = [
     'PAYMENT_RELIABILITY',
     'Durable idempotency',
     { ...ONE, requests: 5 },
-    ['One payment is stored', 'Exactly $100.00 moves'],
+    [
+      'Five identical requests are answered',
+      'One payment is stored',
+      'One ledger transfer is posted',
+      'Four requests are recognized as duplicates',
+      'Exactly $100.00 moves',
+    ],
   ),
   define(
     'concurrent-payments',
@@ -62,7 +97,13 @@ const DEFINITIONS: Definition[] = [
     'CONCURRENCY',
     'Row-level locking in one database transaction',
     { balance: 250, amount: 100, requests: 5, payments: 5 },
-    ['Two payments succeed', 'Three are rejected for insufficient funds'],
+    [
+      'Five different payments are attempted',
+      'Two payments succeed',
+      'Three are rejected for insufficient funds',
+      'The paying account keeps $50.00',
+      'No balance becomes negative',
+    ],
   ),
   define(
     'insufficient-balance',
@@ -71,7 +112,12 @@ const DEFINITIONS: Definition[] = [
     'PAYMENT_RELIABILITY',
     'Atomic validation in the ledger',
     { balance: 100, amount: 500, requests: 1, payments: 1 },
-    ['The ledger refuses it for insufficient funds', 'Both balances stay the same'],
+    [
+      'The payment passes the account and fraud checks',
+      'The ledger refuses it for insufficient funds',
+      'No transfer is posted',
+      'Both balances stay the same',
+    ],
   ),
   define(
     'high-value-payment',
@@ -80,7 +126,12 @@ const DEFINITIONS: Definition[] = [
     'FRAUD_DETECTION',
     'Risk-based screening',
     { balance: 8000, amount: 6000, requests: 1, payments: 1 },
-    ['The payment is held, and not rejected'],
+    [
+      'The fraud rules ask for a review',
+      'The payment is held, and not rejected',
+      'No transfer is posted',
+      'Both balances stay the same',
+    ],
   ),
   define(
     'fraudulent-payment',
@@ -89,7 +140,12 @@ const DEFINITIONS: Definition[] = [
     'FRAUD_DETECTION',
     'Rule-based fraud prevention',
     { balance: 12_000, amount: 10_000, requests: 1, payments: 1 },
-    ['The fraud rules decline the payment'],
+    [
+      'The account has enough money',
+      'The fraud rules decline the payment',
+      'The ledger never receives a request',
+      'Both balances stay the same',
+    ],
   ),
   define(
     'lost-response',
@@ -98,8 +154,14 @@ const DEFINITIONS: Definition[] = [
     'FAILURE_RECOVERY',
     'Recovery of ambiguous outcomes',
     ONE,
-    ['Recovery finds the transfer by its reference', 'The ledger has exactly one transfer'],
+    [
+      'The payment waits for proof, and is not repeated blindly',
+      'Recovery finds the transfer by its reference',
+      'The payment is completed',
+      'The ledger has exactly one transfer',
+    ],
     'CONTROLLED_FAILURE',
+    RECOVERY_SERVICES,
   ),
   define(
     'service-outage',
@@ -108,8 +170,14 @@ const DEFINITIONS: Definition[] = [
     'FAILURE_RECOVERY',
     'Retry with backoff and durable state',
     ONE,
-    ['A retry is stored and scheduled', 'The ledger has exactly one transfer'],
+    [
+      'The payment is not called completed during the outage',
+      'A retry is stored and scheduled',
+      'The retry completes the payment',
+      'The ledger has exactly one transfer',
+    ],
     'CONTROLLED_FAILURE',
+    RECOVERY_SERVICES,
   ),
   define(
     'delayed-notification',
@@ -118,8 +186,14 @@ const DEFINITIONS: Definition[] = [
     'FAILURE_RECOVERY',
     'Transactional outbox and eventual consistency',
     ONE,
-    ['The event is published later'],
+    [
+      'The payment completes without waiting',
+      'The event is stored together with the payment',
+      'The event is published later',
+      'Each account gets exactly one notification',
+    ],
     'CONTROLLED_FAILURE',
+    ['Payment Service', 'Ledger Service', 'Kafka', 'Notification Service'],
   ),
   define(
     'payment-refund',
@@ -128,7 +202,13 @@ const DEFINITIONS: Definition[] = [
     'PAYMENT_RELIABILITY',
     'Compensating transactions',
     { balance: 500, amount: 200, requests: 4, payments: 1 },
-    ['The refund posts one compensating reversal', 'Both balances are restored'],
+    [
+      'The payment moves $200.00',
+      'The refund posts one compensating reversal',
+      'The original transfer stays in the ledger',
+      'A repeated refund has no second effect',
+      'Both balances are restored',
+    ],
   ),
   define(
     'financial-integrity',
@@ -137,17 +217,17 @@ const DEFINITIONS: Definition[] = [
     'FINANCIAL_INTEGRITY',
     'Double-entry accounting and reconciliation',
     { balance: null, amount: null, requests: 0, payments: 0 },
-    ['Debits equal credits', 'No customer balance is negative'],
+    [
+      'Debits equal credits',
+      'Every balance matches its ledger entries',
+      'No customer balance is negative',
+      'Every completed payment and refund has its posting',
+      'Held and rejected payments have none',
+    ],
+    'LIVE',
+    ['Ledger Service', 'Payment Service', 'Reconciliation Service'],
   ),
 ];
-
-/** How many payments go through, and how the others end. */
-const ENDINGS: Record<string, { completed: number; status: string; code: string | null }> = {
-  'concurrent-payments': { completed: 2, status: 'REJECTED', code: 'INSUFFICIENT_FUNDS' },
-  'insufficient-balance': { completed: 0, status: 'REJECTED', code: 'INSUFFICIENT_FUNDS' },
-  'high-value-payment': { completed: 0, status: 'FRAUD_REVIEW', code: 'FRAUD_REVIEW_REQUIRED' },
-  'fraudulent-payment': { completed: 0, status: 'REJECTED', code: 'PAYMENT_DECLINED' },
-};
 
 const EMPTY: Evidence = {
   source: null,
@@ -159,8 +239,6 @@ const EMPTY: Evidence = {
   expectations: [],
   notes: [],
 };
-
-const at = (milliseconds: number) => new Date(NOW.getTime() + milliseconds).toISOString();
 
 type StoredRun = { run: Run; key: string | null };
 
@@ -267,7 +345,7 @@ export class FakeSimulations {
       status: 'CREATED',
       waitingFor: null,
       correlationId: id,
-      createdAt: at(0),
+      createdAt: NOW.toISOString(),
       completedAt: null,
       durationMs: null,
       problem: null,
@@ -283,13 +361,21 @@ export class FakeSimulations {
     const final = ['PASSED', 'FAILED', 'INCONCLUSIVE'].includes(status);
     run.status = status;
     run.waitingFor = status === 'PENDING_RECOVERY' ? 'the payment service to finish the payment' : null;
-    run.evidence = observe(definition, final ? status : null);
-    run.steps = narrate(definition, run.evidence, final);
+    const captured = move(CAPTURED[run.scenarioId] as Captured, run.createdAt);
+    const known = final && status !== 'INCONCLUSIVE' ? captured : cut(captured, status);
+    run.steps = known.steps;
+    run.evidence = status === 'FAILED' ? contradict(known.evidence, definition.amount) : known.evidence;
     if (final) {
-      run.durationMs = definition.typicalDurationMs - 88;
-      run.completedAt = at(run.durationMs);
+      run.durationMs = captured.durationMs;
+      run.completedAt = captured.completedAt;
     }
     if (status === 'INCONCLUSIVE') {
+      const expectations = captured.evidence.expectations.map((expectation) => ({
+        ...expectation,
+        actual: 'Not verified',
+        outcome: 'NOT_VERIFIED' as const,
+      }));
+      run.evidence = { ...run.evidence, expectations };
       run.problem = {
         code: 'TIMED_OUT',
         message:
@@ -299,138 +385,84 @@ export class FakeSimulations {
   }
 }
 
-/** The evidence of a run, which is only complete if the run has ended. */
-function observe(definition: Definition, result: string | null): Evidence {
-  const { id, initialBalance, amount, requests, payments: count } = definition;
-  const expectation = (title: string, expected: string, actual = expected) => ({
-    title,
-    expected,
-    actual: result === 'INCONCLUSIVE' ? 'Not verified' : actual,
-    outcome:
-      result === 'INCONCLUSIVE'
-        ? ('NOT_VERIFIED' as const)
-        : expected === actual
-          ? ('CONFIRMED' as const)
-          : ('CONTRADICTED' as const),
-  });
-  if (initialBalance === null || amount === null) {
-    const scope = ['Your workspace', 'Your simulations'];
-    return {
-      ...EMPTY,
-      expectations: result
-        ? scope.flatMap((name) => [
-            expectation(`${name}: negative customer balances`, '0', result === 'FAILED' ? '1' : '0'),
-            expectation(`${name}: postings without a payment or refund`, '0'),
-          ])
-        : [],
-      notes: result ? ['Your workspace: 12 payments and 18 ledger transactions were examined.'] : [],
-    };
-  }
-
-  const ending = ENDINGS[id] ?? { completed: 1, status: 'COMPLETED', code: null };
-  const refunded = id === 'payment-refund';
-  const moved = toCents(amount) * BigInt(ending.completed) * (result === 'FAILED' ? 2n : 1n);
-  const balances = (moment: string, cents: bigint, after: number) => ({
-    moment,
-    source: fromCents(toCents(initialBalance) - cents),
-    destination: fromCents(cents),
-    observedAt: at(after),
-  });
-  const payments = Array.from({ length: count }, (_, index) => {
-    const completed = index < ending.completed;
-    return {
-      id: uuid(21, index + 1),
-      reference: `PAY-SIMULATION${index + 1}`,
-      amount,
-      status: completed ? (refunded && result ? 'REFUNDED' : 'COMPLETED') : ending.status,
-      failureCode: completed ? null : ending.code,
-      ledgerTransactionId: completed ? uuid(22, index + 1) : null,
-      createdAt: at(420 + index),
-    };
-  });
-  const transfers = payments.flatMap(({ ledgerTransactionId }, index) =>
-    ledgerTransactionId === null
-      ? []
-      : [{ id: ledgerTransactionId, type: 'TRANSFER', amount, reversalOf: null, createdAt: at(510 + index) }],
+/** As if the captured run had started at another time. All distances between its times stay the same. */
+function move(captured: Captured, start: string): Captured {
+  const distance = Date.parse(start) - Date.parse(captured.createdAt);
+  const text = JSON.stringify(captured).replace(/"\d{4}-\d\d-\d\dT[^"]+Z"/g, (time) =>
+    JSON.stringify(new Date(Date.parse(JSON.parse(time) as string) + distance).toISOString()),
   );
-  const reversal = { id: uuid(23, 1), type: 'REVERSAL', amount, reversalOf: uuid(22, 1), createdAt: at(700) };
-  const before = balances('Before', 0n, 300);
+  return JSON.parse(text) as Captured;
+}
+
+/** The last step that is known while a run waits, and what the payment service says about the payment. */
+const WAITING: Record<string, string> = {
+  'Outcome unknown, payment waits for proof': 'PENDING_CONFIRMATION',
+  'Retry scheduled': 'RETRY_SCHEDULED',
+  'Notifications checked': 'COMPLETED',
+};
+
+/** What is known about a run that has not ended. The ledger is only read at the end. */
+function cut({ steps, evidence, ...times }: Captured, status: string): Captured {
+  const waits = ['PENDING_RECOVERY', 'INCONCLUSIVE'].includes(status);
+  const waiting = waits ? steps.findIndex(({ title }) => title in WAITING) : -1;
+  const sent = steps.findIndex(({ title }) => /payment requests? sent|^Scope fixed/i.test(title));
+  const known =
+    status === 'CREATED' || status === 'PREPARING' ? [] : steps.slice(0, Math.max(waiting, sent) + 1);
+  const last = known.at(-1);
+  const isKnown = (title: string) => known.some((step) => step.title === title);
   return {
-    source: { accountId: uuid(24, 1), name: 'Simulation Payer', accountNumber: 'PE102866482996' },
-    destination: { accountId: uuid(24, 2), name: 'Simulation Receiver', accountNumber: 'PE590187398543' },
-    balances: !result
-      ? [before]
-      : refunded
-        ? [before, balances('After the payment', moved, 600), balances('After the refund', 0n, 900)]
-        : [before, balances('After', moved, 900)],
-    requests: Array.from({ length: requests }, (_, index) => {
-      const duplicate = count === 1 && index > 0;
-      return {
-        number: index + 1,
-        action: refunded && index > 0 ? 'Refund' : 'Payment',
-        httpStatus: duplicate ? 200 : ending.completed > index ? 201 : 422,
-        duplicate,
-        code: ending.completed > index || duplicate ? null : ending.code,
-        durationMs: 84 + index * 11,
-        sentAt: at(400),
-      };
-    }),
-    payments,
-    ledgerTransactions: !result ? [] : refunded ? [...transfers, reversal] : transfers,
-    expectations: result
-      ? [
-          expectation('Payments stored', String(count)),
-          expectation(
-            'Transfers in the ledger',
-            String(ending.completed),
-            String(result === 'FAILED' ? ending.completed + 1 : ending.completed),
-          ),
-        ]
-      : [],
-    notes: [],
+    ...times,
+    steps: known,
+    evidence: {
+      ...EMPTY,
+      source: last ? evidence.source : null,
+      destination: last ? evidence.destination : null,
+      balances: evidence.balances.filter(({ moment }) =>
+        isKnown(`Balances recorded: ${moment.toLowerCase()}`),
+      ),
+      requests: waiting < 0 ? [] : evidence.requests,
+      payments:
+        waiting < 0 || !last
+          ? []
+          : evidence.payments.map((payment) => {
+              const now = WAITING[last.title] ?? payment.status;
+              const transaction = now === 'COMPLETED' ? payment.ledgerTransactionId : null;
+              return { ...payment, status: now, ledgerTransactionId: transaction };
+            }),
+    },
   };
 }
 
-function narrate(definition: Definition, evidence: Evidence, final: boolean): Run['steps'] {
-  const step = (title: string, detail: string, source: string, time: number) => ({
-    title,
-    detail,
-    source,
-    occurredAt: at(time),
-    recordedAt: at(time + 20),
-  });
-  if (definition.amount === null) {
-    return final ? [step('Your workspace: records compared', '18 transactions', 'Ledger Service', 500)] : [];
+/** Evidence of a mistake that PayEngine must never make: the money has moved once more than it should. */
+function contradict(evidence: Evidence, amount: string | null): Evidence {
+  const wrong =
+    amount === null ? 0 : evidence.expectations.findIndex(({ title }) => /^Transfers/.test(title));
+  const expectations = evidence.expectations.map((expectation, index) =>
+    index === wrong
+      ? {
+          ...expectation,
+          actual: String(Number(expectation.expected) + 1),
+          outcome: 'CONTRADICTED' as const,
+        }
+      : expectation,
+  );
+  if (amount === null) {
+    return { ...evidence, expectations };
   }
-  const steps = [
-    step('Accounts opened', 'Two new accounts that only this simulation uses', 'Simulation Lab', 140),
-    step('Balances recorded: before', 'From the ledger', 'Ledger Service', 300),
-    step('Payment request sent', `$${definition.amount}`, 'Simulation Lab', 400),
-  ];
-  if (definition.executionType === 'CONTROLLED_FAILURE') {
-    steps.push(
-      step(
-        'Outcome unknown, payment waits for proof',
-        'The simulated loss of an answer',
-        'Payment Service',
-        520,
-      ),
-    );
-  }
-  if (final) {
-    steps.push(
-      ...evidence.ledgerTransactions.map(({ type }, index) =>
-        step(
-          type === 'TRANSFER' ? 'Ledger committed the transfer' : 'Ledger committed the reversal',
-          'With one debit and one credit entry',
-          'Ledger Service',
-          600 + index,
-        ),
-      ),
-      step('Balances recorded: after', 'From the ledger', 'Ledger Service', 900),
-    );
-  }
-  return steps;
+  const move = (balance: string, cents: bigint) => fromCents(toCents(balance) + cents);
+  const balances = evidence.balances.map((balance, index) =>
+    index === 0
+      ? balance
+      : {
+          ...balance,
+          source: move(balance.source, -toCents(amount)),
+          destination: move(balance.destination, toCents(amount)),
+        },
+  );
+  const createdAt = evidence.balances.at(-1)?.observedAt ?? NOW.toISOString();
+  const second = { id: uuid(22, 99), type: 'TRANSFER', amount, reversalOf: null, createdAt };
+  const ledgerTransactions = [...evidence.ledgerTransactions, second];
+  return { ...evidence, expectations, balances, ledgerTransactions };
 }
 
 function record(run: Run): Recording {

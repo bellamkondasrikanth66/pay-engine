@@ -48,6 +48,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await check(page, 'outcome');
 
     await open(page, PAGES.simulationRun);
+    await page.getByRole('tab', { name: 'Execution Details' }).click();
     await page.getByRole('heading', { name: 'Technical details' }).click();
     await check(page, 'technical details');
     await page.getByRole('button', { name: /^Run/ }).click();

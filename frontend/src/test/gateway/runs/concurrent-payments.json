@@ -1,0 +1,272 @@
+{
+  "createdAt": "2027-01-01T01:03:59.060Z",
+  "completedAt": "2027-01-01T01:04:01.168625Z",
+  "durationMs": 2108,
+  "steps": [
+    {
+      "title": "Accounts opened",
+      "detail": "Two new accounts that only this simulation uses",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:03:59.298882Z",
+      "recordedAt": "2027-01-01T01:03:59.299374Z"
+    },
+    {
+      "title": "Virtual balance deposited",
+      "detail": "$250.00 for the paying account",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:03:59.480087Z",
+      "recordedAt": "2027-01-01T01:03:59.480100Z"
+    },
+    {
+      "title": "Balances recorded: before",
+      "detail": "Paying account $250.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:03:59.496668Z",
+      "recordedAt": "2027-01-01T01:03:59.496783Z"
+    },
+    {
+      "title": "5 payment requests sent together",
+      "detail": "$100.00 each",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:03:59.504750Z",
+      "recordedAt": "2027-01-01T01:04:00.842018Z"
+    },
+    {
+      "title": "Ledger committed the transfer",
+      "detail": "$100.00, with one debit and one credit entry",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:00.182850Z",
+      "recordedAt": "2027-01-01T01:04:01.121857Z"
+    },
+    {
+      "title": "Ledger committed the transfer",
+      "detail": "$100.00, with one debit and one credit entry",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:00.227038Z",
+      "recordedAt": "2027-01-01T01:04:01.124461Z"
+    },
+    {
+      "title": "Payment completed: PAY-8FKT3ZXFJXD8",
+      "detail": "The ledger confirmed transaction de17319b-aeb3-45a6-a733-be99a4f4a88e.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:00.303761Z",
+      "recordedAt": "2027-01-01T01:04:01.079802Z"
+    },
+    {
+      "title": "Payment completed: PAY-VH920744R72E",
+      "detail": "The ledger confirmed transaction a32bd739-4623-4886-92ed-961595092949.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:00.349620Z",
+      "recordedAt": "2027-01-01T01:04:01.067806Z"
+    },
+    {
+      "title": "Payment rejected: PAY-0SYN3YTNEK7B",
+      "detail": "INSUFFICIENT_FUNDS",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:00.735466Z",
+      "recordedAt": "2027-01-01T01:04:01.045637Z"
+    },
+    {
+      "title": "Payment rejected: PAY-EH7SA8TND4XW",
+      "detail": "INSUFFICIENT_FUNDS",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:00.737732Z",
+      "recordedAt": "2027-01-01T01:04:01.022452Z"
+    },
+    {
+      "title": "Payment rejected: PAY-1GQEA19PNHJN",
+      "detail": "INSUFFICIENT_FUNDS",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:00.825670Z",
+      "recordedAt": "2027-01-01T01:04:00.999459Z"
+    },
+    {
+      "title": "Balances recorded: after",
+      "detail": "Paying account $50.00, receiving account $200.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:01.101186Z",
+      "recordedAt": "2027-01-01T01:04:01.101286Z"
+    }
+  ],
+  "evidence": {
+    "source": {
+      "accountId": "2d35fd3a-c768-4b17-93ee-bae6c798ed2d",
+      "name": "Simulation Payer",
+      "accountNumber": "PE962187254676"
+    },
+    "destination": {
+      "accountId": "70494928-0911-4a47-aeab-0c6323d51395",
+      "name": "Simulation Receiver",
+      "accountNumber": "PE963088517806"
+    },
+    "balances": [
+      {
+        "moment": "Before",
+        "source": "250.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:03:59.496668Z"
+      },
+      {
+        "moment": "After",
+        "source": "50.00",
+        "destination": "200.00",
+        "observedAt": "2027-01-01T01:04:01.101186Z"
+      }
+    ],
+    "requests": [
+      {
+        "number": 1,
+        "action": "Payment",
+        "httpStatus": 422,
+        "duplicate": false,
+        "code": "INSUFFICIENT_FUNDS",
+        "durationMs": 1336,
+        "sentAt": "2027-01-01T01:03:59.504750Z"
+      },
+      {
+        "number": 2,
+        "action": "Payment",
+        "httpStatus": 422,
+        "duplicate": false,
+        "code": "INSUFFICIENT_FUNDS",
+        "durationMs": 1267,
+        "sentAt": "2027-01-01T01:03:59.504750Z"
+      },
+      {
+        "number": 3,
+        "action": "Payment",
+        "httpStatus": 422,
+        "duplicate": false,
+        "code": "INSUFFICIENT_FUNDS",
+        "durationMs": 1267,
+        "sentAt": "2027-01-01T01:03:59.504915Z"
+      },
+      {
+        "number": 4,
+        "action": "Payment",
+        "httpStatus": 201,
+        "duplicate": false,
+        "code": null,
+        "durationMs": 1256,
+        "sentAt": "2027-01-01T01:03:59.504750Z"
+      },
+      {
+        "number": 5,
+        "action": "Payment",
+        "httpStatus": 201,
+        "duplicate": false,
+        "code": null,
+        "durationMs": 1238,
+        "sentAt": "2027-01-01T01:03:59.504750Z"
+      }
+    ],
+    "payments": [
+      {
+        "id": "56874eff-627c-4b4f-88a8-848695bc2496",
+        "reference": "PAY-1GQEA19PNHJN",
+        "amount": "100.00",
+        "status": "REJECTED",
+        "failureCode": "INSUFFICIENT_FUNDS",
+        "ledgerTransactionId": null,
+        "createdAt": "2027-01-01T01:03:59.534743Z"
+      },
+      {
+        "id": "1f02c722-5c91-4dc0-8afc-0c506eb0c5c6",
+        "reference": "PAY-EH7SA8TND4XW",
+        "amount": "100.00",
+        "status": "REJECTED",
+        "failureCode": "INSUFFICIENT_FUNDS",
+        "ledgerTransactionId": null,
+        "createdAt": "2027-01-01T01:03:59.530131Z"
+      },
+      {
+        "id": "da08d982-3294-485a-b9ee-28ce82bc22ce",
+        "reference": "PAY-0SYN3YTNEK7B",
+        "amount": "100.00",
+        "status": "REJECTED",
+        "failureCode": "INSUFFICIENT_FUNDS",
+        "ledgerTransactionId": null,
+        "createdAt": "2027-01-01T01:03:59.535187Z"
+      },
+      {
+        "id": "873e7112-25bf-4c1e-9774-5a7b37da3f47",
+        "reference": "PAY-VH920744R72E",
+        "amount": "100.00",
+        "status": "COMPLETED",
+        "failureCode": null,
+        "ledgerTransactionId": "a32bd739-4623-4886-92ed-961595092949",
+        "createdAt": "2027-01-01T01:03:59.527359Z"
+      },
+      {
+        "id": "14bacf31-1f64-45e8-9a09-97b0227fad28",
+        "reference": "PAY-8FKT3ZXFJXD8",
+        "amount": "100.00",
+        "status": "COMPLETED",
+        "failureCode": null,
+        "ledgerTransactionId": "de17319b-aeb3-45a6-a733-be99a4f4a88e",
+        "createdAt": "2027-01-01T01:03:59.525634Z"
+      }
+    ],
+    "ledgerTransactions": [
+      {
+        "id": "de17319b-aeb3-45a6-a733-be99a4f4a88e",
+        "type": "TRANSFER",
+        "amount": "100.00",
+        "reversalOf": null,
+        "createdAt": "2027-01-01T01:04:00.182850Z"
+      },
+      {
+        "id": "a32bd739-4623-4886-92ed-961595092949",
+        "type": "TRANSFER",
+        "amount": "100.00",
+        "reversalOf": null,
+        "createdAt": "2027-01-01T01:04:00.227038Z"
+      }
+    ],
+    "expectations": [
+      {
+        "title": "Payments stored",
+        "expected": "5",
+        "actual": "5",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Payments completed",
+        "expected": "2",
+        "actual": "2",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Rejected for insufficient funds",
+        "expected": "3",
+        "actual": "3",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Transfers in the ledger",
+        "expected": "2",
+        "actual": "2",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the paying account",
+        "expected": "$50.00",
+        "actual": "$50.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the receiving account",
+        "expected": "$200.00",
+        "actual": "$200.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Negative balances found by the ledger",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      }
+    ],
+    "notes": []
+  }
+}

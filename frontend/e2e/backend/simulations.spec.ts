@@ -68,6 +68,7 @@ test('two visitors simulate at the same time, and a reset leaves nothing behind'
   await test.step('the other visitor gets through a failure', async () => {
     await start(second.page, 'lost-response');
     await seesResult(second.page);
+    await second.page.getByRole('tab', { name: 'Execution Details' }).click();
     await expect(second.page.getByText('Ledger committed the transfer')).toBeVisible();
     expect(await second.settled()).toBe(before[1]);
   });

@@ -36,6 +36,9 @@ test('a simulation can be run with the keyboard alone', async ({ page, gateway }
   await expect(page.getByRole('heading', { name: 'Result', exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('heading', { name: 'Result', exact: true })).toBeFocused();
 
+  await page.getByRole('tab', { name: 'Overview' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Execution Details' })).toBeFocused();
   const details = page.getByRole('region', { name: 'Technical details' });
   await details.locator('summary').focus();
   await page.keyboard.press('Enter');

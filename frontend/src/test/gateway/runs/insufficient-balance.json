@@ -1,0 +1,158 @@
+{
+  "createdAt": "2027-01-01T01:04:01.325636Z",
+  "completedAt": "2027-01-01T01:04:02.434820Z",
+  "durationMs": 1109,
+  "steps": [
+    {
+      "title": "Accounts opened",
+      "detail": "Two new accounts that only this simulation uses",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:01.792360Z",
+      "recordedAt": "2027-01-01T01:04:01.792473Z"
+    },
+    {
+      "title": "Virtual balance deposited",
+      "detail": "$100.00 for the paying account",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:01.899949Z",
+      "recordedAt": "2027-01-01T01:04:01.899963Z"
+    },
+    {
+      "title": "Balances recorded: before",
+      "detail": "Paying account $100.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:01.919192Z",
+      "recordedAt": "2027-01-01T01:04:01.919289Z"
+    },
+    {
+      "title": "Payment request sent",
+      "detail": "$500.00",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:01.925386Z",
+      "recordedAt": "2027-01-01T01:04:02.334887Z"
+    },
+    {
+      "title": "Payment stored",
+      "detail": "The payment was requested.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:01.941211Z",
+      "recordedAt": "2027-01-01T01:04:02.373518Z"
+    },
+    {
+      "title": "Checks started",
+      "detail": "The accounts are being checked.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:01.959279Z",
+      "recordedAt": "2027-01-01T01:04:02.377186Z"
+    },
+    {
+      "title": "Checks passed, transfer requested",
+      "detail": "The request is being sent to the ledger.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:02.110346Z",
+      "recordedAt": "2027-01-01T01:04:02.380308Z"
+    },
+    {
+      "title": "Payment rejected",
+      "detail": "The account does not have enough funds for this operation.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:02.316242Z",
+      "recordedAt": "2027-01-01T01:04:02.382894Z"
+    },
+    {
+      "title": "Balances recorded: after",
+      "detail": "Paying account $100.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:02.404484Z",
+      "recordedAt": "2027-01-01T01:04:02.404607Z"
+    }
+  ],
+  "evidence": {
+    "source": {
+      "accountId": "7d86639d-4ab3-4573-ac62-6457109dbe58",
+      "name": "Simulation Payer",
+      "accountNumber": "PE125582490249"
+    },
+    "destination": {
+      "accountId": "cd66b20d-e5f3-4b83-8b44-7fdcd0aa0f46",
+      "name": "Simulation Receiver",
+      "accountNumber": "PE734704663734"
+    },
+    "balances": [
+      {
+        "moment": "Before",
+        "source": "100.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:01.919192Z"
+      },
+      {
+        "moment": "After",
+        "source": "100.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:02.404484Z"
+      }
+    ],
+    "requests": [
+      {
+        "number": 1,
+        "action": "Payment",
+        "httpStatus": 422,
+        "duplicate": false,
+        "code": "INSUFFICIENT_FUNDS",
+        "durationMs": 409,
+        "sentAt": "2027-01-01T01:04:01.925386Z"
+      }
+    ],
+    "payments": [
+      {
+        "id": "32923e58-2354-4768-a34d-43a5d3b1a1f2",
+        "reference": "PAY-5M07C78VCMBY",
+        "amount": "500.00",
+        "status": "REJECTED",
+        "failureCode": "INSUFFICIENT_FUNDS",
+        "ledgerTransactionId": null,
+        "createdAt": "2027-01-01T01:04:01.941211Z"
+      }
+    ],
+    "ledgerTransactions": [],
+    "expectations": [
+      {
+        "title": "Account and fraud checks",
+        "expected": "Passed",
+        "actual": "Passed",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Status of the payment",
+        "expected": "REJECTED",
+        "actual": "REJECTED",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Reason",
+        "expected": "INSUFFICIENT_FUNDS",
+        "actual": "INSUFFICIENT_FUNDS",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Transfers in the ledger",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the paying account",
+        "expected": "$100.00",
+        "actual": "$100.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the receiving account",
+        "expected": "$0.00",
+        "actual": "$0.00",
+        "outcome": "CONFIRMED"
+      }
+    ],
+    "notes": []
+  }
+}

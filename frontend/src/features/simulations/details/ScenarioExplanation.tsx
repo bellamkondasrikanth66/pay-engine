@@ -3,14 +3,21 @@ import { ExternalLinkIcon } from 'lucide-react';
 import { Card, CardHeader } from '@/components/shared/Card';
 import { REPOSITORY_URL } from '@/features/session/text';
 
-import { explain } from '../scenarios';
+import type { Simulation } from '../api';
+import { explain, type Explanation as ExplanationTexts } from '../scenarios';
+import { ScenarioSetup } from './ScenarioSetup';
 
-export function ExplanationCard({ scenario }: { scenario: string }) {
-  const explanation = explain(scenario);
-  if (!explanation) {
-    return null;
-  }
-  const { why, how, pattern, without, documents } = explanation;
+export function ScenarioExplanation({ simulation }: { simulation: Simulation }) {
+  const explanation = explain(simulation.id);
+  return (
+    <>
+      <ScenarioSetup simulation={simulation} />
+      {explanation && <Explanation {...explanation} />}
+    </>
+  );
+}
+
+function Explanation({ why, how, pattern, without, documents }: ExplanationTexts) {
   return (
     <Card aria-labelledby="explanation-title">
       <CardHeader title="How it works" id="explanation-title" />

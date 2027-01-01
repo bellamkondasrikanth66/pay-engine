@@ -1,0 +1,228 @@
+{
+  "createdAt": "2027-01-01T01:03:57.564115Z",
+  "completedAt": "2027-01-01T01:03:58.314518Z",
+  "durationMs": 750,
+  "steps": [
+    {
+      "title": "Accounts opened",
+      "detail": "Two new accounts that only this simulation uses",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:03:57.792847Z",
+      "recordedAt": "2027-01-01T01:03:57.794700Z"
+    },
+    {
+      "title": "Virtual balance deposited",
+      "detail": "$500.00 for the paying account",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:03:57.953966Z",
+      "recordedAt": "2027-01-01T01:03:57.954025Z"
+    },
+    {
+      "title": "Balances recorded: before",
+      "detail": "Paying account $500.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:03:57.971691Z",
+      "recordedAt": "2027-01-01T01:03:57.972542Z"
+    },
+    {
+      "title": "5 payment requests sent together",
+      "detail": "$100.00 each",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:03:57.989109Z",
+      "recordedAt": "2027-01-01T01:03:58.173809Z"
+    },
+    {
+      "title": "Duplicate requests recognized",
+      "detail": "4 of 5 requests got the payment that existed already",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:03:57.989109Z",
+      "recordedAt": "2027-01-01T01:03:58.293880Z"
+    },
+    {
+      "title": "Payment stored",
+      "detail": "The payment was requested.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:03:58.010107Z",
+      "recordedAt": "2027-01-01T01:03:58.237363Z"
+    },
+    {
+      "title": "Checks started",
+      "detail": "The accounts are being checked.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:03:58.053582Z",
+      "recordedAt": "2027-01-01T01:03:58.243419Z"
+    },
+    {
+      "title": "Checks passed, transfer requested",
+      "detail": "The request is being sent to the ledger.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:03:58.116777Z",
+      "recordedAt": "2027-01-01T01:03:58.246337Z"
+    },
+    {
+      "title": "Ledger committed the transfer",
+      "detail": "$100.00, with one debit and one credit entry",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:03:58.145873Z",
+      "recordedAt": "2027-01-01T01:03:58.251530Z"
+    },
+    {
+      "title": "Payment completed",
+      "detail": "The ledger confirmed transaction 59077177-98e4-49a9-a5e0-2a20981063f7.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:03:58.163274Z",
+      "recordedAt": "2027-01-01T01:03:58.248928Z"
+    },
+    {
+      "title": "Balances recorded: after",
+      "detail": "Paying account $400.00, receiving account $100.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:03:58.270663Z",
+      "recordedAt": "2027-01-01T01:03:58.270782Z"
+    }
+  ],
+  "evidence": {
+    "source": {
+      "accountId": "ed497565-7d79-4049-b676-c1c7812dae55",
+      "name": "Simulation Payer",
+      "accountNumber": "PE037596647152"
+    },
+    "destination": {
+      "accountId": "b8741733-3149-4a87-81bf-f4fb2d1fe8af",
+      "name": "Simulation Receiver",
+      "accountNumber": "PE884094332251"
+    },
+    "balances": [
+      {
+        "moment": "Before",
+        "source": "500.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:03:57.971691Z"
+      },
+      {
+        "moment": "After",
+        "source": "400.00",
+        "destination": "100.00",
+        "observedAt": "2027-01-01T01:03:58.270663Z"
+      }
+    ],
+    "requests": [
+      {
+        "number": 1,
+        "action": "Payment",
+        "httpStatus": 202,
+        "duplicate": true,
+        "code": null,
+        "durationMs": 69,
+        "sentAt": "2027-01-01T01:03:57.989126Z"
+      },
+      {
+        "number": 2,
+        "action": "Payment",
+        "httpStatus": 201,
+        "duplicate": false,
+        "code": null,
+        "durationMs": 183,
+        "sentAt": "2027-01-01T01:03:57.989113Z"
+      },
+      {
+        "number": 3,
+        "action": "Payment",
+        "httpStatus": 202,
+        "duplicate": true,
+        "code": null,
+        "durationMs": 68,
+        "sentAt": "2027-01-01T01:03:57.989134Z"
+      },
+      {
+        "number": 4,
+        "action": "Payment",
+        "httpStatus": 202,
+        "duplicate": true,
+        "code": null,
+        "durationMs": 73,
+        "sentAt": "2027-01-01T01:03:57.989111Z"
+      },
+      {
+        "number": 5,
+        "action": "Payment",
+        "httpStatus": 202,
+        "duplicate": true,
+        "code": null,
+        "durationMs": 76,
+        "sentAt": "2027-01-01T01:03:57.989109Z"
+      }
+    ],
+    "payments": [
+      {
+        "id": "e6768d5f-cdde-4e3e-bc96-ad4eead3b327",
+        "reference": "PAY-MQAN814K5Z7Z",
+        "amount": "100.00",
+        "status": "COMPLETED",
+        "failureCode": null,
+        "ledgerTransactionId": "59077177-98e4-49a9-a5e0-2a20981063f7",
+        "createdAt": "2027-01-01T01:03:58.010107Z"
+      }
+    ],
+    "ledgerTransactions": [
+      {
+        "id": "59077177-98e4-49a9-a5e0-2a20981063f7",
+        "type": "TRANSFER",
+        "amount": "100.00",
+        "reversalOf": null,
+        "createdAt": "2027-01-01T01:03:58.145873Z"
+      }
+    ],
+    "expectations": [
+      {
+        "title": "Requests answered",
+        "expected": "5",
+        "actual": "5",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Requests recognized as duplicates",
+        "expected": "At least 4",
+        "actual": "4",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Payment named by all answers",
+        "expected": "The same one",
+        "actual": "1 payment(s)",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Payments stored",
+        "expected": "1",
+        "actual": "1",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Status of the payment",
+        "expected": "COMPLETED",
+        "actual": "COMPLETED",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Transfers in the ledger",
+        "expected": "1",
+        "actual": "1",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Taken from the paying account",
+        "expected": "$100.00",
+        "actual": "$100.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Added to the receiving account",
+        "expected": "$100.00",
+        "actual": "$100.00",
+        "outcome": "CONFIRMED"
+      }
+    ],
+    "notes": []
+  }
+}

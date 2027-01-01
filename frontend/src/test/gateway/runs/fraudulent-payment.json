@@ -1,0 +1,164 @@
+{
+  "createdAt": "2027-01-01T01:04:10.506559Z",
+  "completedAt": "2027-01-01T01:04:11.658512Z",
+  "durationMs": 1151,
+  "steps": [
+    {
+      "title": "Accounts opened",
+      "detail": "Two new accounts that only this simulation uses",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:11.056243Z",
+      "recordedAt": "2027-01-01T01:04:11.056310Z"
+    },
+    {
+      "title": "Virtual balance deposited",
+      "detail": "$12,000.00 for the paying account",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:11.346268Z",
+      "recordedAt": "2027-01-01T01:04:11.346282Z"
+    },
+    {
+      "title": "Balances recorded: before",
+      "detail": "Paying account $12,000.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:11.365825Z",
+      "recordedAt": "2027-01-01T01:04:11.365953Z"
+    },
+    {
+      "title": "Payment request sent",
+      "detail": "$10,000.00",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:11.371800Z",
+      "recordedAt": "2027-01-01T01:04:11.474843Z"
+    },
+    {
+      "title": "Payment stored",
+      "detail": "The payment was requested.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:11.383564Z",
+      "recordedAt": "2027-01-01T01:04:11.529443Z"
+    },
+    {
+      "title": "Checks started",
+      "detail": "The accounts are being checked.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:11.399904Z",
+      "recordedAt": "2027-01-01T01:04:11.545440Z"
+    },
+    {
+      "title": "Fraud alert recorded",
+      "detail": "Severity HIGH",
+      "source": "Fraud Service",
+      "occurredAt": "2027-01-01T01:04:11.440445Z",
+      "recordedAt": "2027-01-01T01:04:11.597262Z"
+    },
+    {
+      "title": "Payment rejected",
+      "detail": "The payment was declined. No money was moved.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:11.462004Z",
+      "recordedAt": "2027-01-01T01:04:11.555081Z"
+    },
+    {
+      "title": "Balances recorded: after",
+      "detail": "Paying account $12,000.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:11.639957Z",
+      "recordedAt": "2027-01-01T01:04:11.640081Z"
+    }
+  ],
+  "evidence": {
+    "source": {
+      "accountId": "3bb801de-8c1b-4155-adcf-f4339433ddc3",
+      "name": "Simulation Payer",
+      "accountNumber": "PE007717368718"
+    },
+    "destination": {
+      "accountId": "c7bdcb70-b1ed-4582-b56c-da7e908a45af",
+      "name": "Simulation Receiver",
+      "accountNumber": "PE928290548468"
+    },
+    "balances": [
+      {
+        "moment": "Before",
+        "source": "12000.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:11.365825Z"
+      },
+      {
+        "moment": "After",
+        "source": "12000.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:11.639957Z"
+      }
+    ],
+    "requests": [
+      {
+        "number": 1,
+        "action": "Payment",
+        "httpStatus": 422,
+        "duplicate": false,
+        "code": "PAYMENT_DECLINED",
+        "durationMs": 102,
+        "sentAt": "2027-01-01T01:04:11.371800Z"
+      }
+    ],
+    "payments": [
+      {
+        "id": "95e6856e-e418-4604-ba0c-4281d8f9a73a",
+        "reference": "PAY-TWVT8ABR9J67",
+        "amount": "10000.00",
+        "status": "REJECTED",
+        "failureCode": "PAYMENT_DECLINED",
+        "ledgerTransactionId": null,
+        "createdAt": "2027-01-01T01:04:11.383564Z"
+      }
+    ],
+    "ledgerTransactions": [],
+    "expectations": [
+      {
+        "title": "Funds for the payment",
+        "expected": "Sufficient",
+        "actual": "Sufficient",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Status of the payment",
+        "expected": "REJECTED",
+        "actual": "REJECTED",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Reason",
+        "expected": "PAYMENT_DECLINED",
+        "actual": "PAYMENT_DECLINED",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Severity of the fraud alert",
+        "expected": "HIGH",
+        "actual": "HIGH",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Transfers in the ledger",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the paying account",
+        "expected": "$12,000.00",
+        "actual": "$12,000.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the receiving account",
+        "expected": "$0.00",
+        "actual": "$0.00",
+        "outcome": "CONFIRMED"
+      }
+    ],
+    "notes": []
+  }
+}

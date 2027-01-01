@@ -1,0 +1,165 @@
+{
+  "createdAt": "2027-01-01T01:04:45.110864Z",
+  "completedAt": "2027-01-01T01:04:45.913524Z",
+  "durationMs": 802,
+  "steps": [
+    {
+      "title": "Scope fixed",
+      "detail": "Your workspace and your simulations. Nothing is changed",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:45.543391Z",
+      "recordedAt": "2027-01-01T01:04:45.543570Z"
+    },
+    {
+      "title": "Ledger recalculated: your workspace",
+      "detail": "12 transactions in 8 accounts",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:45.567646Z",
+      "recordedAt": "2027-01-01T01:04:45.749692Z"
+    },
+    {
+      "title": "Payments compared: your workspace",
+      "detail": "8 payments with 12 postings",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:45.753256Z",
+      "recordedAt": "2027-01-01T01:04:45.753260Z"
+    },
+    {
+      "title": "Ledger recalculated: your simulations",
+      "detail": "17 transactions in 19 accounts",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:45.761463Z",
+      "recordedAt": "2027-01-01T01:04:45.811427Z"
+    },
+    {
+      "title": "Payments compared: your simulations",
+      "detail": "13 payments with 17 postings",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:45.813290Z",
+      "recordedAt": "2027-01-01T01:04:45.813291Z"
+    }
+  ],
+  "evidence": {
+    "source": null,
+    "destination": null,
+    "balances": [],
+    "requests": [],
+    "payments": [],
+    "ledgerTransactions": [],
+    "expectations": [
+      {
+        "title": "Your workspace: transactions with unequal debits and credits",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: balances that differ from their entries",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: negative customer balances",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: money owed to customers equals the funding",
+        "expected": "$25,000.00",
+        "actual": "$25,000.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: completed payments without their transfer",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: refunds without their reversal",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: held or rejected payments with a posting",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: postings without a payment or refund",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your workspace: records of an unknown account",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: transactions with unequal debits and credits",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: balances that differ from their entries",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: negative customer balances",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: money owed to customers equals the funding",
+        "expected": "$22,850.00",
+        "actual": "$22,850.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: completed payments without their transfer",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: refunds without their reversal",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: held or rejected payments with a posting",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: postings without a payment or refund",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Your simulations: records of an unknown account",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      }
+    ],
+    "notes": [
+      "Your workspace: 8 payments and 12 ledger transactions were examined.",
+      "Your simulations: 13 payments and 17 ledger transactions were examined.",
+      "The automatic reconciliation has not examined your workspace yet. This check does not replace it."
+    ]
+  }
+}

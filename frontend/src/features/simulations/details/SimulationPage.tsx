@@ -16,9 +16,10 @@ import { whyUnavailable } from '../availability';
 import { ExecutionLabel } from '../ExecutionLabel';
 import { catalogQuery, runListQuery } from '../queries';
 import { RunButton } from '../RunButton';
-import { ExplanationCard } from './ExplanationCard';
-import { OverviewCards } from './OverviewCards';
 import { RecordingSection, RunSection } from './RunSection';
+import { ScenarioExplanation } from './ScenarioExplanation';
+import { ScenarioSetup } from './ScenarioSetup';
+import { SimulationTabs } from './SimulationTabs';
 
 export function SimulationPage() {
   const { scenario = '' } = useParams();
@@ -82,7 +83,7 @@ function SimulationDetails({ simulation, catalog }: { simulation: Simulation; ca
         <RunButton
           simulation={simulation}
           disabled={reason !== null}
-          label={latestRun ? 'Run again' : 'Run Simulation'}
+          label={latestRun ? 'Run Again' : 'Run Simulation'}
         />
       </PageHeader>
 
@@ -91,10 +92,25 @@ function SimulationDetails({ simulation, catalog }: { simulation: Simulation; ca
           <p>{reason}</p>
         </Notice>
       )}
-      {recorded && <RecordingSection scenario={id} />}
-      {run && <RunSection key={run} id={run} scenario={id} />}
-      <OverviewCards simulation={simulation} showLatest={!run && !recorded} />
-      <ExplanationCard scenario={id} />
+      {recorded ? (
+        <RecordingSection simulation={simulation} />
+      ) : run ? (
+        <RunSection key={run} id={run} simulation={simulation} />
+      ) : (
+        <SimulationTabs
+          panels={{
+            overview: <ScenarioSetup simulation={simulation} showLatest />,
+            details: (
+              <Card>
+                <EmptyState title="Nothing was executed yet">
+                  The steps, checks and references of a run appear here as soon as you start one.
+                </EmptyState>
+              </Card>
+            ),
+            explanation: <ScenarioExplanation simulation={simulation} />,
+          }}
+        />
+      )}
     </>
   );
 }

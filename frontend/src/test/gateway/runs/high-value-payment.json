@@ -1,0 +1,164 @@
+{
+  "createdAt": "2027-01-01T01:04:09.835741Z",
+  "completedAt": "2027-01-01T01:04:10.400152Z",
+  "durationMs": 564,
+  "steps": [
+    {
+      "title": "Accounts opened",
+      "detail": "Two new accounts that only this simulation uses",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:09.999610Z",
+      "recordedAt": "2027-01-01T01:04:09.999668Z"
+    },
+    {
+      "title": "Virtual balance deposited",
+      "detail": "$8,000.00 for the paying account",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:10.119196Z",
+      "recordedAt": "2027-01-01T01:04:10.119213Z"
+    },
+    {
+      "title": "Balances recorded: before",
+      "detail": "Paying account $8,000.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:10.145415Z",
+      "recordedAt": "2027-01-01T01:04:10.145556Z"
+    },
+    {
+      "title": "Payment request sent",
+      "detail": "$6,000.00",
+      "source": "Simulation Lab",
+      "occurredAt": "2027-01-01T01:04:10.150930Z",
+      "recordedAt": "2027-01-01T01:04:10.263242Z"
+    },
+    {
+      "title": "Payment stored",
+      "detail": "The payment was requested.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:10.157357Z",
+      "recordedAt": "2027-01-01T01:04:10.306518Z"
+    },
+    {
+      "title": "Checks started",
+      "detail": "The accounts are being checked.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:10.173437Z",
+      "recordedAt": "2027-01-01T01:04:10.308997Z"
+    },
+    {
+      "title": "Fraud alert recorded",
+      "detail": "Severity MEDIUM",
+      "source": "Fraud Service",
+      "occurredAt": "2027-01-01T01:04:10.217556Z",
+      "recordedAt": "2027-01-01T01:04:10.355402Z"
+    },
+    {
+      "title": "Payment held for review",
+      "detail": "The payment is held for review. No money was moved.",
+      "source": "Payment Service",
+      "occurredAt": "2027-01-01T01:04:10.244891Z",
+      "recordedAt": "2027-01-01T01:04:10.310677Z"
+    },
+    {
+      "title": "Balances recorded: after",
+      "detail": "Paying account $8,000.00, receiving account $0.00",
+      "source": "Ledger Service",
+      "occurredAt": "2027-01-01T01:04:10.373385Z",
+      "recordedAt": "2027-01-01T01:04:10.373641Z"
+    }
+  ],
+  "evidence": {
+    "source": {
+      "accountId": "e076fd1a-bf51-4d1b-bef6-9518bee678e3",
+      "name": "Simulation Payer",
+      "accountNumber": "PE286135256645"
+    },
+    "destination": {
+      "accountId": "1cc51a8e-e607-4c4a-bd05-70c288482f01",
+      "name": "Simulation Receiver",
+      "accountNumber": "PE565828154484"
+    },
+    "balances": [
+      {
+        "moment": "Before",
+        "source": "8000.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:10.145415Z"
+      },
+      {
+        "moment": "After",
+        "source": "8000.00",
+        "destination": "0.00",
+        "observedAt": "2027-01-01T01:04:10.373385Z"
+      }
+    ],
+    "requests": [
+      {
+        "number": 1,
+        "action": "Payment",
+        "httpStatus": 202,
+        "duplicate": false,
+        "code": null,
+        "durationMs": 111,
+        "sentAt": "2027-01-01T01:04:10.150930Z"
+      }
+    ],
+    "payments": [
+      {
+        "id": "723f849c-8dfa-409b-95bc-75a43b083e5a",
+        "reference": "PAY-0TDZCXNKJMZY",
+        "amount": "6000.00",
+        "status": "FRAUD_REVIEW",
+        "failureCode": "FRAUD_REVIEW_REQUIRED",
+        "ledgerTransactionId": null,
+        "createdAt": "2027-01-01T01:04:10.157357Z"
+      }
+    ],
+    "ledgerTransactions": [],
+    "expectations": [
+      {
+        "title": "Funds for the payment",
+        "expected": "Sufficient",
+        "actual": "Sufficient",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Status of the payment",
+        "expected": "FRAUD_REVIEW",
+        "actual": "FRAUD_REVIEW",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Reason",
+        "expected": "FRAUD_REVIEW_REQUIRED",
+        "actual": "FRAUD_REVIEW_REQUIRED",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Severity of the fraud alert",
+        "expected": "MEDIUM",
+        "actual": "MEDIUM",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Transfers in the ledger",
+        "expected": "0",
+        "actual": "0",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the paying account",
+        "expected": "$8,000.00",
+        "actual": "$8,000.00",
+        "outcome": "CONFIRMED"
+      },
+      {
+        "title": "Balance of the receiving account",
+        "expected": "$0.00",
+        "actual": "$0.00",
+        "outcome": "CONFIRMED"
+      }
+    ],
+    "notes": []
+  }
+}

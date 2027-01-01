@@ -17,6 +17,8 @@ export const PAGES = {
   simulation: '/simulations/concurrent-payments',
   // The first run of the fixture, see test.ts
   simulationRun: `/simulations/payment-refund?run=${uuid(20, 1)}`,
+  simulationDetails: `/simulations/payment-refund?run=${uuid(20, 1)}&tab=details`,
+  simulationExplanation: `/simulations/payment-refund?run=${uuid(20, 1)}&tab=explanation`,
   recording: '/simulations/lost-response?view=recording',
 };
 
