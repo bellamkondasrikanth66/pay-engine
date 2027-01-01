@@ -19,6 +19,9 @@ The API has no authentication yet and is intended for local use only. The
 | `GET`   | `/api/v1/accounts`             | List accounts                   |
 | `PATCH` | `/api/v1/accounts/{id}/status` | Freeze or reactivate an account |
 
+The service also runs the [Simulation Lab](simulations.md) for visitors of the demo. Those endpoints have their own
+guide, because they work only in a demo workspace.
+
 The examples below use [jq](https://jqlang.org) to save IDs for later commands.
 Run them in order in one shell.
 

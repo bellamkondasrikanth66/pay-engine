@@ -13,6 +13,7 @@ the whole of it. The decisions behind it are in these records:
 | Preparation                           | [ADR 030](../adr/030-demo-workspace-provisioning.md)               |
 | End and removal                       | [ADR 031](../adr/031-demo-workspace-retirement.md)                 |
 | Limits                                | [ADR 032](../adr/032-demo-limits.md)                               |
+| Simulations                           | [ADR 033](../adr/033-simulation-lab.md)                            |
 
 The [API guide](../api/demo-sessions.md) describes the endpoints for a page.
 
@@ -135,6 +136,12 @@ the launch, because more recent records cannot be judged yet. Until then, the pa
 Every step can be repeated without a second effect. If a service stops in the middle, the next attempt continues at
 the stored stage.
 
+## Simulations
+
+The [Simulation Lab](simulation-lab.md) runs its payments in a second workspace that belongs to the first one. So a
+simulation never changes what the dashboard of the visitor shows. This lab is created with the first simulation, and it
+ends and disappears together with the workspace. Its payments count against the same limit of 100.
+
 ## End and removal
 
 ```mermaid
@@ -176,6 +183,8 @@ any more.
 | `DEMO_MAX_ACCOUNTS`            | `30`    | `DEMO_MAX_PAYMENTS`          | `100`   |
 | `DEMO_MAX_PAYMENT_AMOUNT`      | `10000` | `DEMO_LAUNCHES_PER_HOUR`     | `5`     |
 | `DEMO_RESETS_PER_HOUR`         | `3`     |                              |         |
+
+The [limits of the Simulation Lab](simulation-lab.md#limits) have settings of their own.
 
 ## Known limitations
 

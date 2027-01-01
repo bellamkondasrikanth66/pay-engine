@@ -38,11 +38,14 @@ therefore from being removed.
 
 - the workspace is not a demo workspace or is not retired, or
 - work is unfinished: open wallet requests, payments or refunds that will be retried, events that are not published yet,
-  or an active reconciliation run.
+  an unfinished simulation, or an active reconciliation run.
 
 Otherwise it deletes all records of the workspace in one transaction and remembers the ID. The triggers that protect
 the ledger, histories and audit records make an exception only for this function. Outside of it, they refuse to delete a
 single record, also in a retired workspace. A later record for this ID fails at a foreign key.
+
+A visitor who used the [Simulation Lab](../architecture/simulation-lab.md#isolation) has a second workspace, the lab.
+The account service retires and removes it together with the first one.
 
 ## Look into a database
 
@@ -62,5 +65,5 @@ docker compose exec postgres sh -c 'psql -U "$ACCOUNT_DB_USER" -d "$ACCOUNT_DB_N
 
 A new table with records needs what the procedure in the migration does for the others: the column with its default and
 foreign key, an index, the trigger, `ENABLE` and `FORCE ROW LEVEL SECURITY`, the three policies, and a line in
-`purge_workspace`. `V5__create_demo_workspaces.sql` of the account service shows it for `workspace_usage`. If a column
+`purge_workspace`. `V6` of the account service shows it for the tables of the simulations. If a column
 or policy is missing, `WorkspaceSeparationIT` fails.

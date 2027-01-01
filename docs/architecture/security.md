@@ -9,7 +9,7 @@ to somebody else. This document describes who can reach what, how that is enforc
 | Who                    | Proves it with                                  | Can use                                                    | Cannot use                                              |
 | ---------------------- | ----------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
 | Anybody                | Nothing                                         | The welcome page, a launch, the health of the gateway      | Any record                                              |
-| Demo visitor           | [Session cookie](../adr/029-anonymous-visitor-sessions.md) | [Approved endpoints](../api/api-gateway.md#approved-endpoints), in the own workspace | Deposits, account status, fraud rules, reviews, cases, other workspaces |
+| Demo visitor           | [Session cookie](../adr/029-anonymous-visitor-sessions.md) | [Approved endpoints](../api/api-gateway.md#approved-endpoints), in the own workspace, and ten fixed [simulations](simulation-lab.md) | Deposits, account status, fraud rules, reviews, cases, other workspaces |
 | Service                | [Its own secret](../adr/027-authenticated-service-calls.md) | The endpoints that each other service lists for it   | Everything else, and operator functions                 |
 | Developer              | A direct request from the same computer         | The development workspace, only with `LOCAL_DEVELOPMENT_ACCESS=true` | Workspaces of visitors                        |
 | Operator               | [Name and password](manual-review.md#operator-protection), from the same computer | Reviews, cases and test evidence of the development workspace | Workspaces of visitors               |
@@ -45,6 +45,9 @@ The proxy is not part of this repository yet. In development, Vite takes its pla
 | Go on in a workspace that was reset         | The generation, which has to be current                                                             |
 | Post to the ledger from outside             | Neither the gateway nor the ledger's list of callers offers it to a client                          |
 | Fill the database or occupy all workspaces  | [Limits](../adr/032-demo-limits.md) that are counted in the same transaction as the record          |
+| Cause a failure or choose what a simulation does | No endpoint accepts an amount, an account or a failure. The gateway removes the internal header, and the payment service takes it only from the account service. See [ADR 034](../adr/034-controlled-failures.md) |
+| Open or change simulated payments           | They are in a second workspace, which no session can name                                           |
+| Slow others down with simulations           | One run for each visitor, five for all, and [more limits](simulation-lab.md#limits)                  |
 | Send a huge or endless request              | 16 KB and 10 seconds for a body, at the gateway                                                     |
 | Pretend another address to get a new quota  | `X-Forwarded-For` counts only from `GATEWAY_TRUSTED_PROXIES`                                        |
 | Forge an event                              | Only the private network. Events never move money, but could cause false notifications and findings     |

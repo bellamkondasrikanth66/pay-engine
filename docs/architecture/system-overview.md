@@ -19,7 +19,8 @@ functionality, each with its own PostgreSQL database. The seventh is the gateway
 - The API gateway knows the session of each visitor, forwards approved requests and limits their number with Redis. See
   [API gateway architecture](api-gateway.md).
 - The account service manages customers and accounts, and has the ledger service open a wallet for each new
-  account. See [ADR 025](../adr/025-automatic-wallets.md). It also prepares and removes demo workspaces.
+  account. See [ADR 025](../adr/025-automatic-wallets.md). It also prepares and removes demo workspaces
+  and runs the [Simulation Lab](simulation-lab.md).
 - The ledger service posts simulated deposits, transfers and reversals, and calls the
   account service to check accounts. See
   [Financial transaction flow](financial-transaction-flow.md).
@@ -160,6 +161,7 @@ All of this is implemented.
 | Redis unavailable                          | The gateway refuses new requests. Payments in progress continue. After a restart, visitors launch again |
 | A session ends during a payment            | The payment still reaches its outcome. Then the records of the workspace are removed |
 | A service stops while a workspace is prepared | The next attempt continues where it stopped, or the visitor sees a failure after two minutes |
+| A service stops during a simulation        | The simulation waits or is continued by another worker. It never repeats a payment |
 | Response of the payment service is lost    | The client learns that the outcome is unknown and repeats the request with the same key |
 | Transfer request times out                 | Outcome is unknown, so look it up and retry with the same identifier       |
 | Ledger unavailable                         | Payment stays incomplete and no money moves. Wallets of new accounts are opened later |

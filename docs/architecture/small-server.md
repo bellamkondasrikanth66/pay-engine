@@ -39,6 +39,12 @@ launched a demo and then sent 25 requests within some seconds, 5 of them payment
 This was light use for some minutes and **not a load test**. Linux counts memory differently, so measure again on the
 server.
 
+### With simulations
+
+Five visitors who used the [Simulation Lab](simulation-lab.md#measurements) at the same moment added about 35 MB to the
+Java processes and 65 MB to PostgreSQL, and raised the connections from 24 to 39. Reads of another visitor took 59 ms
+instead of 31 ms at the median. A run leaves about 110 KB in the databases until the workspace is removed.
+
 ### Storage
 
 | What                                                   | Size    |

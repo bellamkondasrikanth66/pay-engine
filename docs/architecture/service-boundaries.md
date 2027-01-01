@@ -20,7 +20,7 @@ ownership is enforced.
 | Service                  | Owns                                                         | Does not own                          |
 | ------------------------ | ------------------------------------------------------------ | ------------------------------------- |
 | `api-gateway`            | The list of approved endpoints, and rate limits and visitors' sessions in Redis | Business data or business rules       |
-| `account-service`        | Customers, account metadata, account lifecycle, requests for wallets, and which demo workspaces exist | Account balances                      |
+| `account-service`        | Customers, account metadata, account lifecycle, requests for wallets, which demo workspaces exist, and runs of simulations | Account balances                      |
 | `payment-service`        | Payments, refunds, payment status, idempotency records, and operators' decisions about payments | Balances or ledger entries            |
 | `ledger-service`         | Balances, immutable ledger entries and its idempotency records | Customer details or payment lifecycle |
 | `fraud-service`          | Fraud rules, risk assessments, alerts and its record of payment attempts | The decision to complete a payment    |
@@ -41,6 +41,12 @@ The account service decides who gets a workspace, for how long, and when it is r
 public functions of the other services, with fixed idempotency keys. Each service still stores and removes only its own
 records, and refuses to remove a workspace while it has unfinished work there. The gateway only remembers which
 session belongs to which workspace. See [Demo workspaces](demo-workspaces.md).
+
+### Simulations
+
+The account service runs the scenarios of the [Simulation Lab](simulation-lab.md), because it already manages the
+workspaces. It only uses the APIs of the other services, decides nothing about money and compares what they have
+stored. The payment service owns the three controlled failures, and accepts them from nobody else.
 
 ### Accounts and balances
 
@@ -118,7 +124,7 @@ differences and cannot decide about payments. See [Manual review](manual-review.
 | Service                  | Calls synchronously              | Consumes events from |
 | ------------------------ | -------------------------------- | -------------------- |
 | `api-gateway`            | All services, approved endpoints only | None            |
-| `account-service`        | Ledger to open wallets. All services, to prepare and remove demo workspaces | None |
+| `account-service`        | Ledger to open wallets. All services, to prepare and remove demo workspaces and to run simulations | None |
 | `payment-service`        | Account, fraud and ledger        | None                 |
 | `ledger-service`         | Account                          | None                 |
 | `fraud-service`          | None                             | Payment              |
