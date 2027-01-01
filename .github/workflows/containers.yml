@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Java and the page are built once, on this processor. Only creating a user in the last stage needs the emulation.
+      # Java and the page are built once, on this processor. Only the packages in the last stage need the emulation.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
@@ -71,7 +71,8 @@ jobs:
       - name: Images of others
         run: |
           mkdir -p "$RUNNER_TEMP/others"
-          sed -nE 's/^ +image: ((postgres|apache|redis|grafana|prom|otel|nginxinc)[^ $]+@sha256:[0-9a-f]+)$/\1/p' docker-compose.deploy.yml | sort -u |
+          sed -nE 's/^ +image: ([^ $]+@sha256:[0-9a-f]+)$/\1/p' \
+            docker-compose.deploy.yml infrastructure/observability/compose.yml | sort -u |
             while read -r image; do
               trivy image --quiet --scanners vuln --ignorefile .trivyignore.yaml --format json \
                 --output "$RUNNER_TEMP/others/$(tr -c 'a-z0-9\n' - <<< "${image%@*}").json" "$image"

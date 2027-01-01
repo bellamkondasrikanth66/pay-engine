@@ -8,6 +8,8 @@ variable "VERSION" {}
 variable "COMMIT" {}
 # The time of the commit and not of the build, so that the same commit gives the same files.
 variable "CREATED" {}
+# The day whose Alpine packages are used, so that an old cache cannot hide corrections.
+variable "PACKAGES_OF" { default = formatdate("YYYY-MM-DD", timestamp()) }
 variable "SOURCE" { default = "" }
 variable "PLATFORMS" { default = "linux/amd64,linux/arm64" }
 # For example "type=gha" in a workflow. Empty for no shared cache.
@@ -28,6 +30,7 @@ function "labels" {
 target "image" {
   context    = "."
   platforms  = split(",", PLATFORMS)
+  args       = { PACKAGES_OF = PACKAGES_OF }
   attest     = ["type=sbom", "type=provenance,mode=max"]
   cache-from = CACHE_FROM == "" ? [] : [CACHE_FROM]
   cache-to   = CACHE_TO == "" ? [] : [CACHE_TO]

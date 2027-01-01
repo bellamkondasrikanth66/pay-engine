@@ -13,6 +13,13 @@ RUN npm run build \
 
 # It runs as user 101 and needs no rights, because its ports are above 1024.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
+# Alpine corrects vulnerabilities sooner than this image is published again, in nginx as well: the image insists on its
+# own version, so a newer one has to be asked for. Another date installs the packages anew instead of taking them from
+# the cache; a release uses the date of its build.
+ARG PACKAGES_OF=2027-01-01
+USER root
+RUN echo "Packages of $PACKAGES_OF" && apk add --no-cache --upgrade "nginx>1.30.8" && apk upgrade --no-cache \
+    && rm -f /etc/nginx/*.apk-new && nginx -v
 COPY infrastructure/nginx/*.conf /etc/nginx/
 COPY --from=build /build/page-headers.conf /etc/nginx/
 COPY --from=build /build/frontend/dist /srv/payengine

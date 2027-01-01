@@ -210,7 +210,8 @@ class Releases(unittest.TestCase):
         """Scenarios C and H: a missing image, a missing setting, and a second deployment at the same time"""
         before = {name: one["Id"] for name, one in containers().items()}
         manifest, _ = release.read_bundle(OUTPUT / ("payengine-%s.tar.gz" % FIRST))
-        missing = dict(manifest, version="0.1.3-test.1", images=dict(manifest["images"], web="sha256:" + "0" * 64))
+        missing = dict(manifest, version="0.1.3-test.1",
+                       images=dict(manifest["images"], **{release.IMAGES[0]: "sha256:" + "0" * 64}))
         bundle = OUTPUT / "missing.tar.gz"
         release.write_bundle(missing, bundle)
         self.assertIn("cannot be downloaded", tool("release", "prepare", bundle, expect=1)[0])

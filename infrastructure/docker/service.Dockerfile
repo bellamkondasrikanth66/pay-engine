@@ -21,6 +21,10 @@ RUN java -Djarmode=tools -jar "services/$SERVICE/target/$SERVICE-0.1.0-SNAPSHOT.
     extract --layers --application-filename app.jar --destination /app
 
 FROM eclipse-temurin:21.0.13.1_2-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+# Alpine corrects vulnerabilities sooner than this image is published again. Another date installs its packages anew
+# instead of taking them from the cache; a release uses the date of its build.
+ARG PACKAGES_OF=2027-01-01
+RUN echo "Packages of $PACKAGES_OF" && apk upgrade --no-cache
 # The folder for log files is only used with full monitoring. A volume takes over its owner.
 RUN addgroup -S -g 10001 payengine && adduser -S -D -H -u 10001 -G payengine payengine \
     && install -d -o payengine -g payengine /var/log/payengine
