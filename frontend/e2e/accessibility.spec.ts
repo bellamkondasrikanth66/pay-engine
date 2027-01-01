@@ -49,8 +49,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await open(page, PAGES.simulationRun);
     await page.getByRole('tab', { name: 'Execution Details' }).click();
-    await page.getByRole('heading', { name: 'Technical details' }).click();
-    await check(page, 'technical details');
+    await page.getByRole('button', { name: 'Expand all' }).click();
+    await page.getByRole('button', { name: /^Copy correlation ID/ }).hover();
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    await check(page, 'execution details');
     await page.getByRole('button', { name: /^Run/ }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await check(page, 'confirmation of a simulation');

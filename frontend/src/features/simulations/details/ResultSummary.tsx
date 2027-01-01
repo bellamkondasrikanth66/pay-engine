@@ -65,7 +65,7 @@ export function ResultSummary({ run, title, recorded }: ResultSummaryProps) {
               {recorded && <ExecutionLabel type="RECORDED" />}
             </div>
             {/* Read out as soon as it changes, also by a screen reader that is somewhere else. */}
-            <p role="status" className="mt-1 max-w-3xl">
+            <p role="status" className="mt-1 max-w-4xl">
               <span className="sr-only">{label}. </span>
               {summarize(run)}
             </p>

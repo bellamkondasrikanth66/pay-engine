@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -30,6 +30,18 @@ const summary = () => screen.getByRole('region', { name: /^(Result|Progress)$/ }
 /** Waits for the status of the run. */
 const seesStatus = (label: string, options?: { timeout: number }) =>
   waitFor(() => expect(within(summary()).getByText(label)).toBeVisible(), options);
+
+/** What a check of the details tab expects, has found and concludes. */
+const check = (name: string) => {
+  const row = screen.getByRole('row', { name: new RegExp(`^${name}`) });
+  const withoutLabels = (cell: HTMLElement) => cell.textContent.replace(/^(Expected|Actual) /, '').trim();
+  return within(row).getAllByRole('cell').map(withoutLabels);
+};
+
+const titlesOfTimeline = () =>
+  within(screen.getByRole('region', { name: 'Execution timeline' }))
+    .getAllByRole('listitem')
+    .map((item) => item.querySelector('p')?.textContent);
 
 const openTab = (user: UserEvent, name: string) => user.click(screen.getByRole('tab', { name }));
 
@@ -234,29 +246,24 @@ describe('a run', () => {
     expect(screen.getByRole('region', { name: 'Balances' })).toHaveTextContent(
       'Total balance preservedBoth accounts together: $500.00 before and after. One ledger posting of $100.00',
     );
-    expect(screen.getByRole('region', { name: 'Expected and actual' })).toHaveTextContent(
-      'Transfers in the ledger : ConfirmedExpected 1 · Actual 1',
-    );
+    expect(screen.getByRole('region', { name: 'Verification' })).toHaveTextContent('8 of 8 checks passed');
     await openTab(user, 'Execution Details');
-    const timeline = screen.getByRole('region', { name: 'Timeline' });
-    expect(
-      within(timeline)
-        .getAllByRole('listitem')
-        .map((item) => item.querySelector('p')?.textContent),
-    ).toEqual([
+    expect(check('Ledger transfers')).toEqual(['1', '1', 'Passed']);
+    await user.click(screen.getByRole('button', { name: 'Expand all' }));
+    expect(titlesOfTimeline()).toEqual([
       'Simulation requested',
-      'Accounts opened',
-      'Virtual balance deposited',
+      'Simulation accounts prepared',
+      'Virtual funds deposited',
       'Balances recorded: before',
-      '5 payment requests sent together',
-      'Duplicate requests recognized',
+      'Five payment requests submitted',
+      'Duplicate requests recognized (Duplicate)',
       'Payment stored',
-      'Checks started',
+      'Payment checks started',
       'Checks passed, transfer requested',
-      'Ledger committed the transfer',
-      'Payment completed',
+      'Ledger committed the transfer (Done)',
+      'Payment completed (Done)',
       'Balances recorded: after',
-      'Simulation finished: Passed',
+      'Simulation passed (Done)',
     ]);
   });
 
@@ -277,8 +284,7 @@ describe('a run', () => {
     await seesStatus('Passed');
     expect(screen.getByRole('region', { name: 'Balances' })).toHaveTextContent('No ledger posting.');
     await openTab(user, 'Execution Details');
-    await user.click(screen.getByRole('heading', { name: 'Technical details' }));
-    const details = screen.getByRole('region', { name: 'Technical details' });
+    const details = screen.getByRole('region', { name: 'Technical references' });
     expect(details).toHaveTextContent('HTTP 422');
     expect(details).toHaveTextContent('INSUFFICIENT_FUNDS');
   });
@@ -286,13 +292,19 @@ describe('a run', () => {
   it('shows the contradiction of a failed run', async () => {
     const gateway = new FakeGateway();
     const { id } = gateway.simulations.add('duplicate-payment', 'FAILED');
-    renderApp(`/simulations/duplicate-payment?run=${id}`, gateway);
+    const { user } = renderApp(`/simulations/duplicate-payment?run=${id}`, gateway);
     await seesStatus('Failed');
     expect(summary()).toHaveTextContent('1 of 8 checks failed. Ledger transfers: expected 1, found 2.');
-    expect(screen.getByRole('region', { name: 'Expected and actual' })).toHaveTextContent(
-      'Transfers in the ledger : ContradictedExpected 1 · Actual 2',
-    );
     expect(within(summary()).queryByText('Passed')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Verification' })).toHaveTextContent(
+      'Failed7 of 8 checks passedAt least one verification check failed.Ledger transfers: expected 1, actual 2',
+    );
+    await user.click(screen.getByRole('button', { name: 'View all checks and references' }));
+    expect(screen.getByRole('tab', { name: 'Execution Details' })).toHaveFocus();
+    expect(check('Ledger transfers')).toEqual(['1', '2', 'Failed']);
+    expect(screen.getByRole('row', { name: /^Ledger transfers/ })).toHaveTextContent(
+      'The services recorded 2 where 1 was expected.',
+    );
   });
 
   it('never presents a pending recovery as a result', async () => {
@@ -314,31 +326,73 @@ describe('a run', () => {
   it('says why it ended without a proof', async () => {
     const gateway = new FakeGateway();
     const { id } = gateway.simulations.add('service-outage', 'INCONCLUSIVE');
-    renderApp(`/simulations/service-outage?run=${id}`, gateway);
+    const { user } = renderApp(`/simulations/service-outage?run=${id}`, gateway);
     await seesStatus('Inconclusive');
     expect(screen.getByText(/could not be confirmed in time/)).toBeVisible();
-    expect(screen.getAllByText('Not verified', { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('region', { name: 'Verification' })).toHaveTextContent(
+      '7 values could not be read.',
+    );
+    await openTab(user, 'Execution Details');
+    expect(check('Ledger transfers')).toEqual(['1', '—', 'Unavailable']);
+    expect(screen.queryByText('Passed')).toBeNull();
   });
 
   it('has technical evidence without anything secret', async () => {
     const gateway = new FakeGateway();
     const { id } = gateway.simulations.add('duplicate-payment');
     const { user } = renderApp(`/simulations/duplicate-payment?run=${id}&tab=details`, gateway);
-    const title = await screen.findByRole('heading', { name: 'Technical details' });
-    const details = title.closest('details')!;
-    expect(details.open).toBe(false);
-    await user.click(title);
-    expect(details.open).toBe(true);
+    const details = await screen.findByRole('region', { name: 'Technical references' });
     for (const text of [
       id!,
       'PAY-MQAN814K5Z7Z',
-      '5, of which 4 recognized as duplicates',
-      '8 of 8 confirmed',
+      '59077177-98e4-49a9-a5e0-2a20981063f7',
+      '5 sent, 4 recognized as duplicates',
+      '0.8 s (750 ms)',
     ]) {
       expect(details).toHaveTextContent(text);
     }
     expect(within(details).getAllByText('Duplicate recognized')).toHaveLength(4);
     expect(details).not.toHaveTextContent(/authorization|cookie|csrf|secret|exception/i);
+
+    const button = within(details).getByRole('button', { name: `Copy run ID ${id}` });
+    await user.click(button);
+    expect(await navigator.clipboard.readText()).toBe(id);
+    expect(within(button).getByRole('status')).toHaveTextContent('Copied');
+    await waitFor(() => expect(within(button).getByRole('status')).toBeEmptyDOMElement(), SECONDS);
+  });
+
+  it('shows the full value of a reference next to the pointer or the focus', async () => {
+    const { user, id } = await openRun('duplicate-payment', 'PASSED', 'details');
+    act(() => screen.getByRole('button', { name: `Copy run ID ${id}` }).focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(id);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  });
+
+  it('lists the checks as pending until they are carried out', async () => {
+    const { user } = await openRun('lost-response', 'PENDING_RECOVERY', 'details');
+    const checks = screen.getByRole('region', { name: 'Verification checks' });
+    const pending = within(checks).getAllByRole('listitem');
+    expect(pending.length).toBeGreaterThan(0);
+    for (const item of pending) {
+      expect(item).toHaveTextContent(/Pending$/);
+    }
+    expect(within(checks).queryByText(/Passed|checks passed/)).toBeNull();
+    await openTab(user, 'Overview');
+    expect(screen.getByRole('region', { name: 'Verification' })).toHaveTextContent('Not verified yet');
+  });
+
+  it('hides the preparation in the timeline until somebody opens it', async () => {
+    const { user } = await openRun('lost-response', 'PASSED', 'details');
+    const preparation = screen.getByRole('button', { name: /^Preparation/ });
+    expect(preparation).toHaveAttribute('aria-expanded', 'false');
+    expect(titlesOfTimeline()[0]).toBe('Payment request sent');
+    await user.click(preparation);
+    expect(titlesOfTimeline()[0]).toBe('Simulation requested');
+    await user.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Execution timeline' })).queryAllByRole('listitem'),
+    ).toHaveLength(0);
   });
 
   it('cannot be found in another scenario or another workspace', async () => {
@@ -369,7 +423,7 @@ describe('the tabs of a run', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     const requests = gateway.requests.length;
     await openTab(user, 'Execution Details');
-    expect(screen.getByRole('region', { name: 'Timeline' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Execution timeline' })).toBeVisible();
     expect(router.state.location.search).toBe(`?run=${id}&tab=details`);
     await openTab(user, 'How It Works');
     expect(screen.getByRole('heading', { name: 'Business problem' })).toBeVisible();

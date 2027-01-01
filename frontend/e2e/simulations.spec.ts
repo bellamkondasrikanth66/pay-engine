@@ -9,7 +9,9 @@ test('a simulation runs once, and a reload only shows it again', async ({ page, 
   await card.getByRole('button', { name: /^Run Simulation/ }).click();
   await page.getByRole('button', { name: 'Run now' }).dblclick();
   await expect(page.getByRole('heading', { name: 'Result', exact: true })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole('region', { name: 'Run' }).getByText('Passed', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Result' }).getByText('Passed', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('row', { name: /^Net change/ })).toContainText('-$100.00');
 
   await page.reload();
@@ -39,10 +41,14 @@ test('a simulation can be run with the keyboard alone', async ({ page, gateway }
   await page.getByRole('tab', { name: 'Overview' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Execution Details' })).toBeFocused();
-  const details = page.getByRole('region', { name: 'Technical details' });
-  await details.locator('summary').focus();
-  await page.keyboard.press('Enter');
+  const details = page.getByRole('region', { name: 'Technical references' });
   await expect(details.getByText('Duplicate recognized').first()).toBeVisible();
+  const preparation = page.getByRole('button', { name: /^Preparation/ });
+  await preparation.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Simulation accounts prepared')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Simulation accounts prepared')).toBeHidden();
   expect(gateway.received('POST', START)).toHaveLength(1);
 });
 

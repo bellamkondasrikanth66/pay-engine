@@ -52,7 +52,7 @@ function RunFlow({ flow, run, recorded }: { flow: Flow; run: Run; recorded: bool
       {run.scenarioId === 'financial-integrity' && <FundingComparison run={run} />}
       <div className="min-h-24 border-t bg-muted/60 px-4 py-3 sm:min-h-16 sm:px-6">
         {run.status === 'PASSED' && !replaying ? (
-          <p className="max-w-5xl text-pretty">{flow.outcome}</p>
+          <p className="max-w-6xl text-pretty">{flow.outcome}</p>
         ) : frame ? (
           <Caption frame={frame} start={run.createdAt} />
         ) : (
@@ -109,7 +109,7 @@ function Caption({ frame, start }: { frame: Frame; start: string }) {
 
 const Concept = ({ flow }: { flow: Flow }) =>
   flow.concept ? (
-    <p className="mt-1.5 flex max-w-5xl gap-1.5 text-sm text-muted-foreground">
+    <p className="mt-1.5 flex max-w-6xl gap-1.5 text-sm text-muted-foreground">
       <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span>Dashed tile: concept. {flow.concept}</span>
     </p>

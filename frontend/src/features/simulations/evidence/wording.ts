@@ -31,8 +31,13 @@ const CHECKS: Record<string, string> = {
   'Answer to another refund': 'Response to a second refund',
 };
 
-/** "Your workspace: negative customer balances" keeps its scope, which is shown separately. */
 export const describeCheck = (title: string): string => CHECKS[title] ?? title;
+
+/** "Your workspace: negative balances" is the check "Negative balances" of your workspace. */
+export function splitScope(title: string): { scope: string; name: string } {
+  const [, scope, name] = /^(Your [^:]+): (.+)$/.exec(title) ?? [];
+  return scope && name ? { scope, name: capitalize(name) } : { scope: '', name: title };
+}
 
 export function describeValue(value: string): string {
   const payments = /^(\d+) payment\(s\)$/.exec(value);
