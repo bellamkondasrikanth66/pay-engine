@@ -154,12 +154,8 @@ groups:
           runbook: docs/observability/troubleshooting.md#financialdiscrepancy
 
       - alert: SimulationProvedWrong
-        # A run whose proof has failed, and not one whose failure was wanted. The second part is for a
-        # result that occurs for the first time, which has no increase.
-        expr: |
-          sum by (scenario) (increase(payengine_simulations_duration_seconds_count{result="FAILED"}[15m]) > 0
-            or (payengine_simulations_duration_seconds_count{result="FAILED"}
-              unless payengine_simulations_duration_seconds_count{result="FAILED"} offset 15m)) > 0
+        # A run whose proof has failed, and not one whose failure was wanted.
+        expr: sum by (scenario) (increase(payengine_simulations_duration_seconds_count{result="FAILED"}[15m])) > 0
         labels: {severity: critical}
         annotations:
           summary: "The simulation {{ $labels.scenario }} did not end as the accounting rules demand"

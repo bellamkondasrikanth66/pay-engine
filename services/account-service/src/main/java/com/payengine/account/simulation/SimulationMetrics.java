@@ -2,6 +2,7 @@ package com.payengine.account.simulation;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.stream.Stream;
 
 import com.payengine.observability.SampledGauges;
 import com.payengine.workspace.WorkspaceContext;
@@ -20,8 +21,11 @@ class SimulationMetrics {
     private final MeterRegistry registry;
 
     SimulationMetrics(MeterRegistry registry, SampledGauges gauges, JdbcClient jdbc,
-            SimulationProperties simulations) {
+            SimulationProperties simulations, SimulationCatalog catalog) {
         this.registry = registry;
+        // Registered at once, because nobody can see that a counter has grown if it starts with its first value.
+        catalog.definitions().forEach(simulation -> Stream.of(SimulationStatus.values())
+                .filter(SimulationStatus::isFinal).forEach(result -> duration(simulation, result)));
         // Only reads the small index of the unfinished runs.
         gauges.from(() -> WorkspaceContext.acrossAll(() -> jdbc.sql("""
                 SELECT count(*) FILTER (WHERE status <> 'PENDING_RECOVERY') AS active,
@@ -46,10 +50,13 @@ class SimulationMetrics {
     }
 
     void finished(SimulationDefinition definition, SimulationTask task, SimulationStatus result) {
-        Timer.builder("payengine.simulations.duration").tag("scenario", definition.id())
+        duration(definition, result).record(Duration.between(task.createdAt(), Instant.now()));
+    }
+
+    private Timer duration(SimulationDefinition definition, SimulationStatus result) {
+        return Timer.builder("payengine.simulations.duration").tag("scenario", definition.id())
                 .tag("execution", definition.executionType().name()).tag("result", result.name())
-                .description("From the request for a simulation until its result").register(registry)
-                .record(Duration.between(task.createdAt(), Instant.now()));
+                .description("From the request for a simulation until its result").register(registry);
     }
 
     record Unfinished(int active, int waiting) {

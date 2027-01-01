@@ -26,6 +26,12 @@ scrape_configs:
       # The address is the same for all services on this computer and says nothing.
       - source_labels: [service]
         target_label: instance
+    metric_relabel_configs:
+      # The Kafka client reports each topic a second time, with underscores instead of points. Sums would
+      # be twice as high.
+      - source_labels: [__name__, topic]
+        regex: kafka_.+;payengine_.+
+        action: drop
 
   - job_name: monitoring
     scrape_interval: 30s

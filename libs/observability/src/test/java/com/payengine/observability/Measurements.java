@@ -25,8 +25,7 @@ public class Measurements {
 
     /** @return zero if nothing was counted yet */
     public long count(String counter, String... tags) {
-        Counter found = registry.find(counter).tags(tags).counter();
-        return found == null ? 0 : Math.round(found.count());
+        return Math.round(registry.find(counter).tags(tags).counters().stream().mapToDouble(Counter::count).sum());
     }
 
     public long timed(String timer, String... tags) {

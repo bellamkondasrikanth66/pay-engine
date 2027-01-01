@@ -84,11 +84,11 @@ tests:
               summary: The ledger's journal and its balances contradict each other
               runbook: docs/observability/troubleshooting.md#ledgerintegrityviolated
 
-  - name: a simulation whose proof failed is reported even if it is the first one
+  - name: a simulation whose proof failed is critical
     interval: 1m
     input_series:
       - series: 'payengine_simulations_duration_seconds_count{service="account-service", scenario="duplicate-payment", execution="LIVE", result="FAILED"}'
-        values: '_x9 1x40'
+        values: '0x9 1x40'
     alert_rule_test:
       - {eval_time: 8m, alertname: SimulationProvedWrong, exp_alerts: []}
       - eval_time: 12m

@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -40,14 +41,27 @@ public class PaymentMetrics {
 
     private static final String REFUND_CHANGES = "payengine.refunds.status.changes";
 
+    private static final String DURATION = "payengine.payments.duration";
+
+    private static final String DIRECT = "DIRECT";
+
+    private static final String RECOVERED = "RECOVERED";
+
     private final MeterRegistry registry;
 
     PaymentMetrics(MeterRegistry registry, SampledGauges gauges, JdbcClient jdbc, Clock clock) {
         this.registry = registry;
-        // Registered at once, so that all of them are visible before the first payment.
-        for (PaymentStatus status : PaymentStatus.values()) {
-            if (status != PaymentStatus.REFUND_PENDING && status != PaymentStatus.REFUNDED) {
-                changes(CHANGES, status, false);
+        // Registered at once, because nobody can see that a counter has grown if it starts with its first value.
+        for (boolean simulated : new boolean[]{false, true}) {
+            for (PaymentStatus status : PaymentStatus.values()) {
+                if (status != PaymentStatus.REFUND_PENDING && status != PaymentStatus.REFUNDED) {
+                    changes(CHANGES, status, simulated);
+                }
+            }
+            for (String path : List.of(DIRECT, RECOVERED)) {
+                finished(DURATION, PaymentStatus.COMPLETED, path, simulated);
+                finished(DURATION, PaymentStatus.REJECTED, path, simulated);
+                finished(DURATION, PaymentStatus.FAILED, path, simulated);
             }
         }
         for (RefundStatus status : RefundStatus.values()) {
@@ -67,13 +81,13 @@ public class PaymentMetrics {
     public void statusChanged(Payment payment) {
         PaymentStatus status = payment.getStatus();
         boolean simulated = payment.hasControlledFailure();
-        String path = payment.isReviewed() ? "REVIEWED" : payment.isRecovered() ? "RECOVERED" : "DIRECT";
+        String path = payment.isReviewed() ? "REVIEWED" : payment.isRecovered() ? RECOVERED : DIRECT;
         Duration duration = Duration.between(payment.getCreatedAt(), payment.getUpdatedAt());
         boolean finished = status == PaymentStatus.COMPLETED || status.next().isEmpty();
         Committed.count(() -> {
             changes(CHANGES, status, simulated).increment();
             if (finished) {
-                finished("payengine.payments.duration", status, path, simulated).record(duration);
+                finished(DURATION, status, path, simulated).record(duration);
             }
         });
     }
@@ -82,7 +96,7 @@ public class PaymentMetrics {
     public void statusChanged(Refund refund) {
         RefundStatus status = refund.getStatus();
         boolean simulated = refund.getPayment().hasControlledFailure();
-        String path = refund.isRecovered() ? "RECOVERED" : "DIRECT";
+        String path = refund.isRecovered() ? RECOVERED : DIRECT;
         Duration duration = Duration.between(refund.getCreatedAt(), refund.getUpdatedAt());
         boolean finished = status.next().isEmpty();
         Committed.count(() -> {
