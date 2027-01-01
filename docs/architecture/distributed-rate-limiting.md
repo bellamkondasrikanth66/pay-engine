@@ -106,6 +106,9 @@ ignored.
 refuses the login, the client gets `503 RATE_LIMITER_UNAVAILABLE`, for reads as well. The gateway
 reports that it is not ready and reconnects by itself, at the latest after about two seconds.
 
+The first call after a start is the slowest, because Java still loads the code for it. So the gateway asks once before it
+reports that it is ready. Otherwise, the first visitor could be refused on a busy computer.
+
 This differs from the rate limiter of Spring Cloud Gateway, which admits every request without Redis.
 [ADR 022](../adr/022-redis-rate-limiting.md) explains why PayEngine has its own.
 

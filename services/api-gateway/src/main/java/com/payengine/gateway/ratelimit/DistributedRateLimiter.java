@@ -8,8 +8,12 @@ import com.payengine.gateway.GatewayProperties;
 import com.payengine.gateway.error.GatewayError;
 import com.payengine.gateway.redis.RedisCalls;
 import com.payengine.gateway.redis.RedisCalls.Operation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -23,13 +27,17 @@ import org.springframework.stereotype.Component;
  * answer from Redis.
  */
 @Component
-class DistributedRateLimiter {
+class DistributedRateLimiter implements ApplicationRunner {
 
     static final String KEY_PREFIX = "payengine:rate-limit:";
 
     @SuppressWarnings("rawtypes")
     private static final RedisScript<List> TOKEN_BUCKET =
             RedisScript.of(new ClassPathResource("scripts/token-bucket.lua"), List.class);
+
+    private static final Duration WARM_UP_LIMIT = Duration.ofSeconds(5);
+
+    private static final Logger log = LoggerFactory.getLogger(DistributedRateLimiter.class);
 
     private final ReactiveStringRedisTemplate redis;
 
@@ -43,17 +51,34 @@ class DistributedRateLimiter {
         this.calls = calls;
     }
 
+    /**
+     * Asks once before the gateway reports that it is ready. The first call also loads the code for it, which can
+     * take longer than a request may wait on a busy processor, and would refuse the first visitor. Without Redis,
+     * the gateway starts as well, and its readiness says what is missing.
+     */
+    @Override
+    public void run(ApplicationArguments arguments) {
+        try {
+            execute(RateCategory.GENERAL_READ, "warm-up").retry(2).block(WARM_UP_LIMIT);
+        } catch (RuntimeException ex) {
+            log.atWarn().addKeyValue("reason", ex.getClass().getSimpleName())
+                    .log("Redis did not answer during the start");
+        }
+    }
+
     /** Takes a token if there is one. Fails with an error if Redis does not answer in time. */
     Mono<RateLimitDecision> tryAcquire(RateCategory category, String client) {
+        return calls.protect(Operation.RATE_LIMIT, execute(category, client), GatewayError.RATE_LIMITER_UNAVAILABLE,
+                "The request was not processed, because its quota cannot be checked at the moment. Try again later.");
+    }
+
+    private Mono<RateLimitDecision> execute(RateCategory category, String client) {
         GatewayProperties.Quota quota = properties.rateLimits().get(category);
         List<String> arguments = List.of(Integer.toString(quota.requests()), Long.toString(quota.per().toMillis()),
                 Integer.toString(quota.burst()));
-        Mono<RateLimitDecision> decision = redis
-                .execute(TOKEN_BUCKET, List.of(key(category, client)), arguments).next()
+        return redis.execute(TOKEN_BUCKET, List.of(key(category, client)), arguments).next()
                 .map(answer -> decide(quota, answer))
                 .switchIfEmpty(Mono.error(() -> new IllegalStateException("Redis returned nothing")));
-        return calls.protect(Operation.RATE_LIMIT, decision, GatewayError.RATE_LIMITER_UNAVAILABLE,
-                "The request was not processed, because its quota cannot be checked at the moment. Try again later.");
     }
 
     static String key(RateCategory category, String client) {

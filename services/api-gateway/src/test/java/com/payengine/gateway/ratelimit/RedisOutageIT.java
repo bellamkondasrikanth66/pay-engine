@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.shaded.org.awaitility.Awaitility;
 
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+
 import static com.payengine.gateway.support.TestGateway.ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,6 +66,32 @@ class RedisOutageIT {
             Awaitility.await().atMost(Duration.ofSeconds(20))
                     .untilAsserted(() -> assertThat(gateway.pay("after").status()).isEqualTo(200));
             assertThat(gateway.get("/actuator/health/readiness").status()).isEqualTo(200);
+        }
+    }
+
+    /** The first call to Redis is the slowest one. It must not happen at the expense of a visitor. */
+    @Test
+    void redisIsAskedBeforeTheGatewayIsReady() {
+        try (TestGateway gateway = TestGateway.start(redis, downstream, TestGateway.quota("general-read", 5))) {
+            assertThat(gateway.bean(ReactiveStringRedisTemplate.class).<String, String>opsForHash()
+                    .multiGet(DistributedRateLimiter.key(RateCategory.GENERAL_READ, "warm-up"),
+                            List.of("level", "updated"))
+                    .block()).doesNotContainNull();
+            assertThat(gateway.metric("payengine.redis.operations")).as("it is no request").isZero();
+        }
+    }
+
+    @Test
+    void gatewayStartsWithoutRedisAndBecomesReadyWithIt() {
+        redis.stop();
+        try (TestGateway gateway = TestGateway.start(redis, downstream)) {
+            assertThat(gateway.get("/actuator/health/readiness").status()).isEqualTo(503);
+            gateway.pay("too early").assertProblem(503, "RATE_LIMITER_UNAVAILABLE");
+
+            redis.start();
+
+            Awaitility.await().atMost(Duration.ofSeconds(20))
+                    .untilAsserted(() -> assertThat(gateway.pay("later").status()).isEqualTo(200));
         }
     }
 
