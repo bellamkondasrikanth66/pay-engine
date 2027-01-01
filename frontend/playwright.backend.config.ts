@@ -22,7 +22,7 @@ export default defineConfig({
   testIgnore: process.env.SCREENSHOTS ? undefined : 'screenshots.spec.ts',
   tsconfig: './tsconfig.node.json',
   workers: 1,
-  reporter: 'list',
+  reporter: process.env.CI ? [['list'], ['junit']] : 'list',
   use: {
     ...devices['Desktop Chrome'],
     baseURL: deployment ?? 'http://localhost:5173',

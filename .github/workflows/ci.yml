@@ -1,0 +1,237 @@
+# Builds and tests every change. See docs/cicd/github-actions.md.
+#
+# It needs no secret and may only read the repository, so it is safe for the code of a stranger's pull request.
+name: CI
+
+on:
+  push:
+    # "ci/**" is for work on the workflows themselves, without a pull request.
+    branches: [main, "ci/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# Only the newest commit of a branch or pull request matters. Results for main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # Playwright and npm should not send statistics, and not ask anything.
+  CI: "true"
+
+jobs:
+  scope:
+    name: What has changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        name: Documentation alone does not need the long tests
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: ./scripts/ci/changes.sh "$BEFORE" >> "$GITHUB_OUTPUT"
+
+  repository:
+    name: Scripts, workflows and settings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the tools
+        run: ./scripts/ci/install-tools.sh "$RUNNER_TEMP/tools" actionlint shellcheck zizmor && echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Shell scripts
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
+      - name: Workflows
+        run: actionlint && zizmor --offline --strict-collection .github
+      - name: Links and diagrams of the documentation
+        run: python3 scripts/ci/check_docs.py
+      - name: The Maven wrapper loads only the version that is pinned by its checksum
+        run: |
+          grep -qxE 'distributionSha256Sum=[0-9a-f]{64}' .mvn/wrapper/maven-wrapper.properties
+          grep -qE '^distributionUrl=https://repo\.maven\.apache\.org/maven2/' .mvn/wrapper/maven-wrapper.properties
+          test -z "$(git ls-files '*.jar')"
+      - name: Settings, networks and secrets of the containers
+        run: ./scripts/test-deployment.sh configuration
+      - name: Alert rules and dashboards
+        run: python3 infrastructure/observability/tests/check_definitions.py
+
+  backend:
+    name: Backend
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          # Only downloaded libraries. "verify" never installs PayEngine's own modules there, so an old
+          # one cannot be used by mistake.
+          cache: maven
+      - name: Compile, unit tests and integration tests
+        # The same as "./mvnw clean verify", and it records which code the tests use. The integration tests
+        # start PostgreSQL, Kafka and Redis themselves, and refuse every other address.
+        run: ./mvnw --batch-mode --no-transfer-progress -Pcoverage clean verify
+      - name: Report of the tests
+        if: ${{ !cancelled() }}
+        run: >
+          python3 scripts/ci/test_report.py "Backend tests"
+          "*/*/target/surefire-reports/TEST-*.xml" "*/*/target/failsafe-reports/TEST-*.xml"
+      - name: Coverage
+        run: ./scripts/ci/coverage.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-coverage
+          path: target/coverage
+          retention-days: 7
+
+  frontend:
+    name: Frontend
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Unit tests
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=test-results/unit.xml
+      - name: Report of the tests
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/ci/test_report.py "Frontend unit tests" test-results/unit.xml
+      - run: npm run build
+      - name: Files of the page
+        run: python3 ../scripts/ci/check_page.py dist
+
+  browser:
+    name: Browser tests (${{ matrix.browser }})
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - name: The built page with an invented gateway
+        run: npm run e2e -- --project "$BROWSER" --reporter=list,junit
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/browser.xml
+      - name: Report of the tests
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/ci/test_report.py "Browser tests in $BROWSER" test-results/browser.xml
+        env:
+          BROWSER: ${{ matrix.browser }}
+      # These tests use invented data and no real session, so a picture or trace contains nothing private.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-failures-${{ matrix.browser }}
+          path: |
+            frontend/test-results/**/*.png
+            frontend/test-results/**/trace.zip
+          retention-days: 3
+          if-no-files-found: ignore
+
+  real-services:
+    name: Browser tests with real services
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+        working-directory: frontend
+      # Real sessions are used here, so no trace or picture of a failure is uploaded.
+      - name: Visitors, simulations and the development workspace
+        run: ./scripts/test-frontend-with-services.sh
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/services.xml
+      - name: Report of the tests
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/test_report.py "Browser tests with real services" frontend/test-results/services.xml
+
+  result:
+    name: CI result
+    # One check that a release and a protected branch can ask for.
+    if: always()
+    needs: [scope, repository, backend, frontend, browser, real-services]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every part has passed, or was not needed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped") and .scope.result == "success" and .repository.result == "success"' > /dev/null
