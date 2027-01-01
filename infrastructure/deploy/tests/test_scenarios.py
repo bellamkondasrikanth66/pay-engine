@@ -62,9 +62,11 @@ def fingerprint():
 
 
 def rows():
-    """One value for each record, to see whether one is missing or has changed."""
+    """One value for each record, to see whether one is missing or has changed. Without the workspaces that have ended,
+    in which the worker notes its progress at any time."""
     return {(table, row[0]) for database, tables in RECORDS.items() for table in tables
-            for row in sql(database, "SELECT md5(t::text) FROM %s t" % table)}
+            for row in sql(database, "SELECT md5(t::text) FROM %s t%s" % (
+                table, " WHERE retired_at IS NULL" if table == "demo_workspaces" else ""))}
 
 
 def unpublished():

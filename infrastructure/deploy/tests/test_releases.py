@@ -338,8 +338,8 @@ class Releases(unittest.TestCase):
                 key = str(uuid.uuid4())
                 answer = visitor.pay(source, destination, "1.11", key)
                 paid.append((key, answer.status, answer.json().get("id") if answer.status in (200, 201, 202) else None))
-                # Slowly enough for the quota of a visitor, which would refuse some of them otherwise.
-                time.sleep(1)
+                # Within the quota of a visitor: 10 at once, and one more every two seconds.
+                time.sleep(2)
         # A notification that exists only as an event in Kafka when the backup is taken.
         run("docker", "stop", containers()["notification-service"]["Id"])
         thread = threading.Thread(target=keep_paying)
