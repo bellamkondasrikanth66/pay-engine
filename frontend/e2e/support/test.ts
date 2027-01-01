@@ -34,6 +34,7 @@ export const test = base.extend<{ gateway: FakeGateway }>({
   gateway: [
     async ({ page, context }, use) => {
       const gateway = new FakeGateway();
+      gateway.simulations.add('payment-refund');
       const forbidden: string[] = [];
       context.on('console', (message) => {
         if (/Content[- ]Security[- ]Policy/i.test(message.text())) {

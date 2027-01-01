@@ -13,6 +13,11 @@ export const PAGES = {
   fraud: '/fraud',
   reconciliation: '/reconciliation',
   notifications: '/notifications',
+  simulations: '/simulations',
+  simulation: '/simulations/concurrent-payments',
+  // The first run of the fixture, see test.ts
+  simulationRun: `/simulations/payment-refund?run=${uuid(20, 1)}`,
+  recording: '/simulations/lost-response?view=recording',
 };
 
 /** Opens a page and waits until it shows its data. */

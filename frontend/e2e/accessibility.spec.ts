@@ -47,6 +47,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByText('Payment held for review')).toBeVisible();
     await check(page, 'outcome');
 
+    await open(page, PAGES.simulationRun);
+    await page.getByRole('heading', { name: 'Technical details' }).click();
+    await check(page, 'technical details');
+    await page.getByRole('button', { name: /^Run/ }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await check(page, 'confirmation of a simulation');
+
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, '/payments');
     await check(page, 'cards');
