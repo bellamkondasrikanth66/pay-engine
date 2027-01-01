@@ -232,7 +232,7 @@ describe('a run', () => {
     expect(within(balances).getByRole('row', { name: /^After/ })).toHaveTextContent('$400.00$100.00');
     expect(within(balances).getByRole('row', { name: /^Net change/ })).toHaveTextContent('-$100.00+$100.00');
     expect(screen.getByRole('region', { name: 'Balances' })).toHaveTextContent(
-      'Total effect on both accounts$0.00',
+      'Total balance preservedBoth accounts together: $500.00 before and after. One ledger posting of $100.00',
     );
     expect(screen.getByRole('region', { name: 'Expected and actual' })).toHaveTextContent(
       'Transfers in the ledger : ConfirmedExpected 1 · Actual 1',
@@ -265,12 +265,8 @@ describe('a run', () => {
     const { id } = gateway.simulations.add('payment-refund');
     renderApp(`/simulations/payment-refund?run=${id}`, gateway);
     const balances = await screen.findByRole('table', { name: 'Balances before and after' });
-    expect(within(balances).getByRole('row', { name: /^After the payment/ })).toHaveTextContent(
-      '$300.00$200.00',
-    );
-    expect(within(balances).getByRole('row', { name: /^After the refund/ })).toHaveTextContent(
-      '$500.00$0.00',
-    );
+    expect(within(balances).getByRole('row', { name: /^After payment/ })).toHaveTextContent('$300.00$200.00');
+    expect(within(balances).getByRole('row', { name: /^After refund/ })).toHaveTextContent('$500.00$0.00');
     expect(within(balances).getByRole('row', { name: /^Net change/ })).toHaveTextContent('$0.00$0.00');
   });
 
@@ -279,7 +275,7 @@ describe('a run', () => {
     const { id } = gateway.simulations.add('insufficient-balance');
     const { user } = renderApp(`/simulations/insufficient-balance?run=${id}`, gateway);
     await seesStatus('Passed');
-    expect(screen.getByRole('region', { name: 'Balances' })).toHaveTextContent('Ledger postingsNone');
+    expect(screen.getByRole('region', { name: 'Balances' })).toHaveTextContent('No ledger posting.');
     await openTab(user, 'Execution Details');
     await user.click(screen.getByRole('heading', { name: 'Technical details' }));
     const details = screen.getByRole('region', { name: 'Technical details' });

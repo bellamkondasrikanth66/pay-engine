@@ -71,6 +71,13 @@ export function balanceEffect({ evidence: { balances } }: Run): BalanceEffect | 
   };
 }
 
+/** What both accounts hold together, or null if the ledger has not reported the same total every time. */
+export function totalOfBalances({ evidence: { balances } }: Run): string | null {
+  const totals = balances.map(({ source, destination }) => sumMoney([source, destination]));
+  const [first] = totals;
+  return first !== undefined && totals.length > 1 && totals.every((total) => total === first) ? first : null;
+}
+
 export type CheckCount = { passed: number; failed: number; unknown: number; total: number };
 
 export function countChecks({ evidence: { expectations } }: Run): CheckCount {

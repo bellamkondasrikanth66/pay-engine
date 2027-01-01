@@ -69,6 +69,16 @@ export function describeStep({ title, detail }: Pick<Step, 'title' | 'detail'>):
   };
 }
 
+const MOMENTS: Record<string, string> = {
+  Before: 'Before payment',
+  'After the payment': 'After payment',
+  'After the refund': 'After refund',
+};
+
+/** Two moments need no explanation. With a refund, there are three. */
+export const describeMoment = (moment: string, moments: number): string =>
+  moments > 2 ? (MOMENTS[moment] ?? moment) : moment;
+
 export type Check = Evidence['expectations'][number];
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
