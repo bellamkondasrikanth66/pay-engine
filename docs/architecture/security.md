@@ -81,7 +81,8 @@ before a line is written.
 
 ## Monitoring
 
-Metrics need a [token of their own](../adr/036-protected-metrics.md), which opens nothing else. Traces contain no
+On a server, metrics need a [token of their own](../adr/036-protected-metrics.md), which opens nothing else. In
+development, this computer can read them without it. Traces contain no
 [content of a request](../observability/distributed-tracing.md#what-is-never-recorded). Grafana, Prometheus and the
 other containers are optional, listen on this computer only and have
 [no special rights](../observability/overview.md#security). On a server, they must stay as private as the services.
@@ -104,7 +105,8 @@ The two settings that relax something stop the start unless the program listens 
 
 They cannot recognise a reverse proxy on that computer, though. So never put one in front of a gateway that has
 `LOCAL_DEVELOPMENT_ACCESS=true`. As a second barrier, requests with a proxy's headers or another host name get no
-development access.
+development access. Docker Desktop is such a proxy: a container that deliberately asks for `localhost` counts as a local
+program, so only run containers that you trust next to this setting.
 
 ### Private network
 

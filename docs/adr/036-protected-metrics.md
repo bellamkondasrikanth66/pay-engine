@@ -14,6 +14,8 @@ such a request.
 - **A collector has a token of its own,** `METRICS_TOKEN`, with at least 32 random characters. It opens
   `GET /actuator/prometheus` and nothing else. The secrets of the services do not open it. Without the setting, no
   collector is accepted.
+- **On a server, nobody reads metrics without the token.** With `LOCAL_DEVELOPMENT_ACCESS=true`, direct requests from
+  the developer's own computer still can, as they can [everything else there](027-authenticated-service-calls.md).
 - **The services keep listening on this computer only.** Docker Desktop forwards `host.docker.internal` to it, so a
   container can reach them without another open address.
 - **The gateway also refuses a collector that comes through a proxy.** On a server, every visitor does. The token alone
@@ -37,6 +39,9 @@ Every other container on this computer could then read the metrics too.
 
 ## Consequences
 
+- On a developer's computer, a container gets `401` without the token. Docker Desktop delivers its requests from the
+  computer's own address, though, so one that pretends to ask for `localhost` is treated like a local program. Only run
+  containers that you trust next to `LOCAL_DEVELOPMENT_ACCESS=true`.
 - Prometheus uses the threads of the application. A service that has no free thread does not answer Prometheus either,
   which the alert `ServiceDown` reports.
 - The token is sent without encryption, like the secrets of the services. Both need a private network or TLS.

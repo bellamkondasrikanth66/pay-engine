@@ -87,7 +87,8 @@ Prometheus shows the services that it reaches, too:
 - **The containers have no special rights.** All capabilities are dropped, none of them sees the Docker socket, and
   Alloy can read only the folder with PayEngine's log files.
 - **Prometheus has a token for the metrics and nothing else.** It has no access to a database, Kafka or Redis, and the
-  token opens no other address. See [ADR 036](../adr/036-protected-metrics.md).
+  token opens no other address. In development, programs on this computer can read metrics without it. On a server, with
+  `LOCAL_DEVELOPMENT_ACCESS=false`, nobody can. See [ADR 036](../adr/036-protected-metrics.md).
 - **The gateway forwards none of it.** Requests of visitors cannot reach `/actuator` of any service.
 - **Metrics, traces and logs contain no secrets and no personal data.** [Tests](#tests) check this.
 
@@ -105,7 +106,7 @@ look broken, and restarts would not help any of them.
 
 | What is proved                                                                   | Where                                          |
 | -------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Only a collector with the token can read metrics, and never through a proxy       | `MetricsTokenTest`, `…ServiceApplicationIT` of each service, `RequestMetricsIT` |
+| On a server, only a collector with the token can read metrics, and never through a proxy | `MetricsTokenTest`, `ServiceAccessTest`, `DemoSessionIT` |
 | Failed transactions, repetitions and recovery do not count twice                 | `PaymentMetricsIT` and its counterparts         |
 | Traces continue across services, and are linked after an event or a recovery      | `PaymentTracesIT`, `NotificationTracesIT`, `TracesIT` |
 | Secrets, headers and addresses with IDs do not appear in traces                   | `TracingTest` and the tests above      |
