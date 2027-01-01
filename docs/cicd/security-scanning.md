@@ -7,7 +7,7 @@
 | Known vulnerabilities in images | Trivy                | All eight images for both processors, and the images of others      | Changes of containers, and each release |
 | Dangerous code               | CodeQL                  | Java, TypeScript, Python and the workflows                          | Every change, every Monday    |
 | Committed secrets            | gitleaks                | The whole history, not only the current files                       | Every change, every Monday    |
-| New libraries                | Dependency review       | Pull requests                                                       | Pull requests                 |
+| New libraries                | Dependency review       | Pull requests                                                       | [Switched off](#switching-more-on) |
 | Dangerous workflows          | zizmor, actionlint      | `.github`                                                           | Every change                  |
 
 ## What stops a change
@@ -53,7 +53,7 @@ counts again. [`scan_report.py`](../../scripts/ci/scan_report.py) refuses one wi
 
 ## Updates
 
-Dependabot suggests updates once a month, in groups, and security updates at once. A new version waits for a week first,
+Dependabot suggests updates once a month, in groups. A new version waits for a week first,
 because a manipulated one is usually discovered within days. **Nothing is merged automatically.** New main
 versions are not suggested, because they need a decision.
 
@@ -67,6 +67,17 @@ For each suggestion:
 
 Images are different: they get Alpine's corrections with every build. So a new release, even without any change of
 the code, is the update.
+
+## Switching more on
+
+The setting "Dependency graph" of this repository is off, which the first pull requests have shown: GitHub refused the
+dependency review. Only the owner can change it, in the settings under "Advanced Security". It costs nothing for a public
+repository, and then
+
+- the variable `DEPENDENCY_REVIEW` with the value `enabled` switches the dependency review on,
+- "Dependabot security updates" can suggest a correction as soon as a vulnerability is known, and not once a month.
+
+Until then, nothing is unprotected: Trivy searches all libraries in every pull request and every Monday.
 
 ## What the searches do not find
 

@@ -130,6 +130,10 @@ These computers are busier than a laptop while several containers start. That ma
 - **Two tests of the gateway were unreliable.** They read a log entry and a metric that are written just after the answer, and
   sometimes came too early. They now wait for them.
 
+- **Three more weaknesses appeared in the first pull requests:** a check for processes of `root` also saw the commands of
+  other tests, a rate had no value because all requests were between two measurements, and the dependency review
+  [is not available](../cicd/security-scanning.md#switching-more-on).
+
 **Not explained:** once, a visitor got a single 503 while the demo was being prepared, when many containers
 started at the same time. Nothing was lost, and the page asks again. It did not happen again, and a failed run now shows
 the reason of the gateway.

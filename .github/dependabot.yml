@@ -2,7 +2,7 @@
 # docs/cicd/security-scanning.md#updates says how they are examined.
 #
 # New main versions are not suggested, because they need a decision: Spring Boot and Spring Cloud belong together,
-# and a new PostgreSQL cannot read the files of an older one. Security updates are not affected by that.
+# and a new PostgreSQL cannot read the files of an older one.
 version: 2
 updates:
   - package-ecosystem: maven

@@ -110,7 +110,9 @@ jobs:
 
   new-dependencies:
     name: New dependencies of a pull request
-    if: github.event_name == 'pull_request'
+    # GitHub answers only if "Dependency graph" is switched on in the settings of the repository. Without it, Trivy above
+    # still searches all libraries. See docs/cicd/security-scanning.md#switching-more-on
+    if: github.event_name == 'pull_request' && vars.DEPENDENCY_REVIEW == 'enabled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
