@@ -1,0 +1,14 @@
+# Findings of CodeQL that were examined and accepted. Each entry needs the exact rule and file, how many findings there
+# are, a reason and a day after which it counts again. One more finding of the same kind in the same file stops the
+# workflow again. scripts/ci/scan_report.py reads this, see docs/cicd/security-scanning.md.
+findings:
+  - id: java/spring-disabled-csrf-protection
+    paths: [libs/workspace/src/main/java/com/payengine/workspace/access/ServiceAccessAutoConfiguration.java]
+    count: 1
+    statement: The services know no cookies or sessions and accept only the Authorization header of another service, which a browser never adds by itself. The gateway, which has the sessions of visitors, checks CSRF tokens.
+    expired_at: 2027-06-30
+  - id: java/user-controlled-bypass
+    paths: [libs/workspace/src/main/java/com/payengine/workspace/access/ServiceAccessAutoConfiguration.java]
+    count: 1
+    statement: The header only takes access away from a request that is otherwise allowed. Requests without credentials are possible only with the setting for local development, which the deployment switches off and verify.py checks.
+    expired_at: 2027-06-30

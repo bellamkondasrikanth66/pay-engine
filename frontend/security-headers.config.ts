@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 /** The page starts with one small script of its own, which chooses the theme. Nothing else may be inline. */
 const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const inlineScripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+const inlineScripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(
   ([, code = '']) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`,
 );
 

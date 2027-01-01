@@ -65,7 +65,7 @@ class DemoSessions {
 
     Mono<DemoSession> reset(ServerWebExchange exchange, int generation) {
         return required(exchange).flatMap(session -> {
-            if (session.generation() == generation + 1) {
+            if (session.generation() - 1 == generation) {
                 // Repeated after a lost response, or by a second click.
                 return describe(exchange, session);
             }

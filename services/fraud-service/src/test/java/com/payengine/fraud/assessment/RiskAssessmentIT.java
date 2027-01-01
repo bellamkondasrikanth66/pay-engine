@@ -268,9 +268,11 @@ class RiskAssessmentIT {
     void busyAccountIsReportedAsTemporaryAndRecordsNothing() throws Exception {
         fraud.assess(source, destination, "10.00").assertOk();
         try (var connection = database.asOwner().getDataSource().getConnection();
-                var statement = connection.createStatement()) {
+                var statement = connection.prepareStatement(
+                        "SELECT 1 FROM account_locks WHERE account_id = ? FOR UPDATE")) {
             connection.setAutoCommit(false);
-            statement.execute("SELECT 1 FROM account_locks WHERE account_id = '" + source + "' FOR UPDATE");
+            statement.setObject(1, source);
+            statement.execute();
 
             fraud.assess(body(payment, source, destination, "10.00")).assertProblem(503, "FRAUD_SERVICE_BUSY");
             // Another account does not have to wait.

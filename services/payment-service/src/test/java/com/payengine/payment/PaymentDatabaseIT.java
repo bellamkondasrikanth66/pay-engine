@@ -113,13 +113,15 @@ class PaymentDatabaseIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"payments, id, REJECTED", "payments, id, FAILED", "refunds, payment_id, REJECTED",
-            "refunds, payment_id, FAILED"})
-    void unansweredLedgerRequestCannotBeCalledUnsuccessful(String table, String column, String status) {
-        assertThatThrownBy(() -> database.asOwner().update("UPDATE " + table + " SET status = '" + status + "', "
-                + "failure_code = 'TEST', completed_at = NULL, unconfirmed_submission_at = now(), "
-                + (table.equals("payments") ? "ledger_transaction_id" : "ledger_reversal_id") + " = NULL WHERE "
-                + column + " = ?", payment)).hasMessageContaining("ck_" + table + "_no_contradiction");
+    @CsvSource({"payments, REJECTED", "payments, FAILED", "refunds, REJECTED", "refunds, FAILED"})
+    void unansweredLedgerRequestCannotBeCalledUnsuccessful(String table, String status) {
+        String update = table.equals("payments")
+                ? "UPDATE payments SET status = ?, failure_code = 'TEST', completed_at = NULL, "
+                        + "unconfirmed_submission_at = now(), ledger_transaction_id = NULL WHERE id = ?"
+                : "UPDATE refunds SET status = ?, failure_code = 'TEST', completed_at = NULL, "
+                        + "unconfirmed_submission_at = now(), ledger_reversal_id = NULL WHERE payment_id = ?";
+        assertThatThrownBy(() -> database.asOwner().update(update, status, payment))
+                .hasMessageContaining("ck_" + table + "_no_contradiction");
     }
 
     @ParameterizedTest

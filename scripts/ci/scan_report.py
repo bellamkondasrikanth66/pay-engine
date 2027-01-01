@@ -18,18 +18,30 @@ ROOT = Path(__file__).resolve().parents[2]
 ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]
 
 
-def accepted():
-    """Trivy reads the same file. Without a complete explanation, an entry may not hide anything."""
+def accepted(file):
+    """Without a complete explanation, an entry may not hide anything. Trivy reads its file itself."""
     entries, problems = [], []
-    for block in re.split(r"\n\s*- id:", (ROOT / ".trivyignore.yaml").read_text())[1:]:
+    for block in re.split(r"\n\s*- id:", (ROOT / file).read_text(encoding="utf-8"))[1:]:
         name = block.split()[0]
         until = re.search(r"expired_at: (\d{4}-\d{2}-\d{2})", block)
         if not until or not re.search(r"statement: .{30,}", block) or not re.search(r"(purls|paths):", block):
-            problems.append("%s in .trivyignore.yaml needs purls or paths, a statement and expired_at" % name)
-        elif (datetime.date.fromisoformat(until.group(1)) - datetime.date.today()).days > 190:
-            problems.append("%s in .trivyignore.yaml is accepted for longer than half a year" % name)
-        entries.append(name)
+            problems.append("%s in %s needs purls or paths, a statement and expired_at" % (name, file))
+            continue
+        days = (datetime.date.fromisoformat(until.group(1)) - datetime.date.today()).days
+        if days > 190:
+            problems.append("%s in %s is accepted for longer than half a year" % (name, file))
+        count, paths = re.search(r"count: (\d+)", block), re.search(r"paths: \[(.*)\]", block)
+        entries.append((name, paths.group(1) if paths else None, int(count.group(1)) if count and days >= 0 else 0))
     return entries, problems
+
+
+def without_accepted(findings, entries):
+    """Only if there are not more of them than were examined."""
+    for rule, path, count in entries:
+        same = {one for one in findings if one[1] == rule and one[2].rsplit(":", 1)[0] == path}
+        if len(same) <= count:
+            findings = findings - same
+    return findings
 
 
 def trivy(report):
@@ -61,12 +73,16 @@ def main():
     for file in sys.argv[2:]:
         report = json.loads(Path(file).read_text(encoding="utf-8"))
         found.update(codeql(report) if "runs" in report else trivy(report))
+    code = any(file.endswith(".sarif") for file in sys.argv[2:])
+    file = ".codeql-accepted.yaml" if code else ".trivyignore.yaml"
+    entries, problems = accepted(file)
+    if code:
+        found = without_accepted(found, entries)
     findings = sorted(found, key=lambda one: (ORDER.index(one[0]), one[1:]))
-    entries, problems = accepted()
     counts = ", ".join("%d %s" % (sum(one[0] == name for one in findings), name.lower()) for name in ORDER if any(one[0] == name for one in findings))
     stopping = [one for one in findings if one[4]]
-    lines = ["### %s" % title, "", "%s. %d of them have to be fixed. Accepted by .trivyignore.yaml: %s" % (
-        counts or "No findings", len(stopping), ", ".join(entries) or "nothing"), ""]
+    lines = ["### %s" % title, "", "%s. %d of them have to be fixed. Accepted by %s: %s" % (
+        counts or "No findings", len(stopping), file, ", ".join(one[0] for one in entries) or "nothing"), ""]
     if findings:
         lines += ["| Severity | Finding | Where | |", "|---|---|---|---|"]
         lines += ["| %s%s | %s | %s | %s |" % (one[0], " ❗" if one[4] else "", one[1], one[2], one[3].replace("|", "/")) for one in findings]
