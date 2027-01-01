@@ -51,6 +51,8 @@ class LogMaskingTest {
 
     @Test
     void theLogFileIsMaskedJson(@TempDir Path directory) throws Exception {
+        // A test before this one may have started logging without a file, and it is only set up once.
+        LoggingSystem.get(getClass().getClassLoader()).cleanUp();
         try (ConfigurableApplicationContext application = new SpringApplicationBuilder(TestApplication.class)
                 .web(WebApplicationType.NONE).profiles("observability")
                 .run("--LOG_DIRECTORY=" + directory, "--TRACING_ENABLED=false")) {

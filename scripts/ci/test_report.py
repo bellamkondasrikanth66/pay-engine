@@ -4,7 +4,7 @@
     test_report.py <title> <pattern of the files>...
 
 It writes a table into the summary, and a message for the counts and for every failed test. Only names, counts and
-the first line of an error are shown. The reports themselves also contain the output and all settings of a test, so
+a few lines of an error are shown. The reports themselves also contain the output and all settings of a test, so
 they are never uploaded. Without a single test, or with a failed one, the exit code is 1.
 """
 import glob
@@ -15,11 +15,14 @@ import xml.etree.ElementTree as ElementTree
 
 SECRET = re.compile(r"(?i)((?:password|secret|token|cookie|authorization)[^\s=:]*\s*[=:]\s*)\S+|\b[0-9a-f]{40,}\b")
 
+COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 
-def clean(text):
-    """One short line without anything that looks like a secret."""
-    lines = (text or "").strip().splitlines()
-    return SECRET.sub(lambda found: (found.group(1) or "") + "***", lines[0] if lines else "")[:300]
+
+def clean(message, text):
+    """The reason in a few words, and what Playwright says about it, without anything that looks like a secret."""
+    lines = (message or text or "").strip().splitlines()[:1]
+    lines += re.findall(r"^\s*(?:Expected|Received|>)[^\n]*", COLOUR.sub("", text or ""), re.M)[:5]
+    return SECRET.sub(lambda found: (found.group(1) or "") + "***", " | ".join(line.strip() for line in lines))[:500]
 
 
 def escape(text):
@@ -46,7 +49,7 @@ def read(files):
                     counts[name] += 1
                     if kind != "skipped":
                         failures.append(("%s.%s" % (case.get("classname", ""), case.get("name", "")),
-                                         clean(found.get("message") or found.text)))
+                                         clean(found.get("message"), found.text)))
     return groups, failures
 
 
