@@ -7,7 +7,8 @@ does not hold balances, which belong to the ledger service.
 - **Swagger UI:** <http://localhost:8081/swagger-ui.html>
 - **OpenAPI:** <http://localhost:8081/v3/api-docs>
 
-The API has no authentication yet and is intended for local use only. The
+Each request needs the [secret of a service that may use the endpoint](../adr/027-authenticated-service-calls.md). In local
+development, requests from the same computer are accepted without one (`LOCAL_DEVELOPMENT_ACCESS=true`). The
 [README](../../README.md#getting-started) explains how to start the service.
 
 | Method  | Path                           | Purpose                         |

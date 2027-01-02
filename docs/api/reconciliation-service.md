@@ -27,7 +27,8 @@ types and results.
 | `POST` | `/api/v1/reconciliation/cases/{id}/test-artifact` | Classify a transaction as proven test data | Yes |
 
 Requests that change something need [operator mode](operator-review.md#enable-operator-mode). Reading
-has no authentication and is intended for local use only.
+needs the [secret of a service that may use the endpoint](../adr/027-authenticated-service-calls.md), or a request from
+the same computer in local development (`LOCAL_DEVELOPMENT_ACCESS=true`).
 
 ## Try it
 

@@ -19,7 +19,8 @@ external service.
 | `PATCH` | `/api/v1/notifications/{id}/read`            | Mark a notification as read         |
 | `GET`   | `/api/v1/notifications/summary`              | Calculate statistics                |
 
-The API has no authentication yet and is intended for local use only.
+Each request needs the [secret of a service that may use the endpoint](../adr/027-authenticated-service-calls.md). In local
+development, requests from the same computer are accepted without one (`LOCAL_DEVELOPMENT_ACCESS=true`).
 
 ## Try it
 

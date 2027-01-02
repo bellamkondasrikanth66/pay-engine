@@ -24,9 +24,9 @@ model behind it.
 | `GET`  | `/api/v1/ledger/transactions/{id}`               | Get a transaction with its entries   |
 
 `/internal` endpoints are for other PayEngine services. They must never be routed
-through the public gateway, which may expose only the `/api` reads. The service has
-no authentication yet, so this separation is a convention and not a security
-control. Run the service on your own machine only.
+through the public gateway, which may expose only the `/api` reads. The service enforces this: it knows each
+caller by [its own secret](../adr/027-authenticated-service-calls.md), and the gateway's secret does not open them. In
+local development, requests from the same computer are accepted without one (`LOCAL_DEVELOPMENT_ACCESS=true`).
 
 Account IDs in requests, balances and entry lists are always the IDs from the
 [account service](account-service.md).

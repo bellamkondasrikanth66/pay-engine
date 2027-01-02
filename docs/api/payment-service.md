@@ -19,7 +19,8 @@ track of the outcome. It never calculates balances.
 | `GET`  | `/api/v1/payments/{id}/refunds`   | List a payment's refunds             |
 | `GET`  | `/api/v1/refunds/{id}`            | Get a refund                         |
 
-The API has no authentication yet and is intended for local use only.
+Each request needs the [secret of a service that may use the endpoint](../adr/027-authenticated-service-calls.md). In local
+development, requests from the same computer are accepted without one (`LOCAL_DEVELOPMENT_ACCESS=true`).
 
 Two more groups are not for clients. [Operator review](operator-review.md) decides about held and
 unclear payments. `/internal/v1/payments/verification` returns payments page by page for the

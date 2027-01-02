@@ -20,9 +20,10 @@ is part of a simulator. See
 | `PATCH` | `/api/v1/fraud/rules/{id}`                         | Change a rule. Only with the `local` profile |
 | `GET`   | `/api/v1/fraud/summary`                            | Calculate statistics                     |
 
-The API has no authentication yet and is intended for local use only. It is made for operators:
-its answers contain thresholds and reasons that customers must not see. There is no endpoint for
-approving or rejecting a held payment yet.
+Each request needs the [secret of a service that may use the endpoint](../adr/027-authenticated-service-calls.md). In local
+development, requests from the same computer are accepted without one (`LOCAL_DEVELOPMENT_ACCESS=true`).
+It is made for operators: its answers contain thresholds and reasons that customers must not see. The payment service
+[approves or rejects held payments](operator-review.md).
 
 ## Try it
 
