@@ -68,16 +68,16 @@ jobs:
           RELEASE_REGISTRY: localhost:5055/payengine
           VERSION: 0.0.0-ci.${{ github.run_number }}
         run: ./scripts/ci/explain.sh Release ./scripts/ci/build-release.sh "$VERSION"
-      - name: Images of others
+      - name: Images of the monitoring
         run: |
           mkdir -p "$RUNNER_TEMP/others"
           sed -nE 's/^ +image: ([^ $]+@sha256:[0-9a-f]+)$/\1/p' \
-            docker-compose.deploy.yml infrastructure/observability/compose.yml | sort -u |
+            infrastructure/observability/compose.yml | sort -u |
             while read -r image; do
               trivy image --quiet --scanners vuln --ignorefile .trivyignore.yaml --format json \
                 --output "$RUNNER_TEMP/others/$(tr -c 'a-z0-9\n' - <<< "${image%@*}").json" "$image"
             done
-          python3 scripts/ci/scan_report.py "Images of others" --only-show "$RUNNER_TEMP"/others/*.json
+          python3 scripts/ci/scan_report.py "Images of the monitoring" --only-show "$RUNNER_TEMP"/others/*.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-parts

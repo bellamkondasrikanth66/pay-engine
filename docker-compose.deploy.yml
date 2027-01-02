@@ -245,7 +245,8 @@ services:
   # ----------------------------------------------------------------------------------- infrastructure
   postgres:
     <<: *container
-    image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    image: payengine/postgres:${PAYENGINE_VERSION:-local}
+    build: {context: ., dockerfile: infrastructure/docker/postgres.Dockerfile}
     # Only the volume with the databases can be changed.
     read_only: true
     tmpfs: ["/run/postgresql:size=1m", "/tmp:size=64m,mode=1777"]
@@ -261,8 +262,6 @@ services:
       - max_connections=${POSTGRES_MAX_CONNECTIONS:-80}
       - -c
       - shared_buffers=${POSTGRES_SHARED_BUFFERS:-128MB}
-    # It starts as root, prepares its folder and then changes to its own user.
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     volumes: ["postgres-data:/var/lib/postgresql"]
     shm_size: 128m
     healthcheck:
@@ -281,7 +280,7 @@ services:
   # Creates the databases and logins that are missing, at every start. It never removes anything.
   postgres-init:
     <<: *container
-    image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    image: payengine/postgres:${PAYENGINE_VERSION:-local}
     restart: "no"
     user: postgres
     read_only: true
@@ -330,7 +329,8 @@ services:
 
   kafka:
     <<: *container
-    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    image: payengine/kafka:${PAYENGINE_VERSION:-local}
+    build: {context: ., dockerfile: infrastructure/docker/kafka.Dockerfile}
     networks: [events]
     environment:
       # KRaft mode: one process is both broker and controller, and there is no ZooKeeper.
@@ -372,7 +372,7 @@ services:
   # Creates the topics that are missing and sets their retention. It never deletes a topic or an event.
   kafka-init:
     <<: *container
-    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    image: payengine/kafka:${PAYENGINE_VERSION:-local}
     restart: "no"
     networks: [events]
     environment:
@@ -388,7 +388,8 @@ services:
   # Sessions and quotas. Nothing is stored on a disk, see docs/adr/029-anonymous-visitor-sessions.md.
   redis:
     <<: *container
-    image: redis:8.2.13-alpine3.22@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
+    image: payengine/redis:${PAYENGINE_VERSION:-local}
+    build: {context: ., dockerfile: infrastructure/docker/redis.Dockerfile}
     user: redis
     read_only: true
     tmpfs: ["/data"]

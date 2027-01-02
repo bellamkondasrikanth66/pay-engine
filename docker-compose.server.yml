@@ -29,6 +29,17 @@ services:
   reconciliation-service:
     image: ${IMAGE_RECONCILIATION_SERVICE:?}
     build: !reset null
+  postgres: &postgres
+    image: ${IMAGE_POSTGRES:?}
+    build: !reset null
+  postgres-init: *postgres
+  kafka: &kafka
+    image: ${IMAGE_KAFKA:?}
+    build: !reset null
+  kafka-init: *kafka
+  redis:
+    image: ${IMAGE_REDIS:?}
+    build: !reset null
 
 networks:
   public:

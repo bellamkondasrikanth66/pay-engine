@@ -35,7 +35,7 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
-  # Base images, with their checksums
+  # Base images with their checksums, also those of PostgreSQL, Kafka and Redis in a deployment
   - package-ecosystem: docker
     directory: /infrastructure/docker
     schedule: {interval: monthly}
@@ -49,7 +49,7 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
-  # PostgreSQL, Kafka, Redis and the monitoring
+  # The monitoring, and the infrastructure of development
   - package-ecosystem: docker-compose
     directories: [/, /infrastructure/observability]
     schedule: {interval: monthly}

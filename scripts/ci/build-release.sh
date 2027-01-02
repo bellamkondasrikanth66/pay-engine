@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the eight images of a release, searches them for vulnerabilities and writes the bundle for a server. Used by
+# Builds the images of a release, searches them for vulnerabilities and writes the bundle for a server. Used by
 # the workflows "Containers" and "Release"; RELEASE_REGISTRY says where the images go. Trivy must be installed.
 #
 #   ./scripts/ci/build-release.sh <version>

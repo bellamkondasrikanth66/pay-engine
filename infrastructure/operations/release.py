@@ -29,7 +29,7 @@ from pathlib import Path
 from common import (DATABASES, HOME, PORTS, ROOT, Refused, check_space, checksum, compose, container, deploy,
                     lock, main, now, run, say, schema_versions, setting, write)
 
-IMAGES = tuple(sorted(PORTS)) + ("web",)
+IMAGES = tuple(sorted(PORTS)) + ("web", "kafka", "postgres", "redis")
 VERSION = re.compile(r"^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(-[0-9a-z]+(\.[0-9a-z]+)*)?$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 REGISTRY = re.compile(r"^[a-z0-9.-]+(:\d+)?(/[a-z0-9._-]+)+$")
@@ -511,7 +511,6 @@ def prepare(arguments):
         check_docker(manifest)
         check_space(SPACE, "a release")
         check_images(manifest)
-        compose("pull", "--quiet", "postgres", "kafka", "redis", script=script(version))
     say("Release %s is ready. Nothing that runs was changed. Next: deploy %s" % (version, version))
 
 

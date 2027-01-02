@@ -106,8 +106,7 @@ class ComposeFiles(unittest.TestCase):
                 self.assertEqual(one["security_opt"], ["no-new-privileges:true"])
                 self.assertTrue(one.get("mem_limit"))
                 self.assertTrue(one.get("pids_limit"))
-                self.assertEqual(set(one.get("cap_add") or []),
-                                 {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"} if name == "postgres" else set())
+                self.assertFalse(one.get("cap_add"))
                 if name not in ("kafka", "kafka-init"):
                     self.assertTrue(one.get("read_only"))
         for name, one in self.everything.items():
@@ -177,12 +176,18 @@ class ComposeFiles(unittest.TestCase):
 
     def test_everything_from_others_has_an_exact_version(self):
         for name, one in self.everything.items():
-            if name not in OWN:
-                self.assertRegex(one["image"], r":v?\d+\.\d+", name)
+            if not one["image"].startswith("payengine/"):
+                self.assertRegex(one["image"], r":v?\d+\.\d+\S*@sha256:[0-9a-f]{64}$", name)
         for file in (ROOT / "infrastructure/docker").glob("*.Dockerfile"):
             for image in re.findall(r"^FROM (?:--\S+ )?(\S+)", file.read_text(), re.M):
                 if ":" in image:
                     self.assertRegex(image, r"@sha256:[0-9a-f]{64}$", file.name)
+
+    def test_the_broker_gets_the_same_corrected_libraries_as_the_services(self):
+        pom, broker = ((ROOT / name).read_text() for name in ("pom.xml", "infrastructure/docker/kafka.Dockerfile"))
+        for name in ("lz4-java", "snappy-java"):
+            version = re.search(r"<%s\.version>(.+?)<" % name, pom).group(1)
+            self.assertIn("/%s/%s/%s-%s.jar /opt/kafka/libs/" % (name, version, name, version), broker)
 
 
 class Settings(unittest.TestCase):

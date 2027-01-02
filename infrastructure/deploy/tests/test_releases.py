@@ -142,7 +142,7 @@ class Releases(unittest.TestCase):
         """Scenario I: a release is checked, prepared and deployed"""
         text, _ = tool("release", "validate", OUTPUT / ("payengine-%s.tar.gz" % FIRST))
         self.assertIn("complete and unchanged", text)
-        self.assertEqual(len(re.findall(r"@sha256:[0-9a-f]{64}$", text, re.M)), 8)
+        self.assertEqual(len(re.findall(r"@sha256:[0-9a-f]{64}$", text, re.M)), len(release.IMAGES))
         tool("release", "prepare", OUTPUT / ("payengine-%s.tar.gz" % FIRST))
         text, _ = tool("release", "deploy", FIRST, "--dry-run")
         self.assertIn("Nothing was changed", text)

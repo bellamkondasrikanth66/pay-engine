@@ -1,7 +1,8 @@
-# All eight images of a release, for both kinds of processors, in one build. See docs/cicd/release-management.md.
+# All images of a release, for both kinds of processors, in one build. See docs/cicd/release-management.md.
 # ./scripts/release.sh build calls this; a build for this computer alone uses docker-compose.deploy.yml.
 #
 # The stages that compile Java and the page are the same for every image and run once, on the processor of the builder.
+# Kafka, PostgreSQL and Redis are the official images with corrections, see docs/adr/046-corrected-images-of-others.md.
 
 variable "REGISTRY" {}
 variable "VERSION" {}
@@ -37,7 +38,7 @@ target "image" {
 }
 
 group "default" {
-  targets = ["web", "service"]
+  targets = ["web", "service", "other"]
 }
 
 target "web" {
@@ -65,4 +66,13 @@ target "service" {
   args       = { SERVICE = service.name, PORT = service.port }
   labels     = labels(service.name)
   tags       = ["${REGISTRY}/${service.name}:${VERSION}", "${REGISTRY}/${service.name}:sha-${COMMIT}"]
+}
+
+target "other" {
+  inherits   = ["image"]
+  name       = other
+  matrix     = { other = ["kafka", "postgres", "redis"] }
+  dockerfile = "infrastructure/docker/${other}.Dockerfile"
+  labels     = labels(other)
+  tags       = ["${REGISTRY}/${other}:${VERSION}", "${REGISTRY}/${other}:sha-${COMMIT}"]
 }

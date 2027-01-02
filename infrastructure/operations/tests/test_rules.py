@@ -68,7 +68,7 @@ class Manifests(unittest.TestCase):
 
     def test_names_every_image_by_its_digest(self):
         lines = release.image_settings(manifest()).splitlines()[1:]
-        self.assertEqual(len(lines), 8)
+        self.assertEqual(len(lines), len(release.IMAGES))
         for line in lines:
             self.assertRegex(line, r"^IMAGE_[A-Z_]+=registry\.example/payengine/[a-z-]+@sha256:[0-9a-f]{64}$")
         overlay = (ROOT / "docker-compose.server.yml").read_text()

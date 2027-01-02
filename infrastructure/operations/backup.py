@@ -321,7 +321,7 @@ def test(arguments):
     metadata = examine(place)
     started = time.time()
     compose_file = (ROOT / "docker-compose.deploy.yml").read_text(encoding="utf-8")
-    image = re.search(r"image: (postgres:\S+)", compose_file).group(1)
+    image = json.loads(compose("config", "--format", "json"))["services"]["postgres"]["image"]
     name = "payengine-backup-test-" + uuid.uuid4().hex[:8]
     # No network, no port and no volume with a name, so it cannot be mistaken for anything else.
     postgres = run("docker", "run", "--detach", "--name", name, "--label", "com.payengine.purpose=backup-test", "--network",
