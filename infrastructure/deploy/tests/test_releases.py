@@ -76,10 +76,13 @@ def make_release(version, schema=12, oldest=12, unhealthy=False):
     return bundle
 
 
-def running():
-    """The versions of the programs that run, from their images."""
+INFRASTRUCTURE = {"kafka", "postgres", "redis"}
+
+
+def running(names=set(release.IMAGES) - INFRASTRUCTURE):
+    """The versions of the programs that run, from their images. Databases and Kafka continue when a release fails."""
     return {one["Config"]["Labels"]["org.opencontainers.image.version"] for name, one in containers().items()
-            if name in release.IMAGES and one["State"]["Running"]}
+            if name in names and one["State"]["Running"]}
 
 
 def payment_schema():
@@ -166,7 +169,7 @@ class Releases(unittest.TestCase):
         self.assertEqual(running(), {FIRST})
         text, _ = tool("release", "deploy", COMPATIBLE)
         self.assertIn("Migrations: payment_db from 12 to 13", text)
-        self.assertEqual((running(), payment_schema()), ({COMPATIBLE}, 13))
+        self.assertEqual((running(), running(INFRASTRUCTURE), payment_schema()), ({COMPATIBLE}, {COMPATIBLE}, 13))
         report(text.strip().splitlines()[-1])
         # The migration adds a column, which changes the text of a payment but no value.
         before = {one for one in before if one[0] != "payments"}
@@ -189,7 +192,7 @@ class Releases(unittest.TestCase):
         self.assertEqual(running(), {COMPATIBLE})
         text, _ = tool("release", "rollback")
         report(text.strip().splitlines()[-1])
-        self.assertEqual((running(), payment_schema()), ({FIRST}, 13))
+        self.assertEqual((running(), running(INFRASTRUCTURE), payment_schema()), ({FIRST}, {FIRST}, 13))
         self.assert_known_payments_survive(before)
         self.pay_and_refund()
 

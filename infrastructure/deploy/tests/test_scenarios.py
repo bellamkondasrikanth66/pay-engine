@@ -184,8 +184,9 @@ class Scenarios(unittest.TestCase):
         # Each request claims another address, and still uses up the same quota.
         left = [int(request("GET", "/api/v1/demo/sessions/current", headers={
             "X-Forwarded-For": "203.0.113.%d" % one, "X-Real-IP": "203.0.113.%d" % one,
-            "Forwarded": "for=203.0.113.%d" % one}).headers["X-RateLimit-Remaining"]) for one in range(3)]
-        self.assertTrue(left[0] > left[1] > left[2], left)
+            "Forwarded": "for=203.0.113.%d" % one}).headers["X-RateLimit-Remaining"]) for one in range(10)]
+        # One place becomes free each second. With a quota for each address, nothing would be used up.
+        self.assertGreaterEqual(left[0] - left[-1], 5, left)
         for path in ("/payments", "/simulations/duplicate-payment", "/an/unknown/page"):
             answer = request("GET", path)
             self.assertEqual((answer.status, '<div id="root">' in answer.body), (200, True), path)
