@@ -205,12 +205,11 @@ Docker, a published port also gets past the usual firewall rules of the server.
 [Security architecture](security.md#private-network) has the rules for a server.
 [`docker-compose.deploy.yml`](../../docker-compose.deploy.yml) follows them with containers on one computer.
 
-## Before a public deployment
+## In the public deployment
 
-There is no deployment yet. [Security architecture](security.md#before-a-public-deployment) lists what is missing for
-one. For the gateway itself, these points remain:
+[Nginx](../deployment/reverse-proxy.md) serves the frontend and the gateway under one origin, and `GATEWAY_TRUSTED_PROXIES`
+names its network. [Security architecture](security.md#public-deployment) has the state of the whole deployment. For the
+gateway itself, these limits remain:
 
-1. A reverse proxy with HTTPS that serves the frontend and the gateway under one origin, and its address in
-   `GATEWAY_TRUSTED_PROXIES`.
-2. Protection against attacks from many addresses, which these rate limits do not provide.
-3. Redis with a standby instance, if the demo has to survive its failure. Clients cannot do anything without it.
+1. Its rate limits do not stop an attack from many addresses. That is the task of Cloudflare in front.
+2. Redis has no standby instance. If it fails, clients cannot do anything until it is back.

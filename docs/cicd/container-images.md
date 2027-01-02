@@ -21,7 +21,7 @@ Alpine packages and creates a user, runs for each processor.
 | ------------------------------------------------ | ---------------------------------------------------------------------- |
 | All eleven images exist for x86 and ARM          | The build fails if the list of an image does not name exactly both     |
 | They **run** on x86 and on ARM                   | Complete deployments with the same tests, on real computers with each processor. They build the images themselves |
-| The published images run                         | **Not known yet,** because nothing was published. The server would be the first to use them |
+| The published images run                         | Release `1.0.0-rc.1` is the [public demo](../deployment/server-architecture.md#the-public-demo), on one of the two kinds |
 
 So ARM is not only emulated: GitHub offers real ARM computers. The [results](../deployment/testing.md#on-github) are
 with the other tests. AWS Graviton has another ARM processor than both of them, so a first start there is still a test.
@@ -49,12 +49,12 @@ What exactly is in an image is therefore told by its list of parts, and not by t
 ## Registry
 
 GitHub's own registry (GHCR) fits, because the workflow can sign in with the token that GitHub gives it for a few
-minutes. No password has to be created. **Nothing is stored there yet.**
+minutes. No password has to be created. All eleven images of `1.0.0-rc.1` are there for both processors.
 
-| Subject               | State or plan                                                                                      |
+| Subject               | State                                                                                              |
 | --------------------- | -------------------------------------------------------------------------------------------------- |
 | Who may write         | Only the job `publish`, after a person has agreed                                                  |
-| Who may read          | New packages are private. They can be made public in their settings, which cannot be undone. A server needs a token with `read:packages` for private ones |
+| Who may read          | Everybody. The packages are public, so a server needs no login. New packages begin as private, and making them public cannot be undone |
 | Costs                 | Free for public packages. Private ones share a small free amount, about one release                |
 | How long              | All releases that run, the one before, and those of every backup. Nothing deletes images by itself |
 | Cleaning up           | By hand in the settings of the package, the oldest first. An image for two processors consists of several entries without a name, which belong to it and must stay |

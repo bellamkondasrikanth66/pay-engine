@@ -1,7 +1,7 @@
 # CI/CD
 
-Every change is built and tested on computers of GitHub. From a tag, the same scripts can make a release. Nothing is
-published or deployed by itself, and **both are switched off at the moment**.
+Every change is built and tested on computers of GitHub. From a tag, the same scripts make and publish a release. The first one,
+`1.0.0-rc.1`, was published on January 2, 2027. **Nothing is deployed by itself:** a person does that on the server.
 
 | Page                                         | Content                                                      |
 | -------------------------------------------- | ------------------------------------------------------------ |
@@ -9,7 +9,7 @@ published or deployed by itself, and **both are switched off at the moment**.
 | [Security scanning](security-scanning.md)    | What is searched, what stops a change, exceptions and updates |
 | [Remaining findings](remaining-findings.md)  | Known vulnerabilities that are not corrected yet, and why     |
 | [Container images](container-images.md)      | Both kinds of processors, tags, contents and the registry    |
-| [Release management](release-management.md)  | Versions, the manifest, and how publishing is switched on    |
+| [Release management](release-management.md)  | Versions, the manifest, publishing and deployment            |
 
 On the server: [architecture](../deployment/server-architecture.md), [deployment](../deployment/deployment.md),
 [rollback](../deployment/rollback.md), [backups](../deployment/backup-and-restore.md).
@@ -22,7 +22,7 @@ flowchart LR
     CI & SEC & CON --> MAIN["main"]
     MAIN -->|"a person sets the tag v1.2.0"| REL["Release<br/>asks for the three results,<br/>builds and examines"]
     REL -->|"only if switched on,<br/>and a person agrees"| PUB[("Registry and<br/>draft release")]
-    PUB -->|"a person starts Deploy"| DEP["Checks, and then<br/>nothing yet: no server"]
+    PUB -->|"a person runs release.sh"| DEP["Server"]
 ```
 
 ## The life of a release

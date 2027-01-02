@@ -39,7 +39,7 @@ What was examined for a server on the internet, what was changed, and what remai
 | Change the code through a pull request       | Workflows of pull requests get no secret and can only read                 | Somebody has to read the change |
 | Put another image in place of ours           | The bundle names digests, and labels are compared                          | Bundle and images replaced together |
 | Take over a service                          | No way to the internet or to other databases, no shell tools of the host   | It can name other workspaces to other services |
-| Take over the server                         | Firewall, updates, SSH with keys, which are the work of the next phase     | Everything on it, including the secrets |
+| Take over the server                         | No open port for the web. Firewall, updates and access are settings of the server | Everything on it, including the secrets |
 | Delete all data, by mistake or on purpose    | Scripts refuse. Backups                                                    | The backups are on the same disk |
 
 ## Secrets
@@ -47,7 +47,8 @@ What was examined for a server on the internet, what was changed, and what remai
 They are files that are [not encrypted](configuration.md#limits). [Replacing them](maintenance.md#replacing-secrets) is
 described and takes one interruption.
 
-On AWS, *Systems Manager Parameter Store* (without a fee for standard parameters) or *Secrets Manager* could keep them. The
+On AWS, *Systems Manager Parameter Store* (without a fee for standard parameters) or *Secrets Manager* could keep them. This is
+not implemented. The
 server would read them with the role of its instance and write the same files before the start, so neither images nor
 Compose files would change. That protects against a lost copy of the disk, and not against somebody who controls the
 running server.

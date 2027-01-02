@@ -19,7 +19,7 @@ that are affected.
 | Setting                                            | Default             | Meaning                                              |
 | -------------------------------------------------- | ------------------- | ---------------------------------------------------- |
 | `DEPLOY_PROJECT`                                   | `payengine-deploy`  | Start of the names of containers, networks, volumes  |
-| `WEB_ADDRESS`                                      | `127.0.0.1`         | No other value is accepted yet                       |
+| `WEB_ADDRESS`                                      | `127.0.0.1`         | No other value is accepted. A tunnel or another proxy reaches it from the same server |
 | `WEB_PORT`, `PUBLIC_ORIGIN`                        | `8443`, `https://localhost:8443` | The address in the browser. Change both together |
 | `EDGE_SUBNET`                                      | `172.31.83.0/28`    | [Network](networking.md#names) of Nginx and the gateway |
 | `PAYENGINE_VERSION`                                | `local`             | Tag of the images                                    |

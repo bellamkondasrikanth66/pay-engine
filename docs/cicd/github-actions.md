@@ -5,8 +5,8 @@
 | [CI](../../.github/workflows/ci.yml)                            | `main`, branches `ci/...`, pull requests   | Scripts and settings, backend with coverage, frontend, browser tests in Chromium and Firefox, browser tests with real services |
 | [Security](../../.github/workflows/security.yml)                | The same, and every Monday                 | [Code, libraries, Dockerfiles, secrets](security-scanning.md) |
 | [Containers](../../.github/workflows/containers.yml)            | The same, if something for the containers changed | Images for two processors, and complete deployments on both |
-| [Release](../../.github/workflows/release.yml)                  | A tag `v1.2.0`, or by hand to try it out   | [Builds and examines](release-management.md). Publishing is switched off |
-| [Deploy](../../.github/workflows/deploy.yml)                    | Only by hand                               | [Checks a release](release-management.md#deployment-from-github). Deploying is switched off |
+| [Release](../../.github/workflows/release.yml)                  | A tag `v1.2.0`, or by hand to try it out   | [Builds and examines](release-management.md), and [publishes](release-management.md#publishing) from a tag |
+| [Deploy](../../.github/workflows/deploy.yml)                    | Only by hand                               | [Checks a release](release-management.md#deployment-from-github). Not connected to the server, and never used |
 
 If only documentation has changed, CI leaves out the long tests and Containers does not start. A release needs all
 three for its exact commit. They can be started by hand for it.
@@ -28,7 +28,7 @@ Anybody can send a pull request with code of their own, which then runs here. So
 
 - **No workflow knows a secret.** There is none in the repository.
 - Each one starts without any right. Nearly every job may only read the code. The exceptions are the search in the code,
-  which stores its findings, and [the job that publishes](release-management.md#switching-publishing-on).
+  which stores its findings, and [the job that publishes](release-management.md#publishing).
 - `pull_request_target`, which would give strangers' code the rights of `main`, is not used. Neither are computers of our own.
 - Actions of others are named by commit and not by version, because a version can be moved.
   [Dependabot](security-scanning.md#updates) suggests newer ones.

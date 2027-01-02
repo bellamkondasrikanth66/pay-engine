@@ -13,7 +13,7 @@ endpoints.
 
 ## Run a scenario
 
-1. [Start all services and the frontend](../../README.md#getting-started) and open <http://localhost:5173>.
+1. [Start all services and the frontend](../development.md) and open <http://localhost:5173>.
 2. Choose **Launch Interactive Demo** and wait until the sandbox is ready.
 3. Open **Simulation Lab** in the navigation.
 4. Choose **Run Simulation** on a card, read what will happen, and confirm with **Run now**.

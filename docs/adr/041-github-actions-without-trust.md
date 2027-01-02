@@ -35,3 +35,5 @@ code then runs in every workflow. Later, a workflow shall publish images and dep
 - The workflows do not protect `main` by themselves. That is a setting of the repository, which is not switched on.
 - *Deploy* and the publishing job were examined, but **never executed**. They will have to prove themselves when they are
   switched on.
+
+**Update, January 2, 2027:** the publishing job was switched on and has published `1.0.0-rc.1`. *Deploy* has still never run.

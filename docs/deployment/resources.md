@@ -3,8 +3,8 @@
 What the whole application needs in Docker, and what that says about a server.
 
 Measured on January 1, 2027 with a new deployment: Apple M1 with 8 processors, macOS, and Docker Desktop with 3.9 GB of
-memory. **This is a laptop.** Docker runs in a virtual machine there, and a Linux server will give other figures. Nothing
-was measured on one.
+memory. **This is a laptop.** Docker runs in a virtual machine there, and a Linux server will give other figures. No
+measurement of the public server is recorded.
 
 ## Memory
 
@@ -130,7 +130,7 @@ a part of their processors all the time, and PayEngine without visitors already 
 If each one needs no more than 0.7 GB and hardly any processor time, the memory of 8 GB would be enough. Four more of this
 size would need about 11 GB in addition and do not fit.
 
-The images should be [built elsewhere](overview.md#before-a-server-on-the-internet): Maven needs memory and processors
+The images should be [built elsewhere](overview.md#on-a-server): Maven needs memory and processors
 that the running application would miss.
 
 ## Measuring again

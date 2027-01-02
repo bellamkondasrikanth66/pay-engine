@@ -59,7 +59,7 @@ Without an earlier release, a failed first one is stopped, with exit code 1.
 - A version that was prepared cannot change. Another bundle with the same number is refused.
 
 **The bundle has no signature that the server checks.** Whoever can replace both the bundle and the images can deploy
-something else. The published images will have [attestations](../cicd/release-management.md#proof-of-origin), which can
-be checked by hand.
+something else. The bundle of a published release has an [attestation](../cicd/release-management.md#proof-of-origin), which
+can be checked by hand.
 
 Decision: [ADR 042](../adr/042-releases-with-a-manifest.md).

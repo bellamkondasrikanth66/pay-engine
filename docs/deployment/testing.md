@@ -124,7 +124,7 @@ These computers are busier than a laptop while several containers start. That ma
 
 ## What is not tested
 
-- A public address, a certificate that browsers know, or a real server. Linux itself is tested on GitHub.
+- The public server, and the way through Cloudflare. Linux itself is tested on GitHub.
 - A migration of real size. Those of the tests change an empty column.
 - Days of operation, a disk that is really full, or an attack with many requests.
 

@@ -1,8 +1,7 @@
 # System overview
 
-This document describes the target architecture of PayEngine. Unless a section
-says otherwise, it describes planned behaviour. The
-[README](../../README.md#implementation-status) lists what is implemented.
+This document describes the architecture of PayEngine as it is implemented. The
+[project handover](../PROJECT_HANDOVER.md) describes its current state and how it is operated.
 
 ## Purpose
 

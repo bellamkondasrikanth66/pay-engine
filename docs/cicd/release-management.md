@@ -1,6 +1,10 @@
 # Release management
 
-A release is a **version, a commit, eleven images by digest, and the files to start them**. Nothing has been released so far.
+A release is a **version, a commit, eleven images by digest, and the files to start them**.
+
+| Version      | Tag             | Commit    | Published                                              |
+| ------------ | --------------- | --------- | ------------------------------------------------------ |
+| `1.0.0-rc.1` | `v1.0.0-rc.1`   | `a78e498` | January 2, 2027. Runs as the [public demo](../deployment/server-architecture.md#the-public-demo) |
 
 ## Version
 
@@ -61,18 +65,18 @@ export RELEASE_REGISTRY=localhost:5055/payengine RELEASE_PLATFORMS=linux/arm64
 3. `git tag v1.2.0 && git push origin v1.2.0`
 
 The workflow *Release* refuses a tag that is not on `main`, and a commit without successful runs of CI, Security and
-Containers. It builds for both processors, searches for vulnerabilities and keeps the bundle for seven days. **Publishing
-is skipped** as long as it is switched off.
+Containers. It builds for both processors, searches for vulnerabilities and keeps the bundle for seven days. Then it
+publishes, if that is switched on.
 
-## Switching publishing on
+## Publishing
 
-Not done. It needs these settings of the repository, and a decision:
+It was switched on for `1.0.0-rc.1`. It needs these settings of the repository:
 
-1. *Settings → Environments → release*: you as a required reviewer, and only tags `v*`. For a public repository, this is free.
+1. *Settings → Environments → release*: the owner as a required reviewer, and only tags `v*`. For a public repository, this is free.
 2. *Settings → Secrets and variables → Actions → Variables*: `RELEASE_PUBLISHING` = `enabled`.
 
-Then the job `publish` waits for your consent. It builds the images again, searches them again, stores them in
-[GitHub's registry](container-images.md#registry), and creates a **draft** of a release on GitHub. Only you publish the draft. A
+Then the job `publish` waits for the consent of the reviewer. It builds the images again, searches them again, stores them in
+[GitHub's registry](container-images.md#registry), and creates a **draft** of a release on GitHub. Only the owner publishes the draft. A
 version that was published before is refused.
 
 No password or token has to be created for this.
@@ -88,12 +92,13 @@ gh attestation verify payengine-1.2.0.tar.gz --repo bellamkondasrikanth66/pay-en
 
 ## Deployment from GitHub
 
-The workflow *Deploy* is a preparation. Only a person can start it, with a version. It checks the tag, the results of all
-four workflows, the signature and the content of the bundle. Then it ends, because **there is no server**.
+Releases are deployed by hand [on the server](../deployment/deployment.md). The workflow *Deploy* is only a preparation and has
+never run. It would check the tag, the results of all four workflows, the signature and the content of the bundle. Then it
+ends, because **it is not connected to the server**.
 
-Before it can do more, the next phase has to
+Before it can do more, somebody has to
 
-1. create the environment `production` with you as a required reviewer,
+1. create the environment `production` with the owner as a required reviewer,
 2. create a role at AWS that trusts only this repository and this environment (OIDC). Then GitHub needs no stored key,
 3. replace the last step with a command through AWS Systems Manager. The server itself runs `release.sh prepare` and `deploy`
    or `rollback`. It needs no open port, and nobody an SSH key,

@@ -1,8 +1,8 @@
 # Security architecture
 
 PayEngine moves virtual money only, but it treats records as if they mattered: nobody may see or change what belongs
-to somebody else. This document describes who can reach what, how that is enforced, and what a server would need.
-**Nothing is deployed yet**, and [some protection is still missing](#before-a-public-deployment) for that.
+to somebody else. This document describes who can reach what, how that is enforced, and what a server needs.
+Release `1.0.0-rc.1` is public, and [some points are still open](#public-deployment).
 
 ## Who can do what
 
@@ -33,7 +33,7 @@ flowchart TB
     O["Operator, developer"] -.->|"only on the same computer"| S
 ```
 
-The proxy is not part of this repository yet. In development, Vite takes its place.
+The proxy is [Nginx in the container `web`](../deployment/reverse-proxy.md). In development, Vite takes its place.
 
 | Attempt                                     | What stops it                                                                                       |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -69,7 +69,7 @@ server has to send with it:
 - No frames, no referrer, and no guessing of content types.
 
 The [browser tests](../frontend/testing.md) use the built page with exactly these headers, and fail as soon as it needs
-something that they forbid. A web server with HTTPS should add `Strict-Transport-Security`.
+something that they forbid. Nginx adds `Strict-Transport-Security` for every name except `localhost`.
 
 ## Logs
 
@@ -123,22 +123,22 @@ them therefore has to be private:
 
 [Internal services stay private](api-gateway.md#internal-services-stay-private) lists the addresses for each case.
 
-## Before a public deployment
+## Public deployment
 
-The [demo workspaces](demo-workspaces.md) make it possible to let anonymous visitors in. At least this is still
-missing:
+The [demo workspaces](demo-workspaces.md) make it possible to let anonymous visitors in. The public demo runs on one server
+behind a [Cloudflare Tunnel](../deployment/server-architecture.md#the-public-demo). State of each point:
 
-1. A name, and a certificate that browsers know. The [reverse proxy](../deployment/reverse-proxy.md) with HTTPS exists,
-   but its certificate is only for this computer.
-2. A server with a firewall. The [private networks](../deployment/networking.md) and the images with memory limits exist
-   and were only used on a laptop.
-3. A safe place for the secrets of the server. They are [files without encryption](../deployment/configuration.md#limits).
-4. Protection against a flood from many addresses. [Limits](../deployment/resource-protection.md) for everybody together exist,
-   but nothing in front of the server.
-5. A receiver for the [alerts](../observability/alerting.md#sending-alerts-somewhere). They can be sent to a webhook, which was
-   only tried with a receiver on the same computer.
-6. A place for [backups](../deployment/backup-and-restore.md#backups-in-another-place) outside of the server.
-7. A review by somebody who did not write it. There has been none.
+1. **Done:** a name, and a certificate that browsers know. Cloudflare has both. A redirect from `http://` is
+   [still missing](../PROJECT_HANDOVER.md#check-on-the-server).
+2. **Done:** no open port for the web. Nginx listens on `127.0.0.1` only, and the tunnel connects from the inside. The firewall
+   of the server is a setting at AWS, which this repository cannot show.
+3. **Partly:** Cloudflare stands in front of the server. [Limits](../deployment/resource-protection.md) for each address also need
+   the [real address of a visitor](../deployment/reverse-proxy.md#addresses-of-visitors).
+4. **Open:** a safe place for the secrets of the server. They are [files without encryption](../deployment/configuration.md#limits).
+5. **Open:** a receiver for the [alerts](../observability/alerting.md#sending-alerts-somewhere). They can be sent to a webhook,
+   which was only tried with a receiver on the same computer.
+6. **Open:** a place for [backups](../deployment/backup-and-restore.md#backups-in-another-place) outside of the server.
+7. **Open:** a review by somebody who did not write it. There has been none.
 
 ## Known limitations
 

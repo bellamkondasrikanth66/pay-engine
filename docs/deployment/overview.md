@@ -3,21 +3,21 @@
 The whole of PayEngine runs in containers on one computer: the page, the gateway, the six services, PostgreSQL, Kafka
 and Redis. One script creates the settings, builds the images and starts everything.
 
-**This is not a public deployment, and it is not ready to be one.** It listens on `127.0.0.1` only, has a certificate
-that no browser knows, and handles virtual money. [What is missing](#before-a-server-on-the-internet) is listed below.
+**A local start is not a public deployment.** It listens on `127.0.0.1` only and has a certificate that no browser knows. The
+[public demo](server-architecture.md#the-public-demo) runs the same containers from a published release. All money is virtual.
 
 | Page                                       | Content                                                        |
 | ------------------------------------------ | -------------------------------------------------------------- |
 | [Quick start](quick-start.md)              | From a clone to the running application                         |
 | [Operation](operation.md)                  | Start, stop, health checks and storage                         |
-| [Server architecture](server-architecture.md) | How a release would run on a server                         |
+| [Server architecture](server-architecture.md) | How a release runs on a server, and the public demo         |
 | [Deployment](deployment.md)                | Deploying a release, step by step                              |
 | [Rollback](rollback.md)                    | Returning to an older release, and when that is refused        |
 | [Backup and restoration](backup-and-restore.md) | Saving all databases, restoring them, and disasters       |
 | [Maintenance](maintenance.md)              | What grows, and what to do about it                            |
 | [Resource protection](resource-protection.md) | Limits for visitors and floods of requests                  |
 | [Hardening](security-hardening.md)         | What was examined, and which threats remain                    |
-| [AWS readiness](aws-readiness.md)          | Recommended server, and what is still needed                   |
+| [Server at AWS](aws-readiness.md)          | The recommendation from before the deployment, and its state   |
 | [Configuration](configuration.md)          | All settings, and where the secrets are                        |
 | [Networks](networking.md)                  | Which container reaches which                                  |
 | [Reverse proxy](reverse-proxy.md)          | HTTPS, paths, headers and errors at the entrance               |
@@ -79,7 +79,7 @@ The last three are the official images [with corrections](../adr/046-corrected-i
 Both ways stay. They share no database, volume, network, port or secret, and can even run at the same time if there is
 enough memory.
 
-|                    | [Development](../../README.md#getting-started)       | Containers                                     |
+|                    | [Development](../development.md)       | Containers                                     |
 | ------------------ | ---------------------------------------------------- | ---------------------------------------------- |
 | For                | Changing the code                                    | Using the application as it would be delivered |
 | Services           | Java processes, started one by one or from an editor | Containers                                     |
@@ -95,29 +95,27 @@ enough memory.
 - **One of each.** If the computer or a container fails, that part is missing until it is back. Payments recover by
   themselves, but nobody takes over in the meantime.
 - Redis forgets all sessions when it restarts. Visitors then start a new demo.
-- Backups stay on the same computer, and no alert has been sent anywhere else yet.
+- Backups stay on the same computer, and alerts stay in a log unless a webhook is set.
 - Traffic between the containers is not encrypted, and [secrets are plain files](configuration.md#limits).
 - Operator functions are off. A payment that is held for review stays held in this installation.
 - The files are written for one computer. Several servers need another tool, such as Kubernetes or ECS.
 
-## Before a server on the internet
+## On a server
 
-The containers are meant to work on a Linux server as they are, for example a virtual machine at AWS. This has not been
-tried. At least these points come first:
+The containers run on a Linux server as they are. A server does not build images: it gets a
+[published release](deployment.md) from GitHub's registry. What was needed for that, and what is still open:
 
-1. **A name and a certificate that browsers know,** and a way to renew it. Nginx reads both from files. Port 80 is not
-   published, which some certificate authorities need.
-2. **A public address on purpose.** `check` refuses any other than `127.0.0.1` today.
-3. **A firewall** that lets in only HTTPS and the access for administration. Docker opens its published ports by itself.
-4. **Secrets from a safe place,** such as AWS Systems Manager or Secrets Manager, written into the same files.
-5. **Backups in another place.** They [exist](backup-and-restore.md), but only on the same disk.
-6. **Alerts that reach a person.** They [can be sent](../observability/alerting.md#sending-alerts-somewhere), and nobody receives
-   them yet.
-7. **Published images.** [Everything is prepared](../cicd/release-management.md#switching-publishing-on) and switched off.
-8. **Protection against a flood from many addresses.** [Limits for everybody](resource-protection.md) protect the services,
-   and not the line to the server.
-9. **A measurement on that server.** [Resources](resources.md) come from a laptop.
-10. **A security review** by somebody who did not write this.
+| Subject                                   | State                                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Name and certificate that browsers know   | Cloudflare has both                                                                      |
+| Way to the server                         | A Cloudflare Tunnel from the inside. `check` still refuses every address except `127.0.0.1` |
+| Published images                          | [In GitHub's registry](../cicd/container-images.md#registry) since `1.0.0-rc.1`          |
+| Protection against floods                 | Cloudflare in front, and [limits for everybody](resource-protection.md)                  |
+| Firewall, updates, access                 | Settings of the server. See the [checklist](../PROJECT_HANDOVER.md#check-on-the-server)   |
+| Secrets from a safe place                 | Open. They are [files](configuration.md#limits)                                          |
+| Backups in another place                  | Open. They [exist](backup-and-restore.md), but only on the same disk                     |
+| Alerts that reach a person                | Open. They [can be sent](../observability/alerting.md#sending-alerts-somewhere)          |
+| A measurement on that server              | Open. [Resources](resources.md) come from a laptop                                       |
+| A security review by somebody else        | Open                                                                                     |
 
-[Security architecture](../architecture/security.md#before-a-public-deployment) has the same list from the view of the
-application.
+[Security architecture](../architecture/security.md#public-deployment) has the same subject from the view of the application.

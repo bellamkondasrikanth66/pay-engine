@@ -1,8 +1,8 @@
 # Resource sizing
 
 How much memory, processor and disk PayEngine needs with and without monitoring, and what that says about a server. The
-figures were [measured on a laptop](../performance/benchmark-results.md). **Nothing has been tried on AWS or on any other
-server yet,** so every statement about a server below is an estimate.
+figures were [measured on a laptop](../performance/benchmark-results.md) before the public deployment. **No measurement of the
+public server is recorded,** so every statement about a server below is an estimate.
 
 These are Java processes outside of containers. [Resources of the containers](../deployment/resources.md) has the
 figures for the whole application in Docker.
@@ -116,4 +116,4 @@ third of a core counts towards that part, so check the credits of such a type be
 | Memory                       | macOS compresses memory, Linux does not. The figures above include what was compressed      |
 | Network                      | The time to the visitor is added. Here it was zero                                          |
 
-Before a deployment, repeat the [tests](../performance/methodology.md) on the chosen server.
+The [tests](../performance/methodology.md) have not been repeated on a server. Never run them against the public demo.

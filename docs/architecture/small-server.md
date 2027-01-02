@@ -1,8 +1,8 @@
 # Running on a small server
 
-PayEngine should later fit on an inexpensive server that it shares with other projects. It is not on a server yet, and
-the [conditions for that](security.md#before-a-public-deployment) come first. This page contains what was measured and
-what it says about the size of a server.
+PayEngine is meant to fit on an inexpensive server. This page contains what was measured on a laptop before the
+[public deployment](security.md#public-deployment), and what it says about the size of a server. No measurement of
+the public server is recorded.
 
 **Newer measurements** of the whole application in containers are in
 [Resources of the containers](../deployment/resources.md). Those with defined workloads, with monitoring and for more
@@ -96,7 +96,7 @@ java -Xmx180m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar services/payment-ser
   workspaces, connections and simultaneous preparations is [limited](../adr/032-demo-limits.md).
 - **Pages in the background ask for nothing.** Figures refresh only while the page is visible.
 - **Parts can stay off.** Payments work without Kafka, the notification service and the reconciliation service. Events
-  wait in the database until they run. See [Use less memory](../../README.md#use-less-memory).
+  wait in the database until they run. See [Use less memory](../development.md#use-less-memory).
 
 ## Sharing the server
 

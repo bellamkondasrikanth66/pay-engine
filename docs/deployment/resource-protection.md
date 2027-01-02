@@ -65,5 +65,5 @@ alert [GatewayOverloaded](../observability/troubleshooting.md#gatewayoverloaded)
 - **Many addresses at once.** With five visitors, five people can occupy the demo. That is the price for a small server,
   and nobody loses data by it. Other visitors read when they can try again.
 - **A flood of data.** If it fills the line to the server, no program on that server can help. Only a provider in front of
-  it can, such as AWS Shield Standard with CloudFront, or Cloudflare. That is a decision for the public deployment.
+  it can. The public demo is behind Cloudflare.
 - Connections that are opened and never used are ended by Nginx after 10 seconds, but still need a place.

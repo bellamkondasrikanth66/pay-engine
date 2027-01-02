@@ -132,7 +132,7 @@ the same restoration was repeated. It continues with the database where it ended
 | The volume of PostgreSQL, or a table was damaged | [Restore](#restoring) into a new deployment, compare, and then change the address | Everything since the last backup |
 | The whole server                          | A new server, the bundle, settings and secrets, and the newest backup **from another place** | Everything since that backup |
 
-The last line needs a copy of the backups elsewhere, **which does not exist yet.**
+The last line needs a copy of the backups elsewhere, **which PayEngine does not create.**
 
 ### How much may be lost, and how long it may take
 
@@ -149,7 +149,7 @@ With real money, a day of loss would be unacceptable. That would need continuous
 
 ## Backups in another place
 
-Planned for the server, and not implemented:
+Recommended for the public server, and not implemented:
 
 1. Encrypt on the server, before anything leaves it, for example with `age` and a public key. The private key is kept
    somewhere else, so a stolen server cannot read old backups.

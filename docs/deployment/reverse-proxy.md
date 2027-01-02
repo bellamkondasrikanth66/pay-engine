@@ -43,8 +43,12 @@ The gateway believes them from the network `edge` only.
 If [another proxy of the same server](server-architecture.md#name-and-certificate) stands in front, `FRONT_PROXY=host` lets
 Nginx take the address from its `X-Forwarded-For`. Only connections from this computer itself are believed.
 
+**This includes Cloudflare Tunnel.** `cloudflared` connects from the server itself, so without `FRONT_PROXY=host` all visitors
+seem to have one address. They would share the quota of five launches in an hour. Cloudflare adds the address that it sees
+at the end of `X-Forwarded-For`, and Nginx believes only this last one.
+
 On Docker Desktop, all visitors seem to have the same address, because its own network layer is in between. They share
-one quota for launching demos. On a Linux server, Nginx normally sees the real address. This has to be checked there.
+one quota for launching demos. On a Linux server without another proxy, Nginx normally sees the real address.
 
 ## Limits
 

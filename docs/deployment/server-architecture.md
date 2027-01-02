@@ -1,7 +1,27 @@
 # PayEngine on a server
 
-How a release would run on one Linux server, for example an EC2 instance. **No such server exists.** What is described
-here was tried on computers of GitHub and on a laptop, always without a public address.
+How a release runs on one Linux server, for example an EC2 instance. The programs described here are
+[tested](testing.md#releases-and-backups) on computers of GitHub and on a laptop.
+
+## The public demo
+
+Release `1.0.0-rc.1` runs on one AWS EC2 server with Docker at <https://payengine.srikanthbellamkonda.com>. Its images come from
+GitHub Container Registry. Visitors reach it through a Cloudflare Tunnel:
+
+```mermaid
+flowchart LR
+    V["Visitor"] -->|"HTTPS"| CF["Cloudflare<br/>name and certificate"]
+    subgraph SRV["AWS EC2"]
+        CD["cloudflared"] -->|"127.0.0.1"| WEB["web"] --> APP["gateway and services"]
+    end
+    CD -->|"opens the tunnel"| CF
+```
+
+`cloudflared` connects to Cloudflare from the inside, so the server needs no open port for the web. The tunnel takes the place of
+the "other proxy" below, and [two settings](../PROJECT_HANDOVER.md#settings-behind-cloudflare-tunnel) have to fit to it. Its own
+configuration is not part of this repository.
+
+## The general picture
 
 ```mermaid
 flowchart TB
@@ -56,13 +76,13 @@ and health checks, is identical and tested once for both.
 
 ## Name and certificate
 
-Two ways are prepared. Both need a decision in the next phase:
+Two ways are possible. The public demo uses the first one, with Cloudflare Tunnel as the proxy:
 
-1. **Another proxy on the same server** receives all visitors of several applications and has the certificates, for
-   example Caddy, which gets and renews them by itself. It passes requests to `https://127.0.0.1:8443` with the original
-   name in `Host`. With `FRONT_PROXY=host`, Nginx takes the address of a visitor from `X-Forwarded-For` of that proxy.
-   It believes only connections from this computer; everybody else still cannot claim an address. The proxy has to
-   replace this header and not extend one that a visitor sent. Caddy does so by default.
+1. **Another proxy on the same server** receives all visitors and passes them on. Cloudflare has the certificate for the
+   tunnel. Caddy would be another example, which gets and renews certificates by itself. The proxy passes requests to
+   `https://127.0.0.1:8443` with the original name in `Host`. With `FRONT_PROXY=host`, Nginx takes the address of a visitor from `X-Forwarded-For` of that proxy.
+   It believes only connections from this computer and only the last address in the header, so the proxy has to write the
+   address that it sees itself at the end. Cloudflare does so, and Caddy replaces the whole header.
 2. **PayEngine alone.** Nginx takes the certificate from `tls/`, and `start` begins to use a renewed one. This needs a
    public address, which `check` still refuses on purpose.
 
