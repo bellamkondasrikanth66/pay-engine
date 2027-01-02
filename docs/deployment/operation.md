@@ -72,11 +72,11 @@ well.
 
 ```bash
 git pull
-./scripts/deploy-local.sh build
-./scripts/backup.sh create
 cp -p .deploy/settings.env .deploy/settings.env.before
+./scripts/deploy-local.sh init     # adds settings that are new, which the next steps need
+./scripts/backup.sh create
+./scripts/deploy-local.sh build
 ./scripts/deploy-local.sh stop
-./scripts/deploy-local.sh init     # adds settings that are new
 ./scripts/deploy-local.sh start
 ```
 
