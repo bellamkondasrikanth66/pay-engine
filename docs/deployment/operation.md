@@ -80,7 +80,7 @@ cp -p .deploy/settings.env .deploy/settings.env.before
 ./scripts/deploy-local.sh start
 ```
 
-Without `stop`, Docker replaces PostgreSQL and Kafka while the services still use them. Nothing is lost, but it takes longer.
+With `stop`, the services finish before PostgreSQL and Kafka are replaced.
 
 Flyway only goes forward. This way has no return to an older version. [Releases](deployment.md) have one: they check
 everything first, create a backup before a migration, and return by themselves if the new version fails.
