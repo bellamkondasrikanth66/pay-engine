@@ -103,7 +103,7 @@ services:
 
   # Holds the API gateway's rate limits, and never anything that has to be kept.
   redis:
-    image: redis:8.2.13-alpine3.22
+    image: redis:8.4.10-alpine3.22
     command: ["sh", "/opt/payengine/start.sh"]
     user: redis
     environment:
