@@ -77,7 +77,7 @@ password. See [operator protection](../architecture/manual-review.md#operator-pr
 ## Try it
 
 Start Redis, the gateway and the services as described in the
-[README](../../README.md#getting-started). The examples use [jq](https://jqlang.org) and `uuidgen`.
+[development guide](../development.md). The examples use [jq](https://jqlang.org) and `uuidgen`.
 
 ```bash
 GATEWAY=http://localhost:8080/api/v1

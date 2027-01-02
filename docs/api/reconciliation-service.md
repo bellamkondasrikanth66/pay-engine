@@ -33,7 +33,7 @@ the same computer in local development (`LOCAL_DEVELOPMENT_ACCESS=true`).
 ## Try it
 
 Start the payment, ledger and reconciliation services as described in the
-[README](../../README.md#getting-started). The first start requests a full run by itself.
+[development guide](../development.md). The first start requests a full run by itself.
 
 ```bash
 RECONCILIATION=http://localhost:8086/api/v1/reconciliation

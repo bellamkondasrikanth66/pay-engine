@@ -14,7 +14,7 @@ It talks to the API gateway and to nothing else.
 ## Start
 
 You need Node.js 22.22.2 or later, and a running gateway with the services behind it. The
-[main README](../README.md#getting-started) explains how to start them.
+[development guide](../docs/development.md) explains how to start them.
 
 ```bash
 cd frontend

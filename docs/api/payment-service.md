@@ -31,7 +31,7 @@ events of a payment were published, and `/internal/v1/demo-allowance` counts its
 ## Try it
 
 Start the account, ledger, payment and fraud services as described in the
-[README](../../README.md#getting-started). The examples use
+[development guide](../development.md). The examples use
 [jq](https://jqlang.org) and `uuidgen`. Run them in order in one shell.
 
 ### Prepare two accounts

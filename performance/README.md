@@ -9,7 +9,7 @@ Load tests with [k6](https://k6.io) against a second, isolated PayEngine on this
 ./performance/environment.sh down
 ```
 
-Requirements: everything that [PayEngine needs](../README.md#prerequisites), k6 2 and Python 3.7 or later. Stop the
+Requirements: everything that [PayEngine needs](../docs/development.md#prerequisites), k6 2 and Python 3.7 or later. Stop the
 development services first if the computer has only 8 GB of memory.
 
 | File             | Purpose                                                                          |

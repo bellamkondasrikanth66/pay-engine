@@ -25,7 +25,7 @@ development, requests from the same computer are accepted without one (`LOCAL_DE
 ## Try it
 
 Start Kafka and the account, ledger, payment and notification services as described in the
-[README](../../README.md#getting-started). Then follow the
+[development guide](../development.md). Then follow the
 [payment guide](payment-service.md#try-it) up to and including *Pay*, and continue in the same
 shell.
 

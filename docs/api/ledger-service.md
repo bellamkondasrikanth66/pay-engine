@@ -34,7 +34,7 @@ Account IDs in requests, balances and entry lists are always the IDs from the
 ## Try it
 
 Start both services as described in the
-[README](../../README.md#getting-started). The examples use
+[development guide](../development.md). The examples use
 [jq](https://jqlang.org) and `uuidgen`. Run them in order in one shell.
 
 ### Create two accounts

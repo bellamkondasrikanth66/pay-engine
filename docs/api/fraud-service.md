@@ -28,7 +28,7 @@ It is made for operators: its answers contain thresholds and reasons that custom
 ## Try it
 
 Start the account, ledger, payment and fraud services as described in the
-[README](../../README.md#getting-started). Then follow the
+[development guide](../development.md). Then follow the
 [payment guide](payment-service.md#try-it) up to and including *Pay*, and continue in the same
 shell.
 

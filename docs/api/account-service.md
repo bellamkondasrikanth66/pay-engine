@@ -9,7 +9,7 @@ does not hold balances, which belong to the ledger service.
 
 Each request needs the [secret of a service that may use the endpoint](../adr/027-authenticated-service-calls.md). In local
 development, requests from the same computer are accepted without one (`LOCAL_DEVELOPMENT_ACCESS=true`). The
-[README](../../README.md#getting-started) explains how to start the service.
+[development guide](../development.md) explains how to start the service.
 
 | Method  | Path                           | Purpose                         |
 | ------- | ------------------------------ | ------------------------------- |
