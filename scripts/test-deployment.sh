@@ -45,7 +45,7 @@ prepare() {
 registry() {
     export RELEASE_REGISTRY=localhost:5055/payengine
     docker start payengine-test-registry 2> /dev/null ||
-        docker run --detach --name payengine-test-registry --publish 127.0.0.1:5055:5000 --memory 128m \
+        docker run --detach --name payengine-test-registry --publish 127.0.0.1:5055:5000 --memory 512m \
             registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
     for _ in $(seq 30); do
         curl --silent --fail http://localhost:5055/v2/ > /dev/null && return

@@ -148,6 +148,8 @@ These computers are busier than a laptop while several containers start. That ma
 - **Two tests were wrong about the corrected images or about time.** One counted Kafka and the databases as part of a failed
   application, although they continue on purpose. The other expected that a quota becomes smaller with each of three requests,
   but it also gets one place back each second.
+- **The registry of a test stopped once while eleven images were uploaded.** Uploads alone brought it to its limit of 128 MB, but
+  that it ended for this reason could not be repeated. It has 512 MB now, and a failed run shows its state.
 - **Three more weaknesses appeared in the first pull requests:** a check for processes of `root` also saw the commands of
   other tests, a rate had no value because all requests were between two measurements, and the dependency review
   [is not available](../cicd/security-scanning.md#switching-more-on).

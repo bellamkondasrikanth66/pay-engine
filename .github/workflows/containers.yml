@@ -68,6 +68,10 @@ jobs:
           RELEASE_REGISTRY: localhost:5055/payengine
           VERSION: 0.0.0-ci.${{ github.run_number }}
         run: ./scripts/ci/explain.sh Release ./scripts/ci/build-release.sh "$VERSION"
+      - name: Why the registry has ended
+        if: failure()
+        run: |
+          echo "::error title=Registry::$(docker inspect --format '{{.State.Status}}, exit code {{.State.ExitCode}}, without memory: {{.State.OOMKilled}}' payengine-test-registry) $(docker logs --tail 5 payengine-test-registry 2>&1 | cut -c 1-300 | tr '\n' ' ')"
       - name: Images of the monitoring
         run: |
           mkdir -p "$RUNNER_TEMP/others"
