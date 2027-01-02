@@ -67,10 +67,12 @@ flowchart TB
 | `fraud-service`          | `payengine/fraud-service`   | Risk of a payment                                             | In PostgreSQL |
 | `notification-service`   | `payengine/notification-service` | Simulated notifications                                  | In PostgreSQL |
 | `reconciliation-service` | `payengine/reconciliation-service` | Compares payments and ledger                           | In PostgreSQL |
-| `postgres`               | `postgres:18.7-alpine3.25`  | One database for each service                                 | Volume     |
-| `kafka`                  | `apache/kafka:4.4.0`        | Events, one broker without ZooKeeper                          | Volume     |
-| `redis`                  | `redis:8.2.13-alpine3.22`   | Sessions and quotas                                           | [No, on purpose](../adr/029-anonymous-visitor-sessions.md) |
+| `postgres`               | `payengine/postgres`, 18.7  | One database for each service                                 | Volume     |
+| `kafka`                  | `payengine/kafka`, 4.4.0    | Events, one broker without ZooKeeper                          | Volume     |
+| `redis`                  | `payengine/redis`, 8.2.13   | Sessions and quotas                                           | [No, on purpose](../adr/029-anonymous-visitor-sessions.md) |
 | `postgres-init`, `kafka-init` | As above               | Create missing databases, logins and topics, then end         | No         |
+
+The last three are the official images [with corrections](../adr/046-corrected-images-of-others.md).
 
 ## Containers or development?
 

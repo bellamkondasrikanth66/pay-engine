@@ -201,6 +201,7 @@ Further reading:
 - [CI/CD](docs/cicd/overview.md)
 - [GitHub Actions](docs/cicd/github-actions.md)
 - [Security scanning](docs/cicd/security-scanning.md)
+- [Remaining findings](docs/cicd/remaining-findings.md)
 - [Container images for releases](docs/cicd/container-images.md)
 - [Release management](docs/cicd/release-management.md)
 - [Observability](docs/observability/overview.md)
@@ -282,6 +283,7 @@ Further reading:
 - [ADR 043: A rollback never touches the databases](docs/adr/043-rollback-without-changing-databases.md)
 - [ADR 044: Backups while all writers pause](docs/adr/044-backups-while-writers-pause.md)
 - [ADR 045: A limit for simultaneous requests](docs/adr/045-limit-for-simultaneous-requests.md)
+- [ADR 046: Corrected images of Kafka, PostgreSQL and Redis](docs/adr/046-corrected-images-of-others.md)
 
 ## Services
 

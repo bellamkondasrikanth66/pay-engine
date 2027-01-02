@@ -73,8 +73,14 @@ well.
 ```bash
 git pull
 ./scripts/deploy-local.sh build
+./scripts/backup.sh create
+cp -p .deploy/settings.env .deploy/settings.env.before
+./scripts/deploy-local.sh stop
+./scripts/deploy-local.sh init     # adds settings that are new
 ./scripts/deploy-local.sh start
 ```
+
+Without `stop`, Docker replaces PostgreSQL and Kafka while the services still use them. Nothing is lost, but it takes longer.
 
 Flyway only goes forward. This way has no return to an older version. [Releases](deployment.md) have one: they check
 everything first, create a backup before a migration, and return by themselves if the new version fails.

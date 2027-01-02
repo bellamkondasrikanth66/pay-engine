@@ -26,8 +26,7 @@ visitors never leave.
 Settings, Compose files, Git and the content of a build, without starting a container of PayEngine:
 
 - All expected containers exist. Only `web` has a port, and only on `127.0.0.1`.
-- Each container is in exactly the expected [networks](networking.md), has no capability that it does not need, and no
-  Docker socket.
+- Each container is in exactly the expected [networks](networking.md), has no capability, and no Docker socket.
 - Each one gets only its own secrets. None is a variable, an argument of a build or visible in the configuration.
 - Nothing for development is switched on. Variables of the shell change nothing.
 - `init` creates random secrets, keeps them when it runs again, and adds only what is missing.
@@ -97,6 +96,23 @@ were small: 5,017 rows and 0.7 MB in the backup.
 - **A rollback across tables that the older release cannot read was refused,** and the newer release went on.
 - **400 requests at once from one visitor:** 257 were answered and the others refused. Another visitor paid after 0.2 s.
 
+## Corrected images
+
+The [corrected images](../adr/046-corrected-images-of-others.md) of Kafka, PostgreSQL and Redis were first tried alone, with
+temporary volumes, and then in a copy of an existing deployment:
+
+| What                                                                    | Result                                          |
+| ----------------------------------------------------------------------- | ----------------------------------------------- |
+| PostgreSQL with an empty volume, without root and without capabilities  | Databases created, data still there after a restart |
+| PostgreSQL with a volume of the official image, and the other way round | All rows readable and writable                  |
+| Kafka compresses with Snappy, LZ4, Zstandard and gzip                   | 400 of 400 events read for each, half of them written by the official image |
+| Update of a deployment with 90 ledger entries and 165 events            | No record changed, no event lost, 43 checks without a problem |
+| PostgreSQL and Kafka killed at the same moment                          | Healthy after 16 s. No record changed, and new payments arrived everywhere |
+| Backup of the updated deployment, restored in a temporary database      | 2,710 rows identical, money right               |
+| Back to the older version, and the update once more                     | No record changed, new payments in both versions |
+
+**Going back needs the old `settings.env`.** An older version refuses settings that it does not know. Keep a copy before `init`.
+
 ## On GitHub
 
 The [workflow Containers](../../.github/workflows/containers.yml) runs `scenarios` and `releases` on a computer with x86 and on
@@ -129,7 +145,9 @@ These computers are busier than a laptop while several containers start. That ma
   begin, and the description now contains the step.
 - **Two tests of the gateway were unreliable.** They read a log entry and a metric that are written just after the answer, and
   sometimes came too early. They now wait for them.
-
+- **Two tests were wrong about the corrected images or about time.** One counted Kafka and the databases as part of a failed
+  application, although they continue on purpose. The other expected that a quota becomes smaller with each of three requests,
+  but it also gets one place back each second.
 - **Three more weaknesses appeared in the first pull requests:** a check for processes of `root` also saw the commands of
   other tests, a rate had no value because all requests were between two measurements, and the dependency review
   [is not available](../cicd/security-scanning.md#switching-more-on).

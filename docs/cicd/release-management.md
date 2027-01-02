@@ -1,6 +1,6 @@
 # Release management
 
-A release is a **version, a commit, eight images by digest, and the files to start them**. Nothing has been released so far.
+A release is a **version, a commit, eleven images by digest, and the files to start them**. Nothing has been released so far.
 
 ## Version
 

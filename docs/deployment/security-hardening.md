@@ -7,7 +7,7 @@ What was examined for a server on the internet, what was changed, and what remai
 | --------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------- |
 | Users of the containers           | 10001 for the services, 101 for Nginx, and their own for PostgreSQL, Kafka and Redis. None is `root`    | `scenarios` |
 | Read-only file systems            | All except Kafka, whose image writes its configuration at the start. **New:** PostgreSQL                | `configuration`, `scenarios` |
-| Linux capabilities                | None. Only PostgreSQL has five to prepare its folder, and gives them up                                 | `configuration` |
+| Linux capabilities                | None, in no container                                                                                   | `configuration` |
 | `no-new-privileges`               | Everywhere                                                                                              | `configuration` |
 | Writable folders                  | `/tmp` in memory with a fixed size, the volumes, and the folder for logs                                | `configuration` |
 | Networks                          | Six, and five without a way to the internet                                                             | `scenarios` |
@@ -26,7 +26,7 @@ What was examined for a server on the internet, what was changed, and what remai
 | Redis                             | One login with the commands that the gateway needs                                                      | `scenarios` |
 | Logs                              | No address, cookie, token or body                                                                       | `scenarios` |
 | Settings for development          | Fixed as off. `check` refuses a file that contains them, and the gateway does not start with them       | `configuration`, `scenarios` |
-| Images of others                  | **New:** all by digest, and searched for [vulnerabilities](../cicd/security-scanning.md)                | `configuration`, GitHub |
+| Images of others                  | All by digest. Kafka, PostgreSQL and Redis [with corrections](../adr/046-corrected-images-of-others.md). The monitoring has [remaining findings](../cicd/remaining-findings.md) | `configuration`, GitHub |
 | Packages in our own images        | **New:** updated with every build, because published images wait for weeks                              | GitHub |
 
 ## Threats, and what remains

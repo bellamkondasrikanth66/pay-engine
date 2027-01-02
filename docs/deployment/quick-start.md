@@ -15,7 +15,7 @@ Java, Node.js and Maven are not needed.
 git clone https://github.com/bellamkondasrikanth66/pay-engine.git
 cd pay-engine
 ./scripts/deploy-local.sh init     # settings, random secrets and a certificate in .deploy/
-./scripts/deploy-local.sh build    # eight images, the first time with all downloads
+./scripts/deploy-local.sh build    # eleven images, the first time with all downloads
 ./scripts/deploy-local.sh start    # waits until everything is ready
 ```
 

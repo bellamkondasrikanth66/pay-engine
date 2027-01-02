@@ -74,9 +74,9 @@ The time for downloads depends on the connection. The base images were already t
 | ----------------------------- | --------: |
 | Each of the seven services    | 428 to 476 MB |
 | `web`                         | 35 MB     |
-| `postgres`                    | 441 MB    |
-| `kafka`                       | 707 MB    |
-| `redis`                       | 109 MB    |
+| `postgres`                    | 447 MB    |
+| `kafka`                       | 730 MB    |
+| `redis`                       | 113 MB    |
 
 Docker Desktop counts the compressed and the unpacked copy. Unpacked, a service has 270 to 293 MB, and `web` 18 MB. To
 download `payment-service` from a registry would mean 163 MB, and `web` 11 MB.

@@ -7,10 +7,11 @@ flowchart LR
     SRC["Commit"] --> J["Java, once"] & N["Page, once"]
     J --> A["7 services<br/>x86"] & B["7 services<br/>ARM"]
     N --> C["web x86"] & D["web ARM"]
-    A & B & C & D --> T["Trivy<br/>16 images"] --> M["Bundle<br/>8 digests"]
+    O["Official images of Kafka,<br/>PostgreSQL and Redis"] --> P["with corrections<br/>x86 and ARM"]
+    A & B & C & D & P --> T["Trivy<br/>22 images"] --> M["Bundle<br/>11 digests"]
 ```
 
-[`bake.hcl`](../../infrastructure/docker/bake.hcl) builds all eight images in one go. Java bytecode and the page are the
+[`bake.hcl`](../../infrastructure/docker/bake.hcl) builds all eleven images in one go. Java bytecode and the page are the
 same for both processors, so they are made once, on the processor of the builder. Only the last stage, which installs
 Alpine packages and creates a user, runs for each processor.
 
@@ -18,7 +19,7 @@ Alpine packages and creates a user, runs for each processor.
 
 | Statement                                        | How it is known                                                        |
 | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| All eight images exist for x86 and ARM           | The build fails if the list of an image does not name exactly both     |
+| All eleven images exist for x86 and ARM          | The build fails if the list of an image does not name exactly both     |
 | They **run** on x86 and on ARM                   | Complete deployments with the same tests, on real computers with each processor. They build the images themselves |
 | The published images run                         | **Not known yet,** because nothing was published. The server would be the first to use them |
 

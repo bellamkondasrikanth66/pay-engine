@@ -6,7 +6,7 @@ here was tried on computers of GitHub and on a laptop, always without a public a
 ```mermaid
 flowchart TB
     subgraph GH["GitHub"]
-        ACT["Actions<br/>tests, builds, scans"] --> REG[("Registry<br/>eight images")]
+        ACT["Actions<br/>tests, builds, scans"] --> REG[("Registry<br/>eleven images")]
         ACT --> BUN["Bundle<br/>release.json and files"]
     end
     V["Visitors"] -->|"HTTPS"| FP

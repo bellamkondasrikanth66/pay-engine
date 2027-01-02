@@ -6,6 +6,7 @@
 | ------------------------------------------------------------------------------------- | ------------------------------- |
 | [`infrastructure/docker/service.Dockerfile`](../../infrastructure/docker/service.Dockerfile) | The gateway and the six services |
 | [`infrastructure/docker/web.Dockerfile`](../../infrastructure/docker/web.Dockerfile)  | Nginx with the page             |
+| [`kafka`](../../infrastructure/docker/kafka.Dockerfile), [`postgres`](../../infrastructure/docker/postgres.Dockerfile), [`redis`](../../infrastructure/docker/redis.Dockerfile) | The official images [with corrections](../adr/046-corrected-images-of-others.md) |
 
 ```mermaid
 flowchart LR
@@ -55,7 +56,7 @@ emulation until it needed its database. The complete application ran on ARM only
 
 Building the same files twice gives the same image, so `start` then replaces nothing.
 
-For a release, [all eight images are built for both](../cicd/container-images.md#both-processors) and tested on both.
+For a release, [all eleven images are built for both](../cicd/container-images.md#both-processors) and tested on both.
 
 ## Updating a base image
 
@@ -67,3 +68,5 @@ Change version **and** checksum. This prints the checksum for all processors:
 ```bash
 docker buildx imagetools inspect eclipse-temurin:21-jre-alpine
 ```
+
+With a newer Kafka, look whether it already contains corrected libraries. If so, remove the lines that replace them.

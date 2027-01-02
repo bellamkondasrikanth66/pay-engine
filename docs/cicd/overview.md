@@ -7,6 +7,7 @@ published or deployed by itself, and **both are switched off at the moment**.
 | -------------------------------------------- | ------------------------------------------------------------ |
 | [GitHub Actions](github-actions.md)          | The workflows, their rights, and what they cost              |
 | [Security scanning](security-scanning.md)    | What is searched, what stops a change, exceptions and updates |
+| [Remaining findings](remaining-findings.md)  | Known vulnerabilities that are not corrected yet, and why     |
 | [Container images](container-images.md)      | Both kinds of processors, tags, contents and the registry    |
 | [Release management](release-management.md)  | Versions, the manifest, and how publishing is switched on    |
 
